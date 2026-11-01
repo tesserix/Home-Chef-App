@@ -49,7 +49,7 @@
     "react-hook-form": "^7.56.4",
     "typescript": "^6.0.3",
     "vitest": "^4.1.11",
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "dependencies": {
     "@react-native-firebase/app": "^24.0.0",
