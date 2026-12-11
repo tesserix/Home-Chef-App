@@ -152,7 +152,7 @@ export default function PrepScreen() {
       ) : (
         <ScrollView
           contentContainerStyle={styles.scroll}
-          refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={theme.colors.ink.muted} />}
+          refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => { void refetch(); }} tintColor={theme.colors.ink.muted} />}
         >
           {/* Totals headline */}
           {totals && totals.total > 0 ? (

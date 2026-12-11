@@ -2,11 +2,26 @@
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
     "strict": true,
-    "types": ["jest"],
+    "types": [
+      "node",
+      "jest",
+      "react",
+      "react-native"
+    ],
     "paths": {
-      "@homechef/mobile-shared": ["../../packages/mobile-shared/src/index.ts"],
-      "@homechef/mobile-shared/*": ["../../packages/mobile-shared/src/*"]
+      "@homechef/mobile-shared": [
+        "../../packages/mobile-shared/src/index.ts"
+      ],
+      "@homechef/mobile-shared/*": [
+        "../../packages/mobile-shared/src/*"
+      ]
     }
   },
-  "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.d.ts", "expo-env.d.ts", "nativewind-env.d.ts"]
+  "include": [
+    "**/*.ts",
+    "**/*.tsx",
+    ".expo/types/**/*.d.ts",
+    "expo-env.d.ts",
+    "nativewind-env.d.ts"
+  ]
 }

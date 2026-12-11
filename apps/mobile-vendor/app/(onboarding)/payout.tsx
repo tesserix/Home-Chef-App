@@ -93,7 +93,7 @@ export default function PayoutStep() {
   // R14 — scroll to the first invalid field on a failed submit instead of
   // leaving an already-scrolled-away chef staring at nothing happening.
   // OnboardingScaffold owns the ScrollView, forwarded via `scrollRef`.
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const bankAccountNameY = useRef(0);
   const bankAccountNumberY = useRef(0);
   const bankIFSCY = useRef(0);

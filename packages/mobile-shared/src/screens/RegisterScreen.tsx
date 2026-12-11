@@ -157,7 +157,7 @@ export function RegisterScreen({
   const { showAlert } = useAlert();
   const [step, setStep] = useState<1 | 2>(1);
   const [error, setError] = useState<string | null>(null);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   // No Reanimated dependency on this screen, so Reduce Motion is read the
   // same way the shared UI primitives (Skeleton/SheetBase/Toast) do — via
@@ -640,7 +640,7 @@ export function RegisterScreen({
           ) : (
             <Button
               label={isSubmitting ? 'Creating account…' : 'Create account'}
-              onPress={handleSubmit(onSubmit)}
+              onPress={() => handleSubmit(onSubmit)()}
               loading={isSubmitting}
               disabled={isSubmitting}
               accentColor={accent}

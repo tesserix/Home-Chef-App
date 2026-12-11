@@ -70,7 +70,7 @@ export default function OperationsScreen() {
   // R14 — scroll the section with the validation problem into view instead
   // of leaving the alert as the only signal. OnboardingScaffold owns the
   // ScrollView, so we forward a ref into it via its `scrollRef` prop.
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const fulfillmentFieldY = useRef(0);
   const radiusFieldY = useRef(0);
 

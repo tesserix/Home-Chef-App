@@ -97,16 +97,16 @@ export default function UserInfoScreen() {
   const [focusedField, setFocusedField] = useState<UserInfoField | null>(null);
 
   // R14 — scroll to + focus the first invalid field on a failed submit.
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const firstNameY = useRef(0);
   const lastNameY = useRef(0);
   const phoneY = useRef(0);
-  const firstNameRef = useRef<TextInput>(null);
-  const lastNameRef = useRef<TextInput>(null);
-  const phoneRef = useRef<TextInput>(null);
+  const firstNameRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const lastNameRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const phoneRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   function onInvalid(errs: FieldErrors<UserInfoForm>) {
-    const order: { key: keyof UserInfoForm; y: MutableRefObject<number>; input: RefObject<TextInput | null> }[] = [
+    const order: { key: keyof UserInfoForm; y: MutableRefObject<number>; input: RefObject<React.ComponentRef<typeof TextInput> | null> }[] = [
       { key: 'firstName', y: firstNameY, input: firstNameRef },
       { key: 'lastName', y: lastNameY, input: lastNameRef },
       { key: 'phone', y: phoneY, input: phoneRef },

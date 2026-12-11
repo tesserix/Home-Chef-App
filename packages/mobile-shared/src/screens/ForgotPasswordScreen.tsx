@@ -204,7 +204,7 @@ export function ForgotPasswordScreen({
       <View style={styles.primaryAction}>
         <Button
           label={isSubmitting ? 'Sending…' : 'Send reset link'}
-          onPress={handleSubmit(onSubmit)}
+          onPress={() => handleSubmit(onSubmit)()}
           loading={isSubmitting}
           disabled={isSubmitting}
           accentColor={accent}

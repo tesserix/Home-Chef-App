@@ -182,7 +182,7 @@ function InviteModal({
           </View>
 
           <TouchableOpacity
-            onPress={handleSubmit(handleInvite)}
+            onPress={() => handleSubmit(handleInvite)()}
             disabled={inviteMutation.isPending}
             className={`py-4 rounded-2xl items-center ${
               inviteMutation.isPending ? 'bg-herb-soft' : 'bg-herb'
@@ -252,7 +252,7 @@ export default function StaffScreen() {
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32 }}
           refreshControl={
-            <RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor="#C2410C" />
+            <RefreshControl refreshing={isRefetching} onRefresh={() => { void refetch(); }} tintColor="#C2410C" />
           }
           ListHeaderComponent={
             <View className="flex-row items-center justify-between pt-4 pb-2">

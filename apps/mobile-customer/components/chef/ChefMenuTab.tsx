@@ -49,7 +49,7 @@ export interface ChefMenuTabProps {
   /** True when the chef has no menu at all. */
   menuIsEmpty: boolean;
   /** Registers a section's view so the screen can measure and scroll to it. */
-  registerSection: (category: string, node: View | null) => void;
+  registerSection: (category: string, node: React.ComponentRef<typeof View> | null) => void;
   onStartGroupOrder: () => void;
 }
 

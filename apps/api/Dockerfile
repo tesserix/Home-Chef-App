@@ -1,6 +1,6 @@
 # HomeChef API Dockerfile.
 # Builds on tesserix company-owned base images:
-#   * builder: base-go-builder (Go 1.26.6, git + ca-certs + tzdata)
+#   * builder: base-go-builder (Go 1.27.5, git + ca-certs + tzdata)
 #   * runtime: base-distroless-static (no shell, ca-certs + tzdata,
 #              upstream gcr.io/distroless/static:nonroot)
 # Go's runtime handles SIGTERM directly via signal.Notify so tini is
@@ -10,6 +10,7 @@
 # ─── builder ────────────────────────────────────────────────────────────
 FROM ghcr.io/tesserix/base-go-builder:latest AS builder
 USER 0:0
+ENV GOTOOLCHAIN=go1.27.5
 WORKDIR /app
 
 # Copy go.mod first, plus go.sum if it exists. Generated when missing

@@ -157,3 +157,8 @@ jest.mock('@react-native-async-storage/async-storage', () => {
     },
   };
 });
+
+// Device identity is a native boundary; unit tests run without a native bridge.
+jest.mock('expo-device', () => ({ deviceName: 'Test device', osName: 'iOS', osVersion: '18', modelName: 'Simulator', isDevice: false }));
+
+jest.mock('expo-local-authentication', () => ({ hasHardwareAsync: jest.fn(async () => false), isEnrolledAsync: jest.fn(async () => false), authenticateAsync: jest.fn(async () => ({ success: false })) }));

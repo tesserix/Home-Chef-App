@@ -665,7 +665,7 @@ export default function HomeScreen() {
           refreshControl={
             <RefreshControl
               refreshing={isFetching && !isLoading}
-              onRefresh={refetch}
+              onRefresh={() => { void refetch(); }}
               tintColor={customerColors.coral.DEFAULT}
             />
           }

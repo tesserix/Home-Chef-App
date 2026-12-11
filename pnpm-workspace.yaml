@@ -1,3 +1,67 @@
 packages:
   - "apps/*"
   - "packages/*"
+
+nodeLinker: hoisted
+
+patchedDependencies:
+  "@tesserix/native": "patches/@tesserix__native.patch"
+
+overrides:
+  "@expo/dom-webview": "^58.0.2"
+  "@expo/metro-runtime": "^58.0.19"
+  "@react-native/metro-config": "0.88.2"
+  "@xmldom/xmldom": "^0.9.12"
+  "ajv": "^6.14.0"
+  "axios": "^1.22.0"
+  "brace-expansion@1": "^1.1.22"
+  "brace-expansion@2": "^2.1.8"
+  "brace-expansion@5": "^5.1.4"
+  "esbuild": "^0.25.0"
+  "flatted": "^3.6.1"
+  "follow-redirects": "^1.16.3"
+  "js-yaml@3": "^3.15.2"
+  "js-yaml@4": "^4.3.2"
+  "minimatch@3": "^3.1.4"
+  "nanoid": "^3.3.18"
+  "picomatch@2": "^2.3.2"
+  "picomatch@4": "^4.0.4"
+  "postcss": "^8.5.34"
+  "protobufjs": "^7.6.6"
+  "react-router": "^8.5.4"
+  "rollup": "^4.70.2"
+  "sharp": "^0.35.6"
+  "shell-quote": "^1.12.0"
+  "undici": "^7.30.5"
+  "uuid": "^11.1.1"
+  "vite": "^8.4.2"
+  "vitest": "^5.1.2"
+  "ws": "^8.23.2"
+  "yaml": "^2.9.1"
+  "browserslist": "^4.29.6"
+  "baseline-browser-mapping": "^2.11.44"
+  "@grpc/grpc-js": "^1.14.7"
+  "source-map-js": "^1.3.0"
+  "compression": "^1.8.2"
+  "node-forge": "^1.4.4"
+  "cross-spawn@7": "^7.1.1"
+  "websocket-driver": "^0.8.3"
+  "terser": "^5.51.4"
+  "css-what": "^8.1.0"
+  "postcss-selector-parser@6": "^6.1.6"
+  "minimatch@>=7": "^11.0.12"
+  "glob@>=9": "^15.0.3"
+
+minimumReleaseAgeExclude:
+  - baseline-browser-mapping@2.11.44
+  - geist@1.10.0
+  - i18next@27.2.12
+  - jsdom@31.2.0
+  - lucide-react-native@1.90.0
+  - lucide-react@1.90.0
+
+allowBuilds:
+  "@firebase/util": true
+  "@parcel/watcher": true
+  "@swc/core": true
+  protobufjs: true

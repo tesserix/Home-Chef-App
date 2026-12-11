@@ -1,14 +1,15 @@
 # HomeChef Web — local dev server image.
 # Uses the tesserix base-node-builder-22 (corepack + libc6-compat
-# pre-baked) so dev matches CI layers. pnpm@9.15.1 is pinned here
+# pre-baked) so dev matches CI layers. pnpm@12.29.0 is pinned here
 # (the base ships corepack but lets each app pick its exact pnpm).
 FROM ghcr.io/tesserix/base-node-builder-22:latest
 USER 0:0
 WORKDIR /app
 
-RUN corepack prepare pnpm@9.15.1 --activate
+RUN corepack prepare pnpm@12.29.0 --activate
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY patches ./patches
 COPY apps/web/package.json ./apps/web/
 
 RUN pnpm install --frozen-lockfile

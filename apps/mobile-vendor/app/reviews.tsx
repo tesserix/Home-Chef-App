@@ -409,7 +409,7 @@ export default function ReviewsScreen() {
           refreshControl={
             <RefreshControl
               refreshing={isRefetching}
-              onRefresh={refetch}
+              onRefresh={() => { void refetch(); }}
               tintColor={theme.colors.ink.DEFAULT}
             />
           }

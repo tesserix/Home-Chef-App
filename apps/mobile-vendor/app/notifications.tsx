@@ -173,7 +173,7 @@ export default function NotificationsScreen() {
           data={notifications}
           keyExtractor={(n) => n.id}
           renderItem={renderItem}
-          onRefresh={refetch}
+          onRefresh={() => { void refetch(); }}
           refreshing={isRefetching}
           contentContainerStyle={
             notifications.length === 0 ? styles.emptyWrap : styles.listContent

@@ -104,6 +104,9 @@
         "projectId": "2176f90b-e91a-4f9b-97fd-3e7b4f617ec2"
       }
     },
-    "owner": "tesserix-org"
+    "owner": "tesserix-org",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    }
   }
 }

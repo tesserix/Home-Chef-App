@@ -441,10 +441,10 @@ export function MenuItemForm({
   // all live in the DETAILS card; categoryId's error surfaces in the CATEGORY
   // card. Section y-offsets are captured via onLayout as each card is a direct
   // ScrollView child, so the layout y is already content-relative.
-  const scrollRef = useRef<ScrollView>(null);
-  const nameInputRef = useRef<TextInput>(null);
-  const descriptionInputRef = useRef<TextInput>(null);
-  const priceInputRef = useRef<TextInput>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const nameInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const descriptionInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const priceInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const sectionOffsets = useRef<{ details?: number; category?: number }>({});
 
   function scrollToFirstError(errs: Partial<Record<keyof MenuItemFormValues, string>>) {
