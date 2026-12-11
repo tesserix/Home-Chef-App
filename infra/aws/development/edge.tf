@@ -68,7 +68,25 @@ resource "aws_lb_listener" "https" {
   protocol          = "HTTPS"
   ssl_policy        = "ELBSecurityPolicy-TLS13-1-2-2021-06"
   certificate_arn   = aws_acm_certificate_validation.fe3dr.certificate_arn
-  dynamic "default_action" {
+  default_action {
+    type = "fixed-response"
+    fixed_response {
+      status_code  = "403"
+      content_type = "text/plain"
+      message_body = "Unknown development host"
+    }
+  }
+}
+resource "aws_lb_listener_rule" "docs" {
+  listener_arn = aws_lb_listener.https.arn
+  priority     = 1
+  condition {
+    host_header { values = ["api.${local.domain}"] }
+  }
+  condition {
+    path_pattern { values = ["/docs", "/docs/*", "/oauth2/idpresponse"] }
+  }
+  dynamic "action" {
     for_each = var.google_enabled ? [true] : []
     content {
       type  = "authenticate-cognito"
@@ -85,7 +103,7 @@ resource "aws_lb_listener" "https" {
       }
     }
   }
-  dynamic "default_action" {
+  dynamic "action" {
     for_each = var.google_enabled ? [true] : []
     content {
       type             = "forward"
@@ -93,18 +111,32 @@ resource "aws_lb_listener" "https" {
       target_group_arn = aws_lb_target_group.runtime.arn
     }
   }
-  dynamic "default_action" {
+  dynamic "action" {
     for_each = var.google_enabled ? [] : [true]
     content {
       type = "fixed-response"
       fixed_response {
         status_code  = "403"
         content_type = "text/plain"
-        message_body = "Development authentication is not configured"
+        message_body = "Documentation authentication is not configured"
       }
     }
   }
 }
+resource "aws_lb_listener_rule" "application" {
+  depends_on   = [aws_lb_listener_rule.docs]
+  for_each     = toset(local.hosts)
+  listener_arn = aws_lb_listener.https.arn
+  priority     = 100 + index(local.hosts, each.value)
+  condition {
+    host_header { values = [each.value] }
+  }
+  action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.runtime.arn
+  }
+}
+
 resource "aws_route53_record" "application" {
   for_each = toset(local.legacy_hosts)
   zone_id  = aws_route53_zone.development.zone_id

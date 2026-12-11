@@ -57,3 +57,12 @@ locals {
   private_cidrs = { "ap-south-1a" = "10.40.100.0/24", "ap-south-1c" = "10.40.101.0/24" }
   emails        = ["samyak.rout@gmail.com", "mahesh.sangawar@gmail.com"]
 }
+
+variable "cognito_client_ids" {
+  description = "Existing public client IDs; pinned to separate app login from docs policy without a pool/trigger dependency cycle. Client postconditions verify these IDs."
+  type        = object({ application = string, docs = string })
+  validation {
+    condition     = length(var.cognito_client_ids.application) > 0 && length(var.cognito_client_ids.docs) > 0 && var.cognito_client_ids.application != var.cognito_client_ids.docs
+    error_message = "Application and docs require distinct existing Cognito client IDs."
+  }
+}

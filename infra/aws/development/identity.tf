@@ -26,7 +26,13 @@ resource "aws_lambda_function" "access" {
   timeout                        = 5
   memory_size                    = 128
   reserved_concurrent_executions = 5
-  depends_on                     = [aws_iam_role_policy.access_logs]
+  environment {
+    variables = {
+      APPLICATION_CLIENT_ID = var.cognito_client_ids.application
+      DOCS_CLIENT_ID        = var.cognito_client_ids.docs
+    }
+  }
+  depends_on = [aws_iam_role_policy.access_logs]
 }
 resource "aws_cognito_user_pool" "access" {
   name                     = "${local.name}-access"
@@ -80,7 +86,7 @@ resource "aws_cognito_user_pool_client" "edge" {
   allowed_oauth_flows                  = ["code"]
   allowed_oauth_scopes                 = ["openid", "email", "profile"]
   supported_identity_providers         = var.google_enabled ? ["Google"] : []
-  callback_urls                        = [for host in local.hosts : "https://${host}/oauth2/idpresponse"]
+  callback_urls                        = ["https://api.${local.domain}/oauth2/idpresponse"]
   logout_urls                          = ["https://${local.domain}/"]
   prevent_user_existence_errors        = "ENABLED"
   enable_token_revocation              = true
@@ -92,6 +98,12 @@ resource "aws_cognito_user_pool_client" "edge" {
     access_token  = "minutes"
     id_token      = "minutes"
     refresh_token = "days"
+  }
+  lifecycle {
+    postcondition {
+      condition     = self.id == var.cognito_client_ids.docs
+      error_message = "Docs client ID must match the configured access policy."
+    }
   }
   depends_on = [terraform_data.google]
 }
@@ -115,6 +127,12 @@ resource "aws_cognito_user_pool_client" "app" {
     access_token  = "minutes"
     id_token      = "minutes"
     refresh_token = "days"
+  }
+  lifecycle {
+    postcondition {
+      condition     = self.id == var.cognito_client_ids.application
+      error_message = "Application client ID must match the configured access policy."
+    }
   }
   depends_on = [terraform_data.google]
 }

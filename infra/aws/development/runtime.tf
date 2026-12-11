@@ -46,7 +46,7 @@ locals {
       ] : {
       name          = app.name, hosts = app.hosts, oauthClientId = aws_cognito_user_pool_client.app.id, sessionCookie = app.cookie,
       callbackPath  = "/auth/callback", postLoginUrl = "/", postLogoutUrl = "/", authContext = app.pool, defaultRole = app.role,
-      signInMethods = ["google.com"], allowedEmailsEnv = "HOMECHEF_DEVELOPMENT_ALLOWED_EMAILS", allowedOrigins = [for host in app.hosts : "https://${host}"]
+      signInMethods = ["google.com"], allowedEmailsEnv = app.pool == "internal" ? "HOMECHEF_ADMIN_ALLOWED_EMAILS" : "", allowedOrigins = [for host in app.hosts : "https://${host}"]
     }] }]
   })
   log_configuration = { logDriver = "awslogs", options = { "awslogs-group" = aws_cloudwatch_log_group.runtime.name, "awslogs-region" = local.region, "awslogs-stream-prefix" = "application" } }
@@ -85,7 +85,7 @@ resource "aws_ecs_task_definition" "application" {
       environment = [for key, value in {
         ENV                   = "development", HTTP_PORT = "8081", PRODUCTS_CONFIG_JSON = local.app_config, PRODUCTS_CONFIG_PATH = "/tmp/products.json",
         ZITADEL_ISSUER        = local.issuer, ZITADEL_PROJECT_ID = aws_cognito_user_pool_client.app.id, OIDC_PROVIDER = "cognito", API_BASE_URL = "http://127.0.0.1:8000",
-        SESSION_COOKIE_DOMAIN = ".${local.domain}", SESSION_MAX_AGE_HOURS = "1", HOMECHEF_DEVELOPMENT_ALLOWED_EMAILS = join(",", local.emails), HOMECHEF_ADMIN_ALLOWED_EMAILS = join(",", local.emails)
+        SESSION_COOKIE_DOMAIN = ".${local.domain}", SESSION_MAX_AGE_HOURS = "1", HOMECHEF_ADMIN_ALLOWED_EMAILS = join(",", local.emails)
       } : { name = key, value = value }],
       secrets = [for field, env in { session_encrypt_key = "SESSION_ENCRYPT_KEY", bff_hmac_key = "BFF_INTERNAL_HMAC_KEY" } : { name = env, valueFrom = "${aws_secretsmanager_secret.runtime.arn}:${field}::" }]
     },
