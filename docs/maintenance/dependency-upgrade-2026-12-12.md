@@ -5,6 +5,7 @@ Released versions were checked against go.dev, npm and GitHub Packages. The upgr
 | Component | Version |
 | --- | --- |
 | Go (both services and CI) | 1.27.5 |
+| Node.js (CI and frontend builders) | 26.15.0 |
 | pnpm | 12.29.0 |
 | Next.js | 16.5.1 |
 | React / React DOM, web | 19.3.1 |
@@ -42,3 +43,5 @@ Commands actually run in the isolated worktree:
 The navigation tests were observed failing against the old navigation API and passing against the Expo 58 migration. Existing lint warnings and nonfatal bundler warnings remain. Mobile export verifies iOS/Android JavaScript and Hermes bundles, not native binary builds or device acceptance. Native dependency changes require new app binaries; fingerprint runtime policies prevent old binaries from receiving incompatible OTA releases.
 
 Local pnpm 9 cannot bootstrap pnpm 12's native binary. Use Corepack with pnpm 12, or npm exec --yes --package=pnpm@12.29.0 -- pnpm install --frozen-lockfile.
+
+Frontend builders use the official Node 26.15.0 multi-platform image pinned by digest; the existing hardened nginx runtime is retained. CI reads .node-version. The local application checks above also ran on Node 26.15.0.

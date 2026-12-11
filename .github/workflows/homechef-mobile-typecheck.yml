@@ -46,7 +46,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version-file: .node-version
           registry-url: https://npm.pkg.github.com
           scope: '@tesserix'
 
@@ -95,7 +95,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version-file: .node-version
           registry-url: https://npm.pkg.github.com
           scope: '@tesserix'
 
