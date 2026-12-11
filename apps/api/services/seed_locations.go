@@ -7,6 +7,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
+	"github.com/homechef/api/database"
 	"github.com/homechef/api/models"
 )
 
@@ -19,6 +20,9 @@ import (
 // postcode coverage comes from the country-scoped geocoder. The legacy PIN
 // registry remains India-only because its primary key is not country-scoped.
 func SeedLocations(ctx context.Context, db *gorm.DB) error {
+	if err := database.ApplyRegionalLocationMigrations(ctx, db); err != nil {
+		return err
+	}
 	doNothing := clause.OnConflict{DoNothing: true}
 
 	if err := db.WithContext(ctx).
@@ -46,8 +50,6 @@ func SeedLocations(ctx context.Context, db *gorm.DB) error {
 
 // Countries available in address and onboarding selectors.
 var seedCountries = []models.Country{
-	{Code: "AU", Name: "Australia", NativeName: "Australia", CallingCode: "+61", CurrencyCode: "AUD", FlagEmoji: "🇦🇺", Region: "Oceania"},
-	{Code: "NZ", Name: "New Zealand", NativeName: "Aotearoa", CallingCode: "+64", CurrencyCode: "NZD", FlagEmoji: "🇳🇿", Region: "Oceania"},
 	{Code: "IN", Name: "India", NativeName: "भारत", CallingCode: "+91", CurrencyCode: "INR", FlagEmoji: "🇮🇳", Region: "Asia"},
 }
 
@@ -55,31 +57,6 @@ var seedCountries = []models.Country{
 // State codes follow ISO 3166-2:IN. Lifted verbatim from
 // mark8ly/services/platform-api/seed/locations.json.
 var seedStates = []models.State{
-	{ID: "AU-ACT", CountryCode: "AU", Code: "ACT", Name: "Australian Capital Territory", Type: "territory"},
-	{ID: "AU-NSW", CountryCode: "AU", Code: "NSW", Name: "New South Wales", Type: "state"},
-	{ID: "AU-NT", CountryCode: "AU", Code: "NT", Name: "Northern Territory", Type: "territory"},
-	{ID: "AU-QLD", CountryCode: "AU", Code: "QLD", Name: "Queensland", Type: "state"},
-	{ID: "AU-SA", CountryCode: "AU", Code: "SA", Name: "South Australia", Type: "state"},
-	{ID: "AU-TAS", CountryCode: "AU", Code: "TAS", Name: "Tasmania", Type: "state"},
-	{ID: "AU-VIC", CountryCode: "AU", Code: "VIC", Name: "Victoria", Type: "state"},
-	{ID: "AU-WA", CountryCode: "AU", Code: "WA", Name: "Western Australia", Type: "state"},
-	{ID: "NZ-AUK", CountryCode: "NZ", Code: "AUK", Name: "Auckland", Type: "region"},
-	{ID: "NZ-BOP", CountryCode: "NZ", Code: "BOP", Name: "Bay of Plenty", Type: "region"},
-	{ID: "NZ-CAN", CountryCode: "NZ", Code: "CAN", Name: "Canterbury", Type: "region"},
-	{ID: "NZ-GIS", CountryCode: "NZ", Code: "GIS", Name: "Gisborne", Type: "region"},
-	{ID: "NZ-HKB", CountryCode: "NZ", Code: "HKB", Name: "Hawke's Bay", Type: "region"},
-	{ID: "NZ-MBH", CountryCode: "NZ", Code: "MBH", Name: "Marlborough", Type: "region"},
-	{ID: "NZ-MWT", CountryCode: "NZ", Code: "MWT", Name: "Manawatū-Whanganui", Type: "region"},
-	{ID: "NZ-NSN", CountryCode: "NZ", Code: "NSN", Name: "Nelson", Type: "region"},
-	{ID: "NZ-NTL", CountryCode: "NZ", Code: "NTL", Name: "Northland", Type: "region"},
-	{ID: "NZ-OTA", CountryCode: "NZ", Code: "OTA", Name: "Otago", Type: "region"},
-	{ID: "NZ-STL", CountryCode: "NZ", Code: "STL", Name: "Southland", Type: "region"},
-	{ID: "NZ-TAS", CountryCode: "NZ", Code: "TAS", Name: "Tasman", Type: "region"},
-	{ID: "NZ-TKI", CountryCode: "NZ", Code: "TKI", Name: "Taranaki", Type: "region"},
-	{ID: "NZ-WGN", CountryCode: "NZ", Code: "WGN", Name: "Wellington", Type: "region"},
-	{ID: "NZ-WKO", CountryCode: "NZ", Code: "WKO", Name: "Waikato", Type: "region"},
-	{ID: "NZ-WTC", CountryCode: "NZ", Code: "WTC", Name: "West Coast", Type: "region"},
-	{ID: "NZ-CIT", CountryCode: "NZ", Code: "CIT", Name: "Chatham Islands", Type: "territory"},
 	{ID: "IN-AN", CountryCode: "IN", Code: "AN", Name: "Andaman and Nicobar Islands", Type: "territory"},
 	{ID: "IN-AP", CountryCode: "IN", Code: "AP", Name: "Andhra Pradesh", Type: "state"},
 	{ID: "IN-AR", CountryCode: "IN", Code: "AR", Name: "Arunachal Pradesh", Type: "state"},
@@ -121,31 +98,6 @@ var seedStates = []models.State{
 // seedCities — major Indian metros and tier-2 cities. The ID is
 // deterministic so re-seeds collapse to a no-op.
 var seedCities = []models.City{
-	{ID: "AU-ACT-canberra", StateID: "AU-ACT", Name: "Canberra", IsMajor: true, Latitude: -35.28, Longitude: 149.13},
-	{ID: "AU-NSW-sydney", StateID: "AU-NSW", Name: "Sydney", IsMajor: true, Latitude: -33.87, Longitude: 151.21},
-	{ID: "AU-NT-darwin", StateID: "AU-NT", Name: "Darwin", IsMajor: true, Latitude: -12.46, Longitude: 130.84},
-	{ID: "AU-QLD-brisbane", StateID: "AU-QLD", Name: "Brisbane", IsMajor: true, Latitude: -27.47, Longitude: 153.03},
-	{ID: "AU-SA-adelaide", StateID: "AU-SA", Name: "Adelaide", IsMajor: true, Latitude: -34.93, Longitude: 138.6},
-	{ID: "AU-TAS-hobart", StateID: "AU-TAS", Name: "Hobart", IsMajor: true, Latitude: -42.88, Longitude: 147.33},
-	{ID: "AU-VIC-melbourne", StateID: "AU-VIC", Name: "Melbourne", IsMajor: true, Latitude: -37.81, Longitude: 144.96},
-	{ID: "AU-WA-perth", StateID: "AU-WA", Name: "Perth", IsMajor: true, Latitude: -31.95, Longitude: 115.86},
-	{ID: "NZ-AUK-auckland", StateID: "NZ-AUK", Name: "Auckland", IsMajor: true, Latitude: -36.85, Longitude: 174.76},
-	{ID: "NZ-BOP-tauranga", StateID: "NZ-BOP", Name: "Tauranga", IsMajor: true, Latitude: -37.69, Longitude: 176.17},
-	{ID: "NZ-CAN-christchurch", StateID: "NZ-CAN", Name: "Christchurch", IsMajor: true, Latitude: -43.53, Longitude: 172.63},
-	{ID: "NZ-GIS-gisborne", StateID: "NZ-GIS", Name: "Gisborne", IsMajor: true, Latitude: -38.66, Longitude: 178.02},
-	{ID: "NZ-HKB-napier", StateID: "NZ-HKB", Name: "Napier", IsMajor: true, Latitude: -39.49, Longitude: 176.92},
-	{ID: "NZ-MBH-blenheim", StateID: "NZ-MBH", Name: "Blenheim", IsMajor: true, Latitude: -41.51, Longitude: 173.95},
-	{ID: "NZ-MWT-palmerston-north", StateID: "NZ-MWT", Name: "Palmerston North", IsMajor: true, Latitude: -40.35, Longitude: 175.61},
-	{ID: "NZ-NSN-nelson", StateID: "NZ-NSN", Name: "Nelson", IsMajor: true, Latitude: -41.27, Longitude: 173.28},
-	{ID: "NZ-NTL-whangārei", StateID: "NZ-NTL", Name: "Whangārei", IsMajor: true, Latitude: -35.73, Longitude: 174.32},
-	{ID: "NZ-OTA-dunedin", StateID: "NZ-OTA", Name: "Dunedin", IsMajor: true, Latitude: -45.87, Longitude: 170.5},
-	{ID: "NZ-STL-invercargill", StateID: "NZ-STL", Name: "Invercargill", IsMajor: true, Latitude: -46.41, Longitude: 168.35},
-	{ID: "NZ-TAS-richmond", StateID: "NZ-TAS", Name: "Richmond", IsMajor: true, Latitude: -41.34, Longitude: 173.19},
-	{ID: "NZ-TKI-new-plymouth", StateID: "NZ-TKI", Name: "New Plymouth", IsMajor: true, Latitude: -39.06, Longitude: 174.08},
-	{ID: "NZ-WGN-wellington", StateID: "NZ-WGN", Name: "Wellington", IsMajor: true, Latitude: -41.29, Longitude: 174.78},
-	{ID: "NZ-WKO-hamilton", StateID: "NZ-WKO", Name: "Hamilton", IsMajor: true, Latitude: -37.79, Longitude: 175.28},
-	{ID: "NZ-WTC-greymouth", StateID: "NZ-WTC", Name: "Greymouth", IsMajor: true, Latitude: -42.45, Longitude: 171.21},
-	{ID: "NZ-CIT-waitangi", StateID: "NZ-CIT", Name: "Waitangi", IsMajor: true, Latitude: -43.95, Longitude: -176.56},
 	// Karnataka
 	{ID: "IN-KA-bengaluru", StateID: "IN-KA", Name: "Bengaluru", IsMajor: true, Latitude: 12.9716, Longitude: 77.5946},
 	{ID: "IN-KA-mysuru", StateID: "IN-KA", Name: "Mysuru", Latitude: 12.2958, Longitude: 76.6394},

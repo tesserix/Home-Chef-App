@@ -1,6 +1,7 @@
 package database
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"os"
@@ -576,6 +577,9 @@ func Migrate() error {
 	// Seed the Shadowfax 3PL provider (disabled until the owner flips it on).
 	SeedShadowfaxProvider(DB)
 
+	if err := ApplyRegionalLocationMigrations(context.Background(), DB); err != nil {
+		return fmt.Errorf("regional location migration: %w", err)
+	}
 	log.Println("Database migrations completed")
 	return nil
 }

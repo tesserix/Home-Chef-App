@@ -117,12 +117,9 @@ func main() {
 	// hold hashes.
 	services.RemediatePlaintextPhoneBidx(database.DB)
 
-	// Seed location reference data (India + 36 states + ~50 major cities +
-	// representative PIN codes). Idempotent — relies on ON CONFLICT DO
-	// NOTHING so re-runs are free. The schema is country-agnostic; the
-	// seeded scope is intentionally India-only for the initial release.
+	// Reference data is persisted by the migration path before serving requests.
 	if err := services.SeedLocations(context.Background(), database.DB); err != nil {
-		log.Printf("Warning: Failed to seed location reference data: %v", err)
+		log.Fatalf("Failed to persist location reference data: %v", err)
 	}
 
 	// Initialize GCS storage
