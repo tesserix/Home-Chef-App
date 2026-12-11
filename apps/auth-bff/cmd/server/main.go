@@ -118,7 +118,7 @@ func main() {
 	auditClient := audit.New(cfg.AuditEndpoint) // ok if cfg.AuditEndpoint is ""
 	_ = auditClient                             // currently unused by handlers; placeholder for future emit calls
 
-	r := gin.Default()
+	r := newRouter()
 	// Correlation id first, then an OTel span per request, then echo the trace
 	// id — so a login can be followed across auth-bff and the API in Cloud Trace.
 	r.Use(obsmw.RequestID())
@@ -241,4 +241,12 @@ func oauthScopes(projectID, providerType string) []string {
 		scopes = append(scopes, zitadel.ProjectAudScope(projectID))
 	}
 	return scopes
+}
+
+func newRouter() *gin.Engine {
+	r := gin.New()
+	r.Use(gin.LoggerWithFormatter(func(entry gin.LogFormatterParams) string {
+		return fmt.Sprintf("%s %s %d\n", entry.Method, entry.Request.URL.Path, entry.StatusCode)
+	}), gin.Recovery())
+	return r
 }
