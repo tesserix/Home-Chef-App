@@ -107,3 +107,14 @@ CRITICAL findings. The first API scan hit a scanner crash while concurrent scans
 updated their shared vulnerability database; it passed when rerun against the
 completed database with `--skip-db-update`. Reports are retained under
 `/tmp/homechef-final-trivy-*.json` in the operator workspace.
+
+
+## Approved activation
+
+The owner explicitly approved the isolated database/role creation and initial
+HomeChef migrations. On 12 December 2026, the bootstrap task
+`af83af9c713741a0acbd116c238839cd` exited zero and confirmed the isolated
+`homechef_development` database and `homechef_app` role on the named shared RDS.
+New task revisions use the final prepared image tag. Existing task revisions
+were retained; originals are captured under `/tmp/homechef-activation-backup`.
+Application startup and readiness verification follow this successful bootstrap.
