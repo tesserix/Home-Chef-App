@@ -39,10 +39,10 @@ export function StepAddress() {
   useEffect(() => {
     if (!data.addressState) return;
     setCities([]);
-    apiClient.get<LocationOption[]>(`/locations/states/${data.addressState}/cities`)
+    apiClient.get<LocationOption[]>(`/locations/states/${data.addressState}/cities?country=${data.addressCountry}`)
       .then(setCities)
       .catch(() => {});
-  }, [data.addressState]);
+  }, [data.addressState, data.addressCountry]);
 
   return (
     <Card>
@@ -145,10 +145,12 @@ export function StepAddress() {
 
         {/* PIN code */}
         <Input
-          label="PIN code"
+          label={data.addressCountry === "IN" ? "PIN code" : "Postcode"}
           value={data.addressPostalCode}
           onChange={(e) => updateData({ addressPostalCode: e.target.value })}
-          placeholder="Enter PIN code"
+          placeholder={data.addressCountry === "IN" ? "6-digit PIN code" : "4-digit postcode"}
+          inputMode="numeric"
+          maxLength={data.addressCountry === "IN" ? 6 : 4}
         />
 
         <Input

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, cleanup } from '@testing-library/react';
+import { render, screen, waitFor, cleanup, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { apiClient } from '@/shared/services/api-client';
@@ -13,7 +13,7 @@ beforeEach(() => {
 
 it.each([
   ['AU', 'Australia', 'VIC', 'Victoria', 'Melbourne', '3000'],
-  ['NZ', 'New Zealand', 'AUK', 'Auckland', 'Auckland', '0110'],
+  ['NZ', 'New Zealand', 'AUK', 'Auckland', 'Auckland', '1010'],
 ])('keeps %s onboarding region, city and four-digit postcode', async (country, name, state, stateName, city, postcode) => {
   const get = vi.spyOn(apiClient, 'get').mockImplementation(async (path) => {
     if (path === '/locations/countries') return [{ code: 'IN', name: 'India' }, { code: country, name }];
@@ -27,7 +27,7 @@ it.each([
   await user.selectOptions(screen.getByLabelText('Country'), country);
   await screen.findByRole('option', { name: stateName });
   await user.selectOptions(screen.getByLabelText('State'), state);
-  await screen.findByRole('option', { name: city });
+  await within(screen.getByLabelText('City')).findByRole('option', { name: city });
   await user.selectOptions(screen.getByLabelText('City'), city);
   await user.type(screen.getByLabelText('Postcode'), postcode);
   await waitFor(() => expect(get).toHaveBeenCalledWith(`/locations/states/${state}/cities?country=${country}`));
