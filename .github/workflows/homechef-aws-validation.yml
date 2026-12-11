@@ -21,6 +21,7 @@ jobs:
       - run: node --test infra/aws/functions/access.test.mjs
       - run: python3 -m unittest discover -s infra/aws/scripts -p 'test_verify_plan.py'
       - run: node --check infra/aws/docs/development.js
+      - run: node --test infra/aws/scripts/test-docs.mjs
       - name: Validate tracked public RDS trust bundle
         run: |
           git ls-files --error-unmatch infra/aws/certs/rds-global-bundle.pem
