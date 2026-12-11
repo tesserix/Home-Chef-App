@@ -16,6 +16,7 @@ COPY apps/web-landing ./apps/web-landing
 COPY apps/vendor-portal ./apps/vendor-portal
 COPY apps/delivery-portal ./apps/delivery-portal
 ENV VITE_API_URL=/api/v1 VITE_MOCK_MODE=false NEXT_TELEMETRY_DISABLED=1
+ENV NEXT_PUBLIC_SITE_URL=https://dev.fe3dr.com NEXT_PUBLIC_VENDOR_PORTAL_URL=https://vendors.dev.fe3dr.com SEO_API_URL=http://127.0.0.1:9/api/v1
 RUN pnpm --dir apps/web run build && pnpm --dir apps/vendor-portal run build && pnpm --dir apps/delivery-portal run build && pnpm --dir apps/web-landing run build
 FROM ghcr.io/tesserix/base-nginx-spa:latest@sha256:3ac84d6f4bea50e0b20bb083704893badbc1455e2180a2ce8e1cb1ddffb698c8
 USER 0:0

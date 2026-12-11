@@ -15,7 +15,7 @@ import (
 )
 
 func main() {
-	server := flag.String("server", "https://api.homechef-dev.tesserix.app", "development HTTPS origin")
+	server := flag.String("server", "https://api.dev.fe3dr.com", "development HTTPS origin")
 	output := flag.String("output", "openapi.json", "output path")
 	flag.Parse()
 	gin.SetMode(gin.ReleaseMode)

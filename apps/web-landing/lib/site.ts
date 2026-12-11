@@ -3,7 +3,7 @@
  * Anything marked TODO needs a real value before the public cutover.
  */
 
-export const SITE_URL = 'https://fe3dr.com';
+export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://fe3dr.com';
 export const SITE_NAME = 'Fe3dr';
 
 /**
@@ -121,7 +121,7 @@ export const CHEFS_EMAIL = 'chef-onboarding@fe3dr.com';
 // it is the one place a chef arriving at fe3dr.com can be told their side of the
 // platform is elsewhere — and it used to answer with a mailto: while the portal
 // was already live.
-export const VENDOR_PORTAL_URL = 'https://vendors.fe3dr.com';
+export const VENDOR_PORTAL_URL = process.env.NEXT_PUBLIC_VENDOR_PORTAL_URL || 'https://vendors.fe3dr.com';
 
 // What it costs to start, in figures we can stand behind. Nothing to join and
 // nothing monthly; the one real upfront cost is the FSSAI Basic Registration

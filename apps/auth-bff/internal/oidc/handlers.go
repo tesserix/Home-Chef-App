@@ -6,6 +6,7 @@ import (
 	"crypto/subtle"
 	"log"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
@@ -59,7 +60,7 @@ func (h *Handlers) Login(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "unknown_host"})
 		return
 	}
-	cfg := h.OAuthByApp[app.Name]
+	cfg := h.oauthConfigForHost(app, c.Request.Host)
 	if cfg == nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "no_oauth_config"})
 		return
@@ -112,7 +113,7 @@ func (h *Handlers) Callback(c *gin.Context) {
 		c.JSON(http.StatusForbidden, gin.H{"error": "bad_state"})
 		return
 	}
-	cfg := h.OAuthByApp[app.Name]
+	cfg := h.oauthConfigForHost(app, c.Request.Host)
 	if cfg == nil || h.Provider == nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "no_oauth_config"})
 		return
@@ -255,4 +256,21 @@ func nonceMatches(entry StateEntry, tokenNonce string) bool {
 	expected := sha256.Sum256([]byte(entry.Nonce))
 	actual := sha256.Sum256([]byte(tokenNonce))
 	return subtle.ConstantTimeCompare(expected[:], actual[:]) == 1
+}
+
+// Cognito callbacks stay on the initiating registered host so the host-only
+// browser-state cookie is present at callback and token exchange uses the same URI.
+func (h *Handlers) oauthConfigForHost(app *productregistry.App, host string) *oauth2.Config {
+	cfg := h.OAuthByApp[app.Name]
+	if cfg == nil || h.ProviderName != "cognito" {
+		return cfg
+	}
+	callback, err := url.Parse(cfg.RedirectURL)
+	if err != nil {
+		return nil
+	}
+	callback.Host = host
+	scoped := *cfg
+	scoped.RedirectURL = callback.String()
+	return &scoped
 }

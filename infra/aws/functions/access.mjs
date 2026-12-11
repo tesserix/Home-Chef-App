@@ -1,4 +1,4 @@
-// This dedicated development pool never issues tokens for other identities.
+// Application login and private documentation use distinct Cognito clients.
 const emails = new Set(['samyak.rout@gmail.com', 'mahesh.sangawar@gmail.com']);
 export async function handler(event) {
   const attributes = event?.request?.userAttributes;
@@ -11,7 +11,10 @@ export async function handler(event) {
     googleIdentity = Array.isArray(identities) && identities.some(identity => identity?.providerName === 'Google');
   } catch { /* malformed provider claims fail closed */ }
   const tokenRequest = typeof event?.triggerSource === 'string' && event.triggerSource.startsWith('TokenGeneration_');
-  if (!emails.has(email) || !verified || !(externalSignup || (tokenRequest && googleIdentity))) {
+  const clientId = event?.callerContext?.clientId;
+  const applicationClient = Boolean(process.env.APPLICATION_CLIENT_ID) && clientId === process.env.APPLICATION_CLIENT_ID;
+  const docsClient = Boolean(process.env.DOCS_CLIENT_ID) && clientId === process.env.DOCS_CLIENT_ID;
+  if (!(applicationClient || (docsClient && emails.has(email))) || !email || !verified || !(externalSignup || (tokenRequest && googleIdentity))) {
     throw new Error('Development access not authorized');
   }
   if (externalSignup) event.response = { ...event.response, autoConfirmUser: true, autoVerifyEmail: true };

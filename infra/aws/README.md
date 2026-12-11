@@ -9,12 +9,20 @@ Cognito pool, storage, secrets, DNS and shutdown scheduler.
 
 ## Access
 
-All six HTTPS hosts under `homechef-dev.tesserix.app`, including the entire API
-and `/docs/`, require Google login. Only `samyak.rout@gmail.com` and
-`mahesh.sangawar@gmail.com` are allowed. Cognito checks the verified Google
-identity at signup and token issuance, including refresh. The BFF independently
-checks the email allowlist before creating application sessions. Other existing
-deployments retain their Zitadel configuration.
+Application pages are public and ordinary login accepts verified Google users
+without a development email allowlist. Existing admin-role restrictions remain.
+Only `https://api.dev.fe3dr.com/docs` and `/docs/*` (including OpenAPI JSON and
+Swagger assets) require the separate ALB Google session restricted to
+`samyak.rout@gmail.com` and `mahesh.sangawar@gmail.com`. The docs OAuth callback
+is protected by the same rule. API business routes retain their normal
+application authentication, role and ownership checks.
+
+The shared Cognito trigger distinguishes the existing application and docs client
+IDs. `cognito_client_ids` pins these public IDs; client postconditions reject a
+mismatch. This avoids a Terraform pool/trigger/client dependency cycle. Signup,
+login and refresh enforce verified Google identity for both clients, applying
+the email allowlist only to docs. Missing/unknown clients fail closed. Other
+existing deployments retain their Zitadel configuration.
 
 The Google client is stored at `/homechef/development/google-oauth` in Secrets
 Manager. `configure-google.py` retrieves its pinned version directly; credentials
@@ -99,7 +107,7 @@ from `apps/api`. OpenAPI currently documents registered paths, methods and path
 parameters, not complete request/response schemas. Swagger's API request button
 creates a BFF session; unsafe requests use its CSRF token.
 
-After deployment, verify certificate/DNS, anonymous Google redirects for every
-host/API/docs path, both allowlisted accounts, outsider refusal, healthy ECS and
+After deployment, verify certificate/DNS, public application pages, docs/OpenAPI Google redirects, both documentation
+users, docs outsider refusal, ordinary Google login, healthy ECS and
 ALB targets, application session/CSRF and persisted upload/download behavior.
 Unit tests alone do not establish these deployed acceptance outcomes.

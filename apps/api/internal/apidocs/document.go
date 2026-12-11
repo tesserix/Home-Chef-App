@@ -57,11 +57,11 @@ func Generate(routes []Route, server string) ([]byte, error) {
 	}
 	doc := map[string]any{
 		"openapi":    "3.1.0",
-		"info":       map[string]string{"title": "HomeChef development API", "version": "1.0.0", "description": "Route reference generated from the running router configuration. The entire development application and API require Google authentication through the development access gate. Only the two configured development users can sign in. This reference covers methods, paths and path parameters; it is not a complete request/response schema contract."},
+		"info":       map[string]string{"title": "HomeChef development API", "version": "1.0.0", "description": "Route reference generated from the running router configuration. This documentation and its OpenAPI JSON require Google authentication restricted to the two configured documentation users. Ordinary application login accepts verified Google users; application authentication, roles and ownership checks protect API operations. This reference covers methods, paths and path parameters; it is not a complete request/response schema contract."},
 		"servers":    []any{map[string]string{"url": strings.TrimRight(server, "/")}},
 		"paths":      paths,
-		"security":   []any{map[string]any{"developmentAccess": []string{}}},
-		"components": map[string]any{"securitySchemes": map[string]any{"developmentAccess": map[string]string{"type": "apiKey", "in": "cookie", "name": "HomeChefDevelopmentAccess", "description": "Sign in through the Google-only development access gate in this browser. The load balancer manages the session cookie; do not paste Google tokens into the API. Application session cookies are also required for protected business routes."}}},
+		"security":   []any{map[string]any{"applicationSession": []string{}}},
+		"components": map[string]any{"securitySchemes": map[string]any{"applicationSession": map[string]string{"type": "apiKey", "in": "cookie", "name": "hc_dev_admin_session", "description": "Use Enable API requests to establish the application session in this browser. Do not paste Google tokens into the API. Documentation access alone does not authorize business operations."}}},
 	}
 	return json.MarshalIndent(doc, "", "  ")
 }

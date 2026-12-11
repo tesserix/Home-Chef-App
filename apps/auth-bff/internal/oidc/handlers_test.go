@@ -5,6 +5,9 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -361,5 +364,27 @@ func TestCognitoCustomerSessionsEnforceVerifiedAllowlistedIdentity(t *testing.T)
 				assert.Empty(t, response.Header().Values("Set-Cookie"))
 			}
 		})
+	}
+}
+
+func TestCognitoLoginKeepsCallbackAndStateOnRequestedRegisteredHost(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "products.json")
+	require.NoError(t, os.WriteFile(path, []byte(`{"products":[{"apps":[{"name":"admin-portal","hosts":["admin.example.test","api.example.test"],"authContext":"internal","callbackPath":"/auth/callback"}]}]}`), 0600))
+	reg, err := productregistry.Load(path)
+	require.NoError(t, err)
+	h := newHandlers(t, &fakeAPI{})
+	h.Registry = reg
+	h.ProviderName = "cognito"
+	h.OAuthByApp["admin-portal"].RedirectURL = "https://admin.example.test/auth/callback"
+	router := gin.New()
+	h.Register(router)
+	for _, host := range []string{"api.example.test", "admin.example.test"} {
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, httptest.NewRequest("GET", "https://"+host+"/auth/login", nil))
+		require.Equal(t, http.StatusFound, w.Code)
+		target, err := url.Parse(w.Header().Get("Location"))
+		require.NoError(t, err)
+		require.Equal(t, "https://"+host+"/auth/callback", target.Query().Get("redirect_uri"))
+		require.Equal(t, "https://admin.example.test/auth/callback", h.OAuthByApp["admin-portal"].RedirectURL)
 	}
 }

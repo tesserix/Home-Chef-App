@@ -24,5 +24,5 @@ SwaggerUIBundle({
 fetch('/bff/auth/session', { credentials: 'include' }).then(async response => {
   if (!response.ok) return;
   const data = await response.json();
-  if (data.user?.email) document.getElementById('session-status').textContent = 'API session: ' + data.user.email;
+  if (data.email) document.getElementById('session-status').textContent = 'API session: ' + data.email;
 }).catch(() => {});
