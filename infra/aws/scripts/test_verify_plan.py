@@ -81,3 +81,33 @@ class PlanPolicyTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def retained_revision():
+    family = "homechef-development"
+    result = plan(
+        "aws_ecs_task_definition",
+        {"family": family, "skip_destroy": True},
+        ["create", "delete"],
+    )
+    result["resource_changes"][0]["change"]["before"] = {
+        "family": family,
+        "skip_destroy": True,
+        "arn": "arn:aws:ecs:ap-south-1:737498657979:task-definition/" + family + ":1",
+    }
+    return result
+
+
+class RetainedRevisionTests(unittest.TestCase):
+    def test_accepts_new_revision_when_old_revision_is_retained(self):
+        summary = module.verify_plan(retained_revision())
+        self.assertEqual(summary["delete"], 0)
+        self.assertEqual(summary["create"], 1)
+        self.assertEqual(summary["retained_revisions"], 1)
+
+    def test_rejects_revision_without_prior_retention_or_changed_family(self):
+        for field, value in [("skip_destroy", False), ("family", "another-product")]:
+            result = retained_revision()
+            result["resource_changes"][0]["change"]["before"][field] = value
+            with self.assertRaises(ValueError):
+                module.verify_plan(result)

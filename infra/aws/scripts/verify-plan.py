@@ -12,12 +12,29 @@ def verify_plan(plan):
         if item.get("mode", "managed") == "managed"
     ]
     problems = []
+    retained_revisions = 0
     for item in changes:
         change = item["change"]
         actions = change["actions"]
         resource = item["type"]
         after = change.get("after") or {}
-        if "delete" in actions:
+        before = change.get("before") or {}
+        family = after.get("family")
+        retained_revision = (
+            resource == "aws_ecs_task_definition"
+            and set(actions) == {"create", "delete"}
+            and len(actions) == 2
+            and family
+            in {"homechef-development", "homechef-development-database-bootstrap"}
+            and before.get("family") == family
+            and before.get("skip_destroy") is True
+            and after.get("skip_destroy") is True
+            and before.get("arn", "").startswith(
+                f"arn:aws:ecs:ap-south-1:737498657979:task-definition/{family}:"
+            )
+        )
+        retained_revisions += int(retained_revision)
+        if "delete" in actions and not retained_revision:
             problems.append(
                 f"{item['address']}: deletion or replacement needs separate explicit approval"
             )
@@ -100,10 +117,13 @@ def verify_plan(plan):
                 )
     if problems:
         raise ValueError("\n".join(problems))
-    return {
+    summary = {
         action: sum(action in item["change"]["actions"] for item in changes)
         for action in ["create", "update", "delete"]
     }
+    summary["delete"] -= retained_revisions
+    summary["retained_revisions"] = retained_revisions
+    return summary
 
 
 def main():
