@@ -51,6 +51,10 @@ and `homechef_app` and execute the API's initial schema migrations. Starting the
 API runs migrations automatically. This is never authorization to migrate,
 replace or rotate anything in another logical database.
 
+The prepared immutable image set is recorded in `development/release.json`; its
+status is not evidence of a running deployment. Keep it stopped until the named
+database approval.
+
 Build with `python3 infra/aws/scripts/build-images.py --tag <git-sha>` using the
 owned Colima Docker context. The edge builder mounts the user's npm configuration
 as a BuildKit secret; credentials are not copied into the image. Publish to the

@@ -158,6 +158,31 @@
         ]
       }
     },
+    "/api/v1/addresses/{id}/cart-availability": {
+      "post": {
+        "description": "Registered handler: github.com/homechef/api/handlers.(*AddressHandler).CartAvailability-fm. Application authentication, role and resource ownership checks still apply. Request and response schemas are not yet modeled in this route reference.",
+        "operationId": "post_api_v1_addresses_id_cart_availability",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "Handler-defined response; authentication and validation errors use the API error response."
+          }
+        },
+        "summary": "POST /api/v1/addresses/:id/cart-availability",
+        "tags": [
+          "addresses"
+        ]
+      }
+    },
     "/api/v1/admin/activities": {
       "get": {
         "description": "Registered handler: github.com/homechef/api/handlers.(*AdminHandler).GetActivities-fm. Application authentication, role and resource ownership checks still apply. Request and response schemas are not yet modeled in this route reference.",
