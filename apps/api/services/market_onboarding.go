@@ -75,7 +75,8 @@ func MissingChefDocs(country string, docs []models.ChefDocument) []string {
 // IsRupeeMarket reports whether a kitchen in country charges in INR. Meal plans
 // and group orders pay only through Cashfree, so they are offered only here.
 func IsRupeeMarket(country string) bool {
-	return CurrencyForCountry(strings.TrimSpace(country)) == "inr"
+	code, ok := NormalizeKitchenCountry(country)
+	return ok && code == "IN"
 }
 
 var phoneHints = map[string]string{

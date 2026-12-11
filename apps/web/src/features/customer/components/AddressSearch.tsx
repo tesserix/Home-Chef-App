@@ -15,16 +15,17 @@ import {
 
 export interface AddressSearchProps {
   label: string;
+  country?: string;
   placeholder?: string;
   hint?: string;
   onPick: (suggestion: AddressSuggestion) => void;
 }
 
-export function AddressSearch({ label, placeholder, hint, onPick }: AddressSearchProps) {
+export function AddressSearch({ label, country = "IN", placeholder, hint, onPick }: AddressSearchProps) {
   const id = useId();
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
-  const { data: suggestions = [], isFetching, isError, refetch } = useAddressAutocomplete(query);
+  const { data: suggestions = [], isFetching, isError, refetch } = useAddressAutocomplete(query, country);
 
   const showList = open && query.trim().length >= 3;
 

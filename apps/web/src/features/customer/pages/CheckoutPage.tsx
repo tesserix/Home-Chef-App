@@ -46,8 +46,14 @@ const addressSchema = z.object({
   line2: z.string().optional(),
   city: z.string().min(2, "City is required"),
   state: z.string().min(2, "State is required"),
-  postalCode: z.string().min(5, "Postal code is required"),
+  country: z.enum(["IN", "AU", "NZ"]),
+  postalCode: z.string(),
   deliveryInstructions: z.string().optional(),
+}).superRefine((address, ctx) => {
+  const digits = address.country === "IN" ? 6 : 4;
+  if (!(digits === 6 ? /^\d{6}$/ : /^\d{4}$/).test(address.postalCode)) {
+    ctx.addIssue({ code: "custom", path: ["postalCode"], message: `Enter a valid ${digits}-digit postcode` });
+  }
 });
 
 type AddressFormData = z.infer<typeof addressSchema>;
@@ -263,7 +269,8 @@ export default function CheckoutPage() {
   const selectedAddressObj = savedAddresses.find(
     (a) => a.id === selectedAddress,
   );
-  const taxCountry = selectedAddressObj?.country || "IN";
+  const kitchenCountry = orderCurrency === "AUD" ? "AU" : orderCurrency === "NZD" ? "NZ" : "IN";
+  const taxCountry = selectedAddressObj?.country || kitchenCountry;
 
   const subtotal = cart.getSubtotal();
   // Applied promo discount (#39), clamped to the subtotal. Mirrors the server,
@@ -375,8 +382,10 @@ export default function CheckoutPage() {
     formState: { errors },
     reset,
     setValue,
+    watch,
   } = useForm<AddressFormData>({
     resolver: zodResolver(addressSchema),
+    defaultValues: { country: kitchenCountry },
   });
 
   // Coordinates of the picked suggestion, persisted with the new address. Without
@@ -393,6 +402,10 @@ export default function CheckoutPage() {
     setValue("line1", s.line1 || s.description, { shouldValidate: true });
     if (s.city) setValue("city", s.city, { shouldValidate: true });
     if (s.region) setValue("state", s.region, { shouldValidate: true });
+    const country = s.country.toUpperCase();
+    if (country === "IN" || country === "AU" || country === "NZ") {
+      setValue("country", country, { shouldValidate: true });
+    }
     if (s.postal) setValue("postalCode", s.postal, { shouldValidate: true });
     setNewAddressCoords(suggestionCoords(s));
   };
@@ -656,7 +669,6 @@ export default function CheckoutPage() {
     try {
       const created = await apiClient.post<Address>("/addresses", {
         ...data,
-        country: "IN",
         // The coordinates are the point of the search box above: an address
         // without them can never be range-checked, so it can never be ordered to.
         latitude: newAddressCoords?.lat,
@@ -819,6 +831,7 @@ export default function CheckoutPage() {
                       coordinates the order is range-checked against. */}
                     <AddressSearch
                       label="Find your address"
+                      country={watch("country")}
                       hint="Pick your area from the list, then add your flat or house number below."
                       onPick={applySuggestion}
                     />
@@ -833,6 +846,16 @@ export default function CheckoutPage() {
                       </p>
                     )}
                     <div className="grid gap-4 sm:grid-cols-2">
+                      <div>
+                        <label htmlFor="addr-country" className="block text-sm font-medium text-ink-soft">Country</label>
+                        <select id="addr-country" {...register("country", {
+                          onChange: () => setNewAddressCoords(null),
+                        })} className="input-base mt-1">
+                          <option value="IN">India</option>
+                          <option value="AU">Australia</option>
+                          <option value="NZ">New Zealand</option>
+                        </select>
+                      </div>
                       <div>
                         <label
                           htmlFor="addr-label"

@@ -8,20 +8,20 @@ import (
 	"github.com/homechef/api/models"
 )
 
-// OrderSupplyCountry binds domestic AU/NZ tax selection to the kitchen's market.
+// OrderSupplyCountry keeps delivery and pickup taxation in the kitchen's market.
 func OrderSupplyCountry(chefCountry, addressCountry string, fulfillment models.FulfillmentType) (string, error) {
-	chefCountry = strings.ToUpper(strings.TrimSpace(chefCountry))
-	addressCountry = strings.ToUpper(strings.TrimSpace(addressCountry))
-	if chefCountry == "AU" || chefCountry == "NZ" {
-		if fulfillment != models.FulfillmentPickup && addressCountry != chefCountry {
-			return "", fmt.Errorf("delivery address must be in the kitchen's country")
-		}
-		return chefCountry, nil
+	country, ok := NormalizeKitchenCountry(chefCountry)
+	if !ok {
+		return "", fmt.Errorf("unsupported kitchen market")
 	}
-	if addressCountry == "" {
+	addressCountry = strings.ToUpper(strings.TrimSpace(addressCountry))
+	if country == "IN" && addressCountry == "" {
 		addressCountry = "IN"
 	}
-	return addressCountry, nil
+	if fulfillment != models.FulfillmentPickup && addressCountry != country {
+		return "", fmt.Errorf("delivery address must be in the kitchen's country")
+	}
+	return country, nil
 }
 
 // OrderCheckoutProvider keeps retries on their original gateway and routes new charges by market.

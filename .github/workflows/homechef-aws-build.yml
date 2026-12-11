@@ -1,0 +1,59 @@
+name: HomeChef AWS development - Build
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: read
+  packages: read
+  id-token: write
+concurrency:
+  group: homechef-aws-development-build
+  cancel-in-progress: false
+jobs:
+  verify:
+    uses: ./.github/workflows/homechef-regional-checks.yml
+    secrets: inherit
+  build:
+    needs: verify
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [api, auth-bff, edge, database-bootstrap]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: arn:aws:iam::737498657979:role/homechef-development-github-build
+          aws-region: ap-south-1
+          allowed-account-ids: '737498657979'
+      - uses: aws-actions/amazon-ecr-login@v2
+      - uses: docker/setup-buildx-action@v4
+      - name: Prepare package registry secret
+        if: matrix.image == 'edge'
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          umask 077
+          printf '@tesserix:registry=https://npm.pkg.github.com\n//npm.pkg.github.com/:_authToken=%s\n' "$NPM_TOKEN" > "$RUNNER_TEMP/homechef-npmrc"
+      - uses: docker/build-push-action@v7
+        id: image
+        with:
+          context: .
+          file: infra/aws/Dockerfile.${{ matrix.image }}
+          platforms: linux/arm64
+          push: true
+          provenance: false
+          tags: 737498657979.dkr.ecr.ap-south-1.amazonaws.com/homechef-development/${{ matrix.image }}:${{ github.sha }}
+          secret-files: ${{ matrix.image == 'edge' && format('npmrc={0}/homechef-npmrc', runner.temp) || '' }}
+          cache-from: type=gha,scope=homechef-aws-${{ matrix.image }}
+          cache-to: type=gha,scope=homechef-aws-${{ matrix.image }},mode=max
+      - name: Record immutable image
+        env:
+          IMAGE: ${{ matrix.image }}
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          printf '%s %s %s\n' "$IMAGE" "$GITHUB_SHA" "$DIGEST" >> "$GITHUB_STEP_SUMMARY"
+      - name: Remove package registry secret
+        if: always()
+        run: rm -f "$RUNNER_TEMP/homechef-npmrc"

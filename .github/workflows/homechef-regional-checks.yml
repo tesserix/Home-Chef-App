@@ -4,6 +4,7 @@ on:
     branches: [main, 'bugfix/au-nz-regional-coverage']
     paths: ['apps/api/**', 'apps/web/**', 'packages/mobile-shared/**', '.github/workflows/homechef-regional-checks.yml']
   workflow_dispatch: {}
+  workflow_call: {}
 permissions:
   contents: read
   packages: read
@@ -18,7 +19,10 @@ jobs:
           cache-dependency-path: apps/api/go.sum
       - name: Regional regressions
         working-directory: apps/api
-        run: go test ./services -run 'TestOrderSupplyCountry|TestRupeeMarketRejectsUnsupportedCountries' -count=1 -v
+        run: |
+          go test ./services -run 'TestOrderSupplyCountry|TestRupeeMarketRejectsUnsupportedCountries' -count=1 -v
+          go test -race ./...
+          go vet ./...
   web:
     runs-on: ubuntu-latest
     steps:
@@ -35,4 +39,7 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
       - name: Regional checkout regressions
-        run: pnpm --dir apps/web exec vitest run src/features/customer/pages/CheckoutPage.test.tsx src/features/customer/components/AddressSearch.test.tsx
+        run: |
+          pnpm --dir apps/web exec vitest run
+          pnpm --dir apps/web exec eslint src/features/customer/pages/CheckoutPage.tsx src/features/customer/pages/CheckoutPage.test.tsx src/features/customer/components/AddressSearch.tsx src/features/customer/components/AddressSearch.test.tsx src/features/customer/hooks/useAddressAutocomplete.ts
+          pnpm --dir apps/web run build

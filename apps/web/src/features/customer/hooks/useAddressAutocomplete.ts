@@ -69,13 +69,13 @@ function useDebounced(value: string, delay = 250): string {
  * The geocoders need a 3-character minimum to return anything useful, so we
  * mirror that threshold rather than sending doomed one-letter queries.
  */
-export function useAddressAutocomplete(query: string): UseQueryResult<AddressSuggestion[]> {
+export function useAddressAutocomplete(query: string, country = "IN"): UseQueryResult<AddressSuggestion[]> {
   const debounced = useDebounced(query);
   return useQuery<AddressSuggestion[]>({
-    queryKey: ['locations', 'autocomplete', debounced],
+    queryKey: ['locations', 'autocomplete', debounced, country],
     queryFn: async () => {
       const r = await apiClient.get<AutocompleteResult>(
-        `/locations/autocomplete?q=${encodeURIComponent(debounced)}`
+        `/locations/autocomplete?q=${encodeURIComponent(debounced)}&country=${encodeURIComponent(country)}`
       );
       return toSuggestions(r);
     },
