@@ -234,6 +234,7 @@ func Migrate() error {
 		// Loyalty (points ledger + streaks, #40)
 		&models.LoyaltyAccount{},
 		&models.LoyaltyTransaction{},
+		&models.LoyaltyEarnBatch{},
 
 		// Marketing campaigns (#56)
 		&models.Campaign{},

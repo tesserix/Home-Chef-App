@@ -1,0 +1,36 @@
+package database
+
+import (
+	"github.com/homechef/api/config"
+	"github.com/homechef/api/models"
+	"github.com/stretchr/testify/require"
+	"gorm.io/driver/postgres"
+	"gorm.io/gorm"
+	"os"
+	"testing"
+)
+
+func TestInitialSchemaSupportsLoyaltyExpiryPostgres(t *testing.T) {
+	dsn := os.Getenv("HOMECHEF_INITIAL_SCHEMA_TEST_DSN")
+	if dsn == "" {
+		t.Skip("owned disposable PostgreSQL fixture required")
+	}
+	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{DisableForeignKeyConstraintWhenMigrating: true})
+	require.NoError(t, err)
+	previousConfig := config.AppConfig
+	config.AppConfig = &config.Config{Environment: "production"}
+	t.Cleanup(func() { config.AppConfig = previousConfig })
+	previous := DB
+	DB = db
+	t.Cleanup(func() {
+		DB = previous
+		sqlDB, err := db.DB()
+		require.NoError(t, err)
+		require.NoError(t, sqlDB.Close())
+	})
+	require.NoError(t, Migrate())
+	var batches []models.LoyaltyEarnBatch
+	require.NoError(t, db.Where("points_remaining > 0 AND expires_at <= now()").Find(&batches).Error)
+	require.Empty(t, batches)
+	require.NoError(t, Migrate())
+}
