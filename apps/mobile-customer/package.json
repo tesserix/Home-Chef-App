@@ -63,7 +63,9 @@
     "react-native-web": "~0.21.4",
     "tailwindcss": "^3.4.19",
     "zod": "^4.6.7",
-    "zustand": "^5.1.0"
+    "zustand": "^5.1.0",
+    "@expo-google-fonts/geist": "^0.4.2",
+    "@expo-google-fonts/inter": "^0.4.3"
   },
   "devDependencies": {
     "@babel/core": "^7.29.17",

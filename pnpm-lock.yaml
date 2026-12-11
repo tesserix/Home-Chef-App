@@ -586,6 +586,12 @@ importers:
 
   apps/mobile-customer:
     dependencies:
+      '@expo-google-fonts/geist':
+        specifier: ^0.4.2
+        version: 0.4.2
+      '@expo-google-fonts/inter':
+        specifier: ^0.4.3
+        version: 0.4.3
       '@gorhom/bottom-sheet':
         specifier: ^5.2.14
         version: 5.2.14(fd7cd8e2d5ffe784eea89ae508130fe2)
