@@ -32,6 +32,12 @@ func TestInitialSchemaSupportsLoyaltyExpiryPostgres(t *testing.T) {
 	var australia models.Country
 	require.NoError(t, db.First(&australia, "code = 'AU'").Error)
 	require.Equal(t, "AUD", australia.CurrencyCode)
+	for _, code := range []string{"INR", "AUD", "NZD"} {
+		var currency models.Currency
+		require.NoError(t, db.First(&currency, "code = ?", code).Error)
+		require.True(t, currency.IsActive)
+		require.Equal(t, 2, currency.DecimalPlaces)
+	}
 	for country, count := range map[string]int64{"AU": 8, "NZ": 17} {
 		var actual int64
 		require.NoError(t, db.Model(&models.State{}).Where("country_code = ?", country).Count(&actual).Error)

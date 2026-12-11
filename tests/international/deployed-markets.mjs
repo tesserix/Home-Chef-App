@@ -14,6 +14,7 @@ assert.equal((await get('/health/ready')).ready, true);
 assertions++;
 const countries = await get('/api/v1/locations/countries');
 const rows = Array.isArray(countries) ? countries : countries.data;
+const currencies = await get("/api/v1/currencies");
 const { markets } = await get('/api/v1/markets');
 for (const [country, currency, provider, rate, inclusive] of [
   ['IN', 'INR', 'cashfree', 5, false],
@@ -23,6 +24,7 @@ for (const [country, currency, provider, rate, inclusive] of [
   const { market } = await get(`/api/v1/markets/${country.toLowerCase()}`);
   assert.deepEqual(market, markets.find((m) => m.country_code === country));
   assert.equal(market.currency, currency);
+  assert.ok(currencies.some((row) => row.code === currency && row.isActive && row.decimalPlaces === 2));
   assert.equal(market.payment_provider, provider);
   assert.equal(market.status, country === 'IN' ? 'active' : 'planned');
   assert.ok(rows.some((row) => row.code === country), `${country} must be available in address selection`);
@@ -41,7 +43,7 @@ for (const [country, currency, provider, rate, inclusive] of [
   assert.equal(tax.taxName, 'GST');
   assert.equal(tax.rate, rate);
   assert.equal(tax.inclusive, inclusive);
-  assertions += 10;
+  assertions += 11;
   console.log(`${country}: country, ${currency}/${provider}, GST ${rate}% and launch state verified`);
 }
 assert.equal((await get('/api/v1/markets/US', 404)).code, 'unsupported_market');
