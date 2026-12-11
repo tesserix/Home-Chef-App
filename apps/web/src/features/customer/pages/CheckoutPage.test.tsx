@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/shared/services/api-client';
 import CheckoutPage from './CheckoutPage';
 
-const fixture = vi.hoisted(() => ({ country: 'AU', currency: 'AUD', postcode: '3000' }));
+const fixture = vi.hoisted(() => ({ country: 'AU', currency: 'AUD', postcode: '3000', savedCountry: '' }));
 vi.mock('@/app/store/cart-store', () => ({ useCartStore: () => ({
   chefId: 'chef-1', chef: { businessName: 'Test Kitchen', currency: fixture.currency },
   items: [{ id: 'item-1', menuItemId: 'menu-1', name: 'Lunch', quantity: 1, price: 25 }],
@@ -27,8 +27,13 @@ vi.mock('../components/AddressSearch', () => ({ AddressSearch: ({ onPick }: { on
 afterEach(cleanup);
 beforeEach(() => {
   vi.restoreAllMocks();
+  fixture.savedCountry = "";
   vi.spyOn(apiClient, 'get').mockImplementation(async (path) => {
-    if (path === '/addresses') return [];
+    if (path === '/addresses') return fixture.savedCountry ? [{
+      id: 'saved-1', label: 'Home', line1: '10 Test Street', city: 'Test City',
+      state: 'Test State', postalCode: '1010', country: fixture.savedCountry,
+      latitude: -36.8, longitude: 174.7, isDefault: true,
+    }] : [];
     if (path.includes('delivery-slots')) return { slotsEnabled: false, slots: [] };
     if (path.includes('fulfillment-times')) return { times: [] };
     return {};
@@ -59,4 +64,28 @@ describe('checkout address country', () => {
       country, postalCode: postcode, latitude: -37.8, longitude: 144.9,
     })));
   });
+});
+
+describe('checkout prevents cross-market delivery', () => {
+  it.each([['AU', 'AUD', 'NZ'], ['NZ', 'NZD', 'AU'], ['IN', 'INR', 'AU']])(
+    'explains why a %s kitchen cannot deliver to %s', async (country, currency, savedCountry) => {
+      Object.assign(fixture, { country, currency, savedCountry });
+      renderCheckout();
+      expect(await screen.findByRole('alert')).toHaveTextContent("Choose an address in the kitchen's country or select pickup.");
+      expect(screen.getByRole('button', { name: /Place Order/ })).toBeDisabled();
+    }
+  );
+  it.each([['AU', 'AUD', '560001'], ['NZ', 'NZD', '101'], ['IN', 'INR', '3000']])(
+    'rejects a postcode with the wrong length for %s', async (country, currency, postcode) => {
+      Object.assign(fixture, { country, currency, postcode });
+      const user = userEvent.setup();
+      renderCheckout();
+      await user.click(screen.getByRole('button', { name: 'Add New' }));
+      await user.type(screen.getByLabelText('Label'), 'Home');
+      await user.click(screen.getByRole('button', { name: 'Pick address' }));
+      await user.click(screen.getByRole('button', { name: 'Save Address' }));
+      expect(await screen.findByText(/Enter a valid .*digit postcode/)).toBeInTheDocument();
+      expect(vi.mocked(apiClient.post).mock.calls.filter(([path]) => path === '/addresses')).toHaveLength(0);
+    }
+  );
 });
