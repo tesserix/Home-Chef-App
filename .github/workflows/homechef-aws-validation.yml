@@ -47,4 +47,6 @@ jobs:
         env:
           GOTOOLCHAIN: go1.27.5
           HOMECHEF_INITIAL_SCHEMA_TEST_DSN: postgres://postgres@127.0.0.1:5432/homechef_migration_test?sslmode=disable
-        run: go test -race ./database -run '^TestInitialSchemaSupportsLoyaltyExpiryPostgres$' -count=1
+        run: |
+          go test -race ./database -run '^TestInitialSchemaSupportsLoyaltyExpiryPostgres$' -count=1
+          go test -race ./routes -run '^TestInternalUsersCognitoBootstrapPostgres$' -count=1

@@ -304,7 +304,7 @@ func SetupRouter() *gin.Engine {
 	// with the shared HMAC; nothing else should ever reach this group.
 	internalUsersHandler := handlers.NewInternalUsersHandler(database.DB)
 	internal := r.Group("/internal")
-	internal.Use(bffAuth(bffKey, bffWindow))
+	internal.Use(middleware.BFFServiceAuth(middleware.BFFAuthConfig{HMACKey: bffKey, Window: bffWindow}))
 	{
 		internal.POST("/users/upsert", internalUsersHandler.Upsert)
 	}

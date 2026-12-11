@@ -472,3 +472,23 @@ func resolveLocalUserID(id *BFFIdentity) (uuid.UUID, bool) {
 	}
 	return admin.ID, true
 }
+
+// BFFServiceAuth accepts only fresh, body-bound HMAC service requests. User
+// provisioning runs before a local user exists, so it must not hydrate a user.
+func BFFServiceAuth(cfg BFFAuthConfig) gin.HandlerFunc {
+	if cfg.Window == 0 {
+		cfg.Window = time.Minute
+	}
+	cfg.BFFSessionURL = ""
+	return func(c *gin.Context) {
+		if _, err := resolveBFFIdentity(c, cfg, nil); err != nil {
+			if errors.Is(err, ErrBFFBodyRead) {
+				c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "body_read_failed"})
+			} else {
+				c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "bff_auth_failed"})
+			}
+			return
+		}
+		c.Next()
+	}
+}
