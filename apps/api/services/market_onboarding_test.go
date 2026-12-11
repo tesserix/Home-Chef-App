@@ -125,3 +125,12 @@ func TestNewKitchenProviderFollowsMarket(t *testing.T) {
 	require.Equal(t, models.PaymentProviderStripe, ChefPaymentProviderForCountry("AU"))
 	require.Equal(t, models.PaymentProviderStripe, ChefPaymentProviderForCountry("NZ"))
 }
+
+func TestRupeeMarketRejectsUnsupportedCountries(t *testing.T) {
+    for _, country := range []string{"US", "ZZ", "AU", "NZ"} {
+        require.False(t, IsRupeeMarket(country), country)
+    }
+    for _, country := range []string{"", "IN", " in "} {
+        require.True(t, IsRupeeMarket(country), country)
+    }
+}

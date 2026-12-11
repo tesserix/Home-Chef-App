@@ -49,6 +49,11 @@ func TestOrderSupplyCountry(t *testing.T) {
 		{name: "AU cannot choose Indian tax", chef: "AU", address: "IN", invalid: true},
 		{name: "NZ missing address country", chef: "NZ", invalid: true},
 		{name: "legacy India", want: "IN"},
+        {name: "India domestic", chef: "IN", address: "IN", want: "IN"},
+        {name: "India cannot deliver to Australia", chef: "IN", address: "AU", invalid: true},
+        {name: "legacy India cannot deliver to NZ", address: "NZ", invalid: true},
+        {name: "India pickup uses kitchen tax", chef: "IN", address: "AU", pickup: true, want: "IN"},
+        {name: "unknown kitchen", chef: "US", address: "US", invalid: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fulfillment := models.FulfillmentDelivery

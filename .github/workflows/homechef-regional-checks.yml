@@ -1,0 +1,38 @@
+name: HomeChef regional regression
+on:
+  push:
+    branches: [main, 'bugfix/au-nz-regional-coverage']
+    paths: ['apps/api/**', 'apps/web/**', 'packages/mobile-shared/**', '.github/workflows/homechef-regional-checks.yml']
+  workflow_dispatch: {}
+permissions:
+  contents: read
+  packages: read
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
+      - name: Regional regressions
+        working-directory: apps/api
+        run: go test ./services -run 'TestOrderSupplyCountry|TestRupeeMarketRejectsUnsupportedCountries' -count=1 -v
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@v6
+      - name: Authenticate package registry
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: echo '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' >> ~/.npmrc
+      - run: pnpm install --filter @homechef/web... --frozen-lockfile
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Regional checkout regressions
+        run: pnpm --dir apps/web exec vitest run src/features/customer/pages/CheckoutPage.test.tsx
