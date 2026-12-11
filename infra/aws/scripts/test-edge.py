@@ -76,10 +76,18 @@ try:
                             asset,
                             "HTML served for bundle",
                         )
-    for path in ["/internal/auth/upsert-user", "/metrics"]:
+    for path in [
+        "/d%6fcs/openapi.json",
+        "/%64ocs/openapi.json",
+        "/docs%2fopenapi.json",
+        "//docs/openapi.json",
+        "/x/../docs/openapi.json",
+        "/internal/auth/upsert-user",
+        "/metrics",
+    ]:
         try:
             request("api.dev.fe3dr.com", path)
-            raise AssertionError("Internal endpoint reached the API")
+            raise AssertionError("Private or noncanonical endpoint was served")
         except urllib.error.HTTPError as error:
             assert error.code == 404
     with request("app.dev.fe3dr.com", "/?code=private-test-code") as response:
