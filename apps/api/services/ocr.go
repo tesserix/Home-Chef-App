@@ -1,40 +1,55 @@
 package services
 
 import (
-	"bytes"
 	"context"
+	"encoding/hex"
 	"fmt"
+	"net/http"
+	"os"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
-	vision "cloud.google.com/go/vision/apiv1"
-
+	"github.com/homechef/api/services/docintel"
 	"github.com/homechef/api/services/docverify"
 )
 
-// visionClient is the Cloud Vision OCR client. Initialised at startup via
-// InitVision using the same default (workload-identity) credentials as GCS.
-var visionClient *vision.ImageAnnotatorClient
+// OCRDeadline bounds one document read; handlers calling OCR keep their response open this long.
+const OCRDeadline = 20 * time.Second
 
-// InitVision creates the Cloud Vision client. Callers should treat a failure
-// as non-fatal — OCR is a convenience (pre-fill), never a hard dependency.
-func InitVision() error {
-	ctx := context.Background()
-	c, err := vision.NewImageAnnotatorClient(ctx)
+// ocrClient reads documents through the shared Document Intelligence service.
+// Initialised at startup via InitOCR.
+var ocrClient *docintel.Client
+
+// InitOCR configures the Document Intelligence client. Callers should treat a
+// failure as non-fatal — OCR is a convenience (pre-fill), never a hard dependency.
+func InitOCR() error {
+	secret, err := hex.DecodeString(strings.TrimSpace(os.Getenv("OCR_KEY_SECRET")))
 	if err != nil {
-		return fmt.Errorf("failed to create Vision client: %w", err)
+		return fmt.Errorf("OCR_KEY_SECRET must be hex: %w", err)
 	}
-	visionClient = c
+	c, err := docintel.New(docintel.Config{
+		UploadURL: os.Getenv("OCR_UPLOAD_URL"),
+		JobURL:    os.Getenv("OCR_JOB_URL"),
+		KeyID:     os.Getenv("OCR_KEY_ID"),
+		Tenant:    os.Getenv("OCR_TENANT"),
+		Secret:    secret,
+		Deadline:  OCRDeadline,
+	})
+	if err != nil {
+		return err
+	}
+	ocrClient = c
 	return nil
 }
 
-// CloseVision releases the Vision client.
-func CloseVision() {
-	if visionClient != nil {
-		visionClient.Close()
+func ocrContentType(data []byte) (string, error) {
+	ct := http.DetectContentType(data)
+	if IsImageContentType(ct) || ct == "application/pdf" {
+		return ct, nil
 	}
+	return "", fmt.Errorf("unsupported OCR content type %q", ct)
 }
 
 // OCRResult holds the fields we try to lift off a document image. Both are
@@ -67,21 +82,18 @@ var monthAbbrev = map[string]int{
 
 // DetectText runs document-text OCR on an image and returns the raw text.
 func DetectText(ctx context.Context, imageBytes []byte) (string, error) {
-	if visionClient == nil {
-		return "", fmt.Errorf("vision client not initialised")
+	if ocrClient == nil {
+		return "", fmt.Errorf("document intelligence OCR not configured")
 	}
-	img, err := vision.NewImageFromReader(bytes.NewReader(imageBytes))
+	ct, err := ocrContentType(imageBytes)
 	if err != nil {
-		return "", fmt.Errorf("invalid image: %w", err)
+		return "", err
 	}
-	ann, err := visionClient.DetectDocumentText(ctx, img, nil)
+	text, err := ocrClient.Text(ctx, imageBytes, ct)
 	if err != nil {
-		return "", fmt.Errorf("vision OCR failed: %w", err)
+		return "", fmt.Errorf("document intelligence OCR failed: %w", err)
 	}
-	if ann == nil {
-		return "", nil
-	}
-	return ann.GetText(), nil
+	return text, nil
 }
 
 // DetectDocumentFields runs document-text OCR on an image and extracts the

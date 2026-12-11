@@ -12,7 +12,7 @@
       "fallbackToCacheTimeout": 0
     },
     "runtimeVersion": {
-      "policy": "appVersion"
+      "policy": "fingerprint"
     },
     "assetBundlePatterns": [
       "**/*"
@@ -20,15 +20,17 @@
     "ios": {
       "bundleIdentifier": "com.tesserix.homechef.vendor",
       "entitlements": {
-        "keychain-access-groups": ["$(AppIdentifierPrefix)$(CFBundleIdentifier)"]
+        "keychain-access-groups": [
+          "$(AppIdentifierPrefix)$(CFBundleIdentifier)"
+        ]
       },
       "supportsTablet": false,
       "usesAppleSignIn": true,
       "googleServicesFile": "./GoogleService-Info.plist",
       "infoPlist": {
         "NSFaceIDUsageDescription": "Fe3dr Vendor uses Face ID so you can sign back into your kitchen without re-entering your password.",
-        "NSCameraUsageDescription": "Fe3dr Vendor uses your camera so you can photograph your dishes and your FSSAI licence.",
-        "NSPhotoLibraryUsageDescription": "Fe3dr Vendor uses your photo library so you can attach dish photos and your FSSAI and identity documents.",
+        "NSCameraUsageDescription": "Fe3dr Vendor uses your camera so you can photograph your dishes and your food licence.",
+        "NSPhotoLibraryUsageDescription": "Fe3dr Vendor uses your photo library so you can attach dish photos and your food licence and identity documents.",
         "NSLocationWhenInUseUsageDescription": "Fe3dr Vendor uses your location once, during onboarding, to fill in your kitchen address so customers see the right delivery area.",
         "ITSAppUsesNonExemptEncryption": false
       },
@@ -190,7 +192,8 @@
         {
           "iosUrlScheme": "com.googleusercontent.apps.849928263410-fr3phg8gln1r8f8k03ucko99f6r5oa47"
         }
-      ],      [
+      ],
+      [
         "expo-build-properties",
         {
           "ios": {
@@ -208,8 +211,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Fe3dr Vendor uses your photo library so you can attach dish photos and your FSSAI and identity documents.",
-          "cameraPermission": "Fe3dr Vendor uses your camera so you can photograph your dishes and your FSSAI licence."
+          "photosPermission": "Fe3dr Vendor uses your photo library so you can attach dish photos and your food licence and identity documents.",
+          "cameraPermission": "Fe3dr Vendor uses your camera so you can photograph your dishes and your food licence."
         }
       ],
       [
@@ -239,7 +242,8 @@
           "resizeMode": "contain",
           "backgroundColor": "#FA6F5C"
         }
-      ],      "expo-status-bar"
+      ],
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true

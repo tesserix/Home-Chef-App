@@ -140,7 +140,7 @@ export default function AvailableScreen() {
           refreshControl={
             <RefreshControl
               refreshing={isRefetching}
-              onRefresh={refetch}
+              onRefresh={() => { void refetch(); }}
               tintColor="#C2410C"
             />
           }

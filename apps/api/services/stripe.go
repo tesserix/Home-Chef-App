@@ -245,6 +245,7 @@ type StripePaymentIntentRequest struct {
 }
 
 type StripePaymentIntent struct {
+	OnBehalfOf     string `json:"on_behalf_of"`
 	Livemode       bool   `json:"livemode"`
 	ID             string `json:"id"`
 	Object         string `json:"object"`
@@ -273,6 +274,7 @@ func (c *StripeClient) CreatePaymentIntent(ctx context.Context, req *StripePayme
 	}
 	if req.DestinationAccount != "" {
 		form.Set("transfer_data[destination]", req.DestinationAccount)
+		form.Set("on_behalf_of", req.DestinationAccount)
 	}
 	if req.ApplicationFeeCents > 0 {
 		form.Set("application_fee_amount", strconv.Itoa(req.ApplicationFeeCents))
@@ -300,6 +302,23 @@ func (c *StripeClient) FetchPaymentIntent(ctx context.Context, id string) (*Stri
 	var result StripePaymentIntent
 	if err := json.Unmarshal(resp, &result); err != nil {
 		return nil, fmt.Errorf("failed to parse payment intent: %w", err)
+	}
+	return &result, nil
+}
+
+// CancelPaymentIntent retires an unpaid intent before a settlement replacement.
+func (c *StripeClient) CancelPaymentIntent(ctx context.Context, id string) (*StripePaymentIntent, error) {
+	if id == "" {
+		return nil, fmt.Errorf("payment intent is required")
+	}
+	form := url.Values{"cancellation_reason": {"abandoned"}}
+	resp, err := c.doFormRequestContext(ctx, "POST", "/payment_intents/"+url.PathEscape(id)+"/cancel", form, "fe3dr-settlement-cancel-"+id)
+	if err != nil {
+		return nil, err
+	}
+	var result StripePaymentIntent
+	if err := json.Unmarshal(resp, &result); err != nil {
+		return nil, fmt.Errorf("parse payment intent: %w", err)
 	}
 	return &result, nil
 }

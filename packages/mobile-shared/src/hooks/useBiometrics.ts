@@ -47,7 +47,7 @@ export async function authenticateWithBiometrics(): Promise<boolean> {
 export function useBiometricLock(options: { onLockout: () => void }) {
   const { isAuthenticated, isLoading, biometricsEnabled } = useAuthStore();
   const [isLocked, setIsLocked] = useState(false);
-  const appState = useRef<AppStateStatus>(AppState.currentState);
+  const appState = useRef(AppState.currentState);
 
   useEffect(() => {
     // Gate: do not register the listener until hydration is complete.
@@ -60,7 +60,7 @@ export function useBiometricLock(options: { onLockout: () => void }) {
       'change',
       async (nextState: AppStateStatus) => {
         if (
-          appState.current.match(/inactive|background/) &&
+          appState.current?.match(/inactive|background/) &&
           nextState === 'active'
         ) {
           // App came to foreground — prompt for biometrics

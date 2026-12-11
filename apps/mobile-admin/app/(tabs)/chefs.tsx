@@ -67,7 +67,7 @@ export default function ChefsScreen() {
           refreshControl={
             <RefreshControl
               refreshing={query.isRefetching}
-              onRefresh={() => query.refetch()}
+              onRefresh={() => { void query.refetch(); }}
               tintColor="#0E0E0C"
             />
           }

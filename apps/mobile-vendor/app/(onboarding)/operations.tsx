@@ -12,6 +12,7 @@ import { theme } from '@homechef/mobile-shared/theme';
 import { useVendorOnboardingStore } from '../../store/onboarding-store';
 import { useCancelOnboarding } from '../../lib/use-cancel-onboarding';
 import { DeliveryTierEditor } from '../../components/vendor/DeliveryTierEditor';
+import { getMarket } from '../../lib/market';
 import {
   DEFAULT_DELIVERY_FEE_CAP,
   type TierRow,
@@ -50,7 +51,8 @@ export default function OperationsScreen() {
   const cancelOnboarding = useCancelOnboarding();
   const { showAlert } = useAlert();
   const { t } = useTranslation();
-  const { operations, updateOperations, setStep } = useVendorOnboardingStore();
+  const { operations, updateOperations, setStep, kitchenDetails } = useVendorOnboardingStore();
+  const { currency } = getMarket(kitchenDetails.country);
 
   const [hours, setHours] = useState<HoursMap>(operations.operatingHours);
   const [prepTime, setPrepTime] = useState<string>(operations.prepTime);
@@ -68,7 +70,7 @@ export default function OperationsScreen() {
   // R14 — scroll the section with the validation problem into view instead
   // of leaving the alert as the only signal. OnboardingScaffold owns the
   // ScrollView, so we forward a ref into it via its `scrollRef` prop.
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const fulfillmentFieldY = useRef(0);
   const radiusFieldY = useRef(0);
 
@@ -103,7 +105,7 @@ export default function OperationsScreen() {
     }
     // The ladder is the price customers pay, so a band the server would reject
     // has to be caught before the chef walks on to the next step.
-    const tierError = validateTierRows(tierRows, DEFAULT_DELIVERY_FEE_CAP);
+    const tierError = validateTierRows(tierRows, DEFAULT_DELIVERY_FEE_CAP, currency);
     if (offersSelfDelivery && tierError) {
       scrollRef.current?.scrollTo({ y: Math.max(0, radiusFieldY.current - 16), animated: true });
       showAlert(t('onboarding.validationError'), tierError);
@@ -334,6 +336,7 @@ export default function OperationsScreen() {
               rows={tierRows}
               cap={DEFAULT_DELIVERY_FEE_CAP}
               onChange={setTierRows}
+              currency={currency}
             />
           </View>
         </>
@@ -438,15 +441,16 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
 
+  // Input's own padding and border already take ~26pt; "09:00" needs the rest.
   timeInputWrap: {
-    width: 64,
+    width: 76,
   },
 
   timeInput: {
     textAlign: 'center',
     fontSize: theme.typography.size.bodySm.size,
     fontVariant: ['tabular-nums'],
-    paddingHorizontal: theme.spacing[2],
+    paddingHorizontal: 0,
     paddingVertical: theme.spacing[1],
   },
 

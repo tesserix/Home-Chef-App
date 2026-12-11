@@ -4,12 +4,6 @@ name: HomeChef Mobile - Typecheck
 # that touch any mobile app or the shared package. No EAS minutes, no native
 # build — just type safety, so regressions are caught before a manual EAS build.
 #
-# Scope note: customer / vendor / admin are typechecked. mobile-delivery is
-# intentionally EXCLUDED for now — it carries ~19 pre-existing type errors
-# (NotificationBehavior, possibly-undefined fleet, query generics) tracked for a
-# separate cleanup; gating on it would fail unrelated PRs. Add 'delivery' to the
-# matrix once it is green.
-#
 # Typed routes: a fresh checkout has no generated `.expo/types`, so expo-router
 # Href types fall back to the permissive form. This check therefore validates
 # real type errors, not route-string strictness (which only the dev server /
@@ -30,6 +24,9 @@ on:
 permissions:
   contents: read
 
+env:
+  NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
 concurrency:
   group: mobile-typecheck-${{ github.ref }}
   cancel-in-progress: true
@@ -41,8 +38,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # delivery excluded until its pre-existing tsc errors are fixed.
-        app: [customer, vendor, admin]
+        app: [customer, vendor, admin, delivery]
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -50,7 +46,9 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version-file: .node-version
+          registry-url: https://npm.pkg.github.com
+          scope: '@tesserix'
 
       - name: Install pnpm
         uses: pnpm/action-setup@v6
@@ -67,8 +65,6 @@ jobs:
             ${{ runner.os }}-pnpm-store-
 
       - name: Install dependencies
-        # Focused install of just this app + its workspace deps (mobile-shared,
-        # @tesserix/native). @tesserix packages are public npm (no token).
         run: pnpm install --filter @homechef/mobile-${{ matrix.app }}... --frozen-lockfile
 
       - name: Typecheck
@@ -91,8 +87,6 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # delivery now carries its own jest config and a suite, so it runs here
-        # too. It is still absent from the typecheck matrix above.
         app: [customer, vendor, admin, delivery]
     steps:
       - name: Checkout code
@@ -101,7 +95,9 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version-file: .node-version
+          registry-url: https://npm.pkg.github.com
+          scope: '@tesserix'
 
       - name: Install pnpm
         uses: pnpm/action-setup@v6

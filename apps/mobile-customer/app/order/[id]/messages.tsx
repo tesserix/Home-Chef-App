@@ -36,7 +36,7 @@ export default function MessagesScreen() {
   const { data: messages = [], isLoading } = useOrderMessages(orderId);
   const send = useSendMessage(orderId);
   const [text, setText] = useState('');
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   const onSend = () => {
     const content = text.trim();

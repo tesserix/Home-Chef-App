@@ -316,7 +316,7 @@ export function LoginScreen({
       <View style={styles.primaryActions}>
         <Button
           label={isSubmitting ? 'Signing in…' : 'Sign in'}
-          onPress={handleSubmit(onSubmit)}
+          onPress={() => handleSubmit(onSubmit)()}
           loading={isSubmitting}
           disabled={isSubmitting}
           accentColor={accent}

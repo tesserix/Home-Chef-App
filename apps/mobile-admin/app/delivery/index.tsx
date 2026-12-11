@@ -71,7 +71,7 @@ export default function DeliveryScreen() {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ paddingBottom: 24 }}
           refreshControl={
-            <RefreshControl refreshing={partners.isRefetching} onRefresh={() => partners.refetch()} tintColor="#0E0E0C" />
+            <RefreshControl refreshing={partners.isRefetching} onRefresh={() => { void partners.refetch(); }} tintColor="#0E0E0C" />
           }
           ListEmptyComponent={<Empty title="No partners" />}
           renderItem={({ item }) => (
@@ -96,7 +96,7 @@ export default function DeliveryScreen() {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ paddingBottom: 24 }}
           refreshControl={
-            <RefreshControl refreshing={deliveries.isRefetching} onRefresh={() => deliveries.refetch()} tintColor="#0E0E0C" />
+            <RefreshControl refreshing={deliveries.isRefetching} onRefresh={() => { void deliveries.refetch(); }} tintColor="#0E0E0C" />
           }
           ListEmptyComponent={<Empty title="No deliveries" />}
           renderItem={({ item }) => (

@@ -66,7 +66,7 @@ export default function ReviewDetailScreen() {
   const [inputFocused, setInputFocused] = useState(false);
   const [validationError, setValidationError] = useState('');
 
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   const review = reviewsData?.reviews?.find((r) => r.id === reviewId);
   const alreadyReplied = Boolean(review?.reply);

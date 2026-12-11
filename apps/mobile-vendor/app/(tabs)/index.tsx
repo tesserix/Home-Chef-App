@@ -49,6 +49,8 @@ import {
   describeDocumentType,
 } from '../../hooks/useExpiringDocuments';
 import { useFssaiRequest } from '../../hooks/useFssai';
+import { useKitchenMarket } from '../../hooks/useKitchenMarket';
+import { formatMoney } from '../../lib/format';
 import { fssaiDashboardNotice } from '../../lib/fssai';
 import { useDismissedNotice } from '../../hooks/useDismissedNotice';
 import { useActionRequiredAdminRequests } from '../../hooks/useAdminRequests';
@@ -154,6 +156,9 @@ export default function DashboardScreen() {
     onboardingInfo?.status === 'pending_review' ||
     onboardingInfo?.status === 'submitted';
   const docsMissing = underReview && onboardingInfo?.docsComplete === false;
+  const market = useKitchenMarket();
+  const docsBannerBodyKey =
+    market && market.code !== 'IN' ? 'onboarding.docsBannerBodyFoodReg' : 'onboarding.docsBannerBody';
 
   // Payout standing: a verified chef with no bank account accrues earnings
   // that cannot be paid out — surface it until the details are in.
@@ -163,6 +168,8 @@ export default function DashboardScreen() {
     staleTime: 60_000,
   });
   const payoutMissing = payoutQ.data?.data ? !payoutQ.data.data.methodOnFile : false;
+  const payoutBannerPrefix =
+    market?.payoutRail === 'stripe' ? 'onboarding.payoutBannerStripe' : 'onboarding.payoutBanner';
   const user = useAuthStore((s) => s.user);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const dockClearance = useDockClearance();
@@ -173,6 +180,7 @@ export default function DashboardScreen() {
     isError,
     error,
   } = useVendorDashboard();
+  const totalEarnings = formatMoney(Math.round(dashboard?.totalEarnings ?? 0), market?.currency);
 
   // Notification bell — unread badge + live socket so a new order or meal-plan
   // request lights the hero bell instantly. Gated on auth: previously mounted
@@ -476,7 +484,7 @@ export default function DashboardScreen() {
                 days: onboardingInfo?.docsDaysLeft ?? 30,
               })}
             </Text>
-            <Text style={styles.reviewBannerBody}>{t('onboarding.docsBannerBody')}</Text>
+            <Text style={styles.reviewBannerBody}>{t(docsBannerBodyKey)}</Text>
             <Text style={styles.reviewBannerCta}>{t('onboarding.docsBannerCta')} →</Text>
           </Pressable>
         ) : underReview ? (
@@ -497,8 +505,8 @@ export default function DashboardScreen() {
             accessibilityRole="button"
           >
             <Text style={styles.reviewBannerTitle}>{t('onboarding.payoutBannerTitle')}</Text>
-            <Text style={styles.reviewBannerBody}>{t('onboarding.payoutBannerBody')}</Text>
-            <Text style={styles.reviewBannerCta}>{t('onboarding.payoutBannerCta')} →</Text>
+            <Text style={styles.reviewBannerBody}>{t(`${payoutBannerPrefix}Body`)}</Text>
+            <Text style={styles.reviewBannerCta}>{t(`${payoutBannerPrefix}Cta`)} →</Text>
           </Pressable>
         ) : null}
 
@@ -611,19 +619,19 @@ export default function DashboardScreen() {
               <Pressable
                 onPress={() => router.push('/earnings')}
                 accessibilityRole="button"
-                accessibilityLabel={`Total earnings: ₹${(dashboard?.totalEarnings ?? 0).toFixed(0)}. Tap to see payouts and transactions.`}
+                accessibilityLabel={`Total earnings: ${totalEarnings}. Tap to see payouts and transactions.`}
                 hitSlop={8}
                 style={styles.heroStatMain}
               >
                 {/* Scales rather than truncating: a lakh-plus earner would
-                    otherwise read "₹1,23,4…" now the row carries four stats. */}
+                    otherwise read "1,23,4…" now the row carries four stats. */}
                 <Text
                   style={styles.heroEarnings}
                   numberOfLines={1}
                   adjustsFontSizeToFit
                   minimumFontScale={0.7}
                 >
-                  ₹{Math.round(dashboard?.totalEarnings ?? 0).toLocaleString('en-IN')}
+                  {totalEarnings}
                 </Text>
                 <Text style={styles.heroStatLabel} numberOfLines={1}>
                   {t('dashboard.totalEarnings')}
@@ -1225,7 +1233,7 @@ export default function DashboardScreen() {
                     ? t('dashboard.quietLastOrder', {
                         ago: formatMinutesAgo(lastOrderIso),
                       })
-                    : t('dashboard.quietOpen')
+                    : t(underReview ? 'dashboard.quietOpenUnderReview' : 'dashboard.quietOpen')
                   : t('dashboard.quietClosed')}
               </Text>
             </View>

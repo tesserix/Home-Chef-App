@@ -130,13 +130,14 @@ export default function PreferencesScreen() {
         firstName: draft.firstName,
         lastName: draft.lastName,
         phone: draft.phone,
+        phoneCountry: draft.phoneCountry,
         addressLabel: draft.label || 'Home',
         addressLine1: draft.addressLine1,
         addressLine2: draft.addressLine2 ?? '',
         addressCity: draft.city,
         addressState: draft.state,
         addressPostalCode: draft.pincode,
-        addressCountry: 'IN',
+        addressCountry: draft.country,
         // Geocoded from the address autocomplete pick; 0 when the user typed
         // the address manually (server then uses a flat fee + skips zones).
         addressLatitude: draft.latitude ?? 0,

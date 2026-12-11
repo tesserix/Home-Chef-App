@@ -36,14 +36,6 @@ const (
 	docsWarningLead = 5 * 24 * time.Hour
 )
 
-// requiredDocTypes — the vendor app uploads exactly these type values.
-// Address proof (gas/electricity bill) confirms a genuine home kitchen.
-var requiredDocTypes = []string{
-	string(models.DocIDProof),
-	string(models.DocAddressProof),
-	string(models.DocFSSAILicense),
-}
-
 // StartDocsDeadlineCron launches the document-deadline sweep.
 func StartDocsDeadlineCron(ctx context.Context) {
 	go func() {
@@ -84,12 +76,23 @@ func runDocsDeadlineScan(ctx context.Context) {
 // document type. Shared with the onboarding-status endpoint so the app and
 // the sweep agree on what "complete" means.
 func ChefDocsComplete(db *gorm.DB, chefID uuid.UUID) bool {
+	var chef models.ChefProfile
+	if err := db.Select("payout_country").Take(&chef, "id = ?", chefID).Error; err != nil {
+		return false
+	}
+	country, ok := NormalizeKitchenCountry(chef.PayoutCountry)
+	if !ok {
+		return false
+	}
+	required := RequiredChefDocTypes(country)
 	var n int64
-	db.Model(&models.ChefDocument{}).
-		Where("chef_id = ? AND type IN ?", chefID, requiredDocTypes).
+	err := db.Model(&models.ChefDocument{}).
+		Where("chef_id = ? AND type IN ?", chefID, required).
+		Where("status <> ?", models.DocStatusRejected).
+		Where("expiry_date IS NULL OR expiry_date >= ?", time.Now().UTC().Truncate(24*time.Hour)).
 		Distinct("type").
-		Count(&n)
-	return n >= int64(len(requiredDocTypes))
+		Count(&n).Error
+	return err == nil && n >= int64(len(required))
 }
 
 func sweepDocsDeadlines(db *gorm.DB, now time.Time) (warned, withdrawn int) {

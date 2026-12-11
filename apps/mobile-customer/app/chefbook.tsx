@@ -95,7 +95,7 @@ export default function ChefBookScreen() {
           keyExtractor={(a) => a.id}
           contentContainerStyle={styles.list}
           refreshing={isRefetching}
-          onRefresh={refetch}
+          onRefresh={() => { void refetch(); }}
           ListHeaderComponent={
             <Text style={styles.intro}>
               Recipes, methods and kitchen notes, written by the chefs who cook them.
