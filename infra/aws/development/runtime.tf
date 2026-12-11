@@ -52,6 +52,7 @@ locals {
   log_configuration = { logDriver = "awslogs", options = { "awslogs-group" = aws_cloudwatch_log_group.runtime.name, "awslogs-region" = local.region, "awslogs-stream-prefix" = "application" } }
 }
 resource "aws_ecs_task_definition" "application" {
+  skip_destroy             = true
   family                   = local.name
   requires_compatibilities = ["FARGATE"]
   network_mode             = "awsvpc"

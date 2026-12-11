@@ -19,6 +19,7 @@ resource "aws_iam_role" "bootstrap" {
   assume_role_policy = aws_iam_role.execution.assume_role_policy
 }
 resource "aws_ecs_task_definition" "bootstrap" {
+  skip_destroy             = true
   family                   = "${local.name}-database-bootstrap"
   requires_compatibilities = ["FARGATE"]
   network_mode             = "awsvpc"
