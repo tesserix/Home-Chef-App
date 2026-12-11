@@ -41,7 +41,10 @@ type Config struct {
 	GoogleClientID string
 
 	// GCS Storage
-	GCSProjectID     string
+	GCSProjectID    string
+	StorageProvider string
+	S3PublicBaseURL string
+	// Legacy field names remain the shared bucket references for both backends.
 	GCSPublicBucket  string
 	GCSPrivateBucket string
 
@@ -499,6 +502,8 @@ func Load() {
 
 		// GCS Storage
 		GCSProjectID:     getEnv("GCS_PROJECT_ID", "tesseracthub-480811"),
+		StorageProvider:  getEnv("STORAGE_PROVIDER", "gcs"),
+		S3PublicBaseURL:  getEnv("S3_PUBLIC_BASE_URL", ""),
 		GCSPublicBucket:  getEnv("GCS_PUBLIC_BUCKET", "homechef-prod-assets-in"),
 		GCSPrivateBucket: getEnv("GCS_PRIVATE_BUCKET", "homechef-prod-docs-in"),
 
@@ -620,6 +625,11 @@ func Load() {
 		MFAEnabled:                      mfaEnabled,
 		MFABackupCodeKey:                getEnv("MFA_BACKUP_CODE_KEY", ""),
 		FirebaseProjectID:               getEnv("FIREBASE_PROJECT_ID", getEnv("GCS_PROJECT_ID", "")),
+	}
+
+	if AppConfig.StorageProvider == "s3" {
+		AppConfig.GCSPublicBucket = os.Getenv("S3_PUBLIC_BUCKET")
+		AppConfig.GCSPrivateBucket = os.Getenv("S3_PRIVATE_BUCKET")
 	}
 
 	warnIfAppleSignInIncomplete(AppConfig)

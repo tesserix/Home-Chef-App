@@ -18,6 +18,14 @@ var storageClient *storage.Client
 
 func InitStorage() error {
 	ctx := context.Background()
+	if config.AppConfig.StorageProvider == "s3" {
+		initCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		return initS3Storage(initCtx)
+	}
+	if config.AppConfig.StorageProvider != "" && config.AppConfig.StorageProvider != "gcs" {
+		return errors.New("unsupported storage provider")
+	}
 	client, err := storage.NewClient(ctx) // Uses default credentials (WI on GKE)
 	if err != nil {
 		return fmt.Errorf("failed to create GCS client: %w", err)
@@ -47,6 +55,12 @@ func UploadFile(ctx context.Context, bucket, objectPath string, reader io.Reader
 }
 
 func uploadFile(ctx context.Context, bucket, objectPath string, reader io.Reader, contentType, cacheControl string) (string, error) {
+	if s3Storage != nil {
+		if err := s3Storage.upload(ctx, bucket, objectPath, reader, contentType, cacheControl); err != nil {
+			return "", err
+		}
+		return objectPath, nil
+	}
 	if storageClient == nil {
 		return "", ErrStorageUnavailable
 	}
@@ -76,6 +90,9 @@ func UploadPublicFile(ctx context.Context, folder string, fileName string, reade
 		return "", err
 	}
 
+	if s3Storage != nil {
+		return publicAssetURL(objectPath), nil
+	}
 	return fmt.Sprintf("https://storage.googleapis.com/%s/%s", bucket, objectPath), nil
 }
 
@@ -124,6 +141,9 @@ func uploadExtension(fileName, contentType string) string {
 
 // GenerateSignedURL generates a temporary signed URL for a private file
 func GenerateSignedURL(ctx context.Context, objectPath string, expiry time.Duration) (string, error) {
+	if s3Storage != nil {
+		return s3Storage.signedURL(ctx, objectPath, expiry)
+	}
 	if storageClient == nil {
 		return "", ErrStorageUnavailable
 	}
@@ -140,6 +160,9 @@ func GenerateSignedURL(ctx context.Context, objectPath string, expiry time.Durat
 
 // DeleteFile removes a file from a bucket
 func DeleteFile(ctx context.Context, bucket, objectPath string) error {
+	if s3Storage != nil {
+		return s3Storage.delete(ctx, bucket, objectPath)
+	}
 	if storageClient == nil {
 		return ErrStorageUnavailable
 	}

@@ -1,0 +1,4 @@
+body { margin: 0; background: #fafafa; color: #27272a; font-family: system-ui, sans-serif; }
+header { display: flex; align-items: center; flex-wrap: wrap; gap: 20px; padding: 16px 24px; background: #fff; border-bottom: 1px solid #e4e4e7; }
+header strong { margin-right: auto; } header a { color: #b83e28; } header span { font-size: 14px; color: #52525b; }
+.swagger-ui .topbar, .swagger-ui .auth-wrapper { display: none; }

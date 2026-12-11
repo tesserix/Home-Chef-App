@@ -320,3 +320,46 @@ func TestIssueSession_ReturnToOverridesPostLoginURL(t *testing.T) {
 	require.Equal(t, http.StatusFound, w.Code)
 	assert.Equal(t, "/orders/42", w.Header().Get("Location"))
 }
+
+func TestCognitoLoginSelectsGoogleWithoutPasswordRegistration(t *testing.T) {
+	h := newHandlers(t, &fakeAPI{})
+	h.ProviderName = "cognito"
+	router := gin.New()
+	h.Register(router)
+	request := httptest.NewRequest("GET", "http://admin.fe3dr.com/auth/login?screen=register", nil)
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+	require.Equal(t, http.StatusFound, response.Code)
+	assert.Contains(t, response.Header().Get("Location"), "identity_provider=Google")
+	assert.NotContains(t, response.Header().Get("Location"), "prompt=create")
+}
+
+func TestCognitoCustomerSessionsEnforceVerifiedAllowlistedIdentity(t *testing.T) {
+	for _, tc := range []struct {
+		name, email       string
+		verified, allowed bool
+	}{
+		{"allowed", "samyak.rout@gmail.com", true, true},
+		{"unlisted", "other@gmail.com", true, false},
+		{"unverified", "samyak.rout@gmail.com", false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("HOMECHEF_DEVELOPMENT_ALLOWED_EMAILS", "samyak.rout@gmail.com,mahesh.sangawar@gmail.com")
+			api := &fakeAPI{resp: &apiclient.UpsertUserResponse{UserID: "u1"}}
+			h := newHandlers(t, api)
+			h.ProviderName = "cognito"
+			app, err := h.Registry.ResolveByHost("fe3dr.com")
+			require.NoError(t, err)
+			app.AllowedEmailsEnv = "HOMECHEF_DEVELOPMENT_ALLOWED_EMAILS"
+			response := runIssueSession(t, h, "fe3dr.com", map[string]any{"sub": "google-user", "email": tc.email, "email_verified": tc.verified}, StateEntry{})
+			if tc.allowed {
+				require.Equal(t, http.StatusFound, response.Code)
+				assert.Equal(t, "cognito:customer", api.lastReq.Provider)
+			} else {
+				assert.Equal(t, http.StatusForbidden, response.Code)
+				assert.False(t, api.captured, "a rejected identity must not create an application user")
+				assert.Empty(t, response.Header().Values("Set-Cookie"))
+			}
+		})
+	}
+}

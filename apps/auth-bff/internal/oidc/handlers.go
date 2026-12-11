@@ -13,6 +13,7 @@ import (
 	"golang.org/x/oauth2"
 
 	"github.com/homechef/auth-bff/internal/apiclient"
+	"github.com/homechef/auth-bff/internal/identity"
 	"github.com/homechef/auth-bff/internal/productregistry"
 	"github.com/homechef/auth-bff/internal/session"
 )
@@ -39,6 +40,8 @@ type SessionWriter interface {
 // by redirect URL. PKCE (S256) replaces client secrets — the Zitadel apps are
 // public clients (OIDC_AUTH_METHOD_TYPE_NONE).
 type Handlers struct {
+	// ProviderName defaults to Zitadel; Cognito is configured for AWS development.
+	ProviderName string
 	Registry     *productregistry.Registry
 	OAuthByApp   map[string]*oauth2.Config
 	Provider     *oidc.Provider
@@ -82,7 +85,10 @@ func (h *Handlers) Login(c *gin.Context) {
 		oidc.Nonce(nonce),
 		oauth2.S256ChallengeOption(pkce),
 	}
-	if c.Query("screen") == "register" {
+	if h.ProviderName == "cognito" {
+		opts = append(opts, oauth2.SetAuthURLParam("identity_provider", "Google"))
+	}
+	if c.Query("screen") == "register" && h.ProviderName != "cognito" {
 		opts = append(opts, oauth2.SetAuthURLParam("prompt", "create"))
 	}
 	c.Redirect(http.StatusFound, cfg.AuthCodeURL(state, opts...))
@@ -144,6 +150,14 @@ func (h *Handlers) Callback(c *gin.Context) {
 // issueSession upserts the user in apps/api, encodes the session payload into
 // the encrypted cookie, then redirects to the app.
 func (h *Handlers) issueSession(c *gin.Context, app *productregistry.App, claims map[string]any, entry StateEntry) {
+	providerName := h.ProviderName
+	if providerName == "" {
+		providerName = ProviderName
+	}
+	if providerName == "cognito" && claims["email_verified"] != true {
+		c.JSON(http.StatusForbidden, gin.H{"error": "email_not_verified"})
+		return
+	}
 	pool := app.AuthContext
 	role := app.DefaultRole
 	if r, ok := claims["role"].(string); ok && r != "" {
@@ -152,7 +166,7 @@ func (h *Handlers) issueSession(c *gin.Context, app *productregistry.App, claims
 	// Admin allowlist enforcement. FAIL-CLOSED: an unconfigured/empty allowlist
 	// denies admin login, and the reject happens BEFORE the upsert so a blocked
 	// email never gets an admin row or session.
-	if pool == "internal" || role == "admin" {
+	if app.AllowedEmailsEnv != "" || pool == "internal" || role == "admin" {
 		email := getStr(claims, "email")
 		if allowed, configured := app.IsEmailAllowed(email); !configured || !allowed {
 			if !configured {
@@ -170,7 +184,7 @@ func (h *Handlers) issueSession(c *gin.Context, app *productregistry.App, claims
 		}
 	}
 	upsert, err := h.API.UpsertUser(c.Request.Context(), apiclient.UpsertUserRequest{
-		Provider:         ProviderName,
+		Provider:         identity.ProviderKey(providerName, pool),
 		Subject:          getStr(claims, "sub"),
 		AuthPool:         pool,
 		Email:            getStr(claims, "email"),

@@ -1,0 +1,8 @@
+**
+!apps/
+!apps/api/
+!apps/api/**
+!infra/
+!infra/aws/
+!infra/aws/certs/
+!infra/aws/certs/**
