@@ -222,7 +222,7 @@ export default function PersonalScreen() {
       {/* Next Button */}
       <View className="px-6 py-4 border-t border-mist">
         <TouchableOpacity
-          onPress={handleSubmit(onSubmit)}
+          onPress={() => handleSubmit(onSubmit)()}
           disabled={isSubmitting}
           className={`w-full py-4 rounded-xl items-center ${isSubmitting ? 'bg-herb-soft' : 'bg-herb'}`}
         >

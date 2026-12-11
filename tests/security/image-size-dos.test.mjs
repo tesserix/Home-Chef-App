@@ -1,10 +1,6 @@
 import assert from 'node:assert/strict'
-import path from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { createRequire } from 'node:module'
 import test from 'node:test'
-
-const require = createRequire(import.meta.url)
 
 test('image-size rejects a zero-length ICNS entry without blocking the event loop', () => {
   const input = Buffer.alloc(24)
@@ -34,14 +30,16 @@ test('image-size rejects a zero-length JXL partial-stream box without blocking',
   assertParserTerminates(input)
 })
 
-test('image-size box parser rejects a zero-length recognized HEIF box', () => {
-  const imageSizeEntry = require.resolve('image-size')
-  const utils = require(path.join(path.dirname(imageSizeEntry), 'types', 'utils.js'))
-  const input = Buffer.alloc(8)
-  input.writeUInt32BE(0, 0)
-  input.write('meta', 4, 'ascii')
+test('image-size rejects a zero-length recognized HEIF box without blocking', () => {
+  const input = Buffer.alloc(28)
+  input.writeUInt32BE(20, 0)
+  input.write('ftyp', 4, 'ascii')
+  input.write('heic', 8, 'ascii')
+  input.write('heic', 16, 'ascii')
+  input.writeUInt32BE(0, 20)
+  input.write('meta', 24, 'ascii')
 
-  assert.equal(utils.findBox(input, 'meta', 0), undefined)
+  assertParserTerminates(input)
 })
 
 function assertParserTerminates(input) {
@@ -50,7 +48,8 @@ function assertParserTerminates(input) {
     [
       '-e',
       `const { imageSize } = require('image-size')
-       try { imageSize(Buffer.from(process.argv[1], 'base64')) } catch {}`,
+       const assert = require('node:assert/strict')
+       assert.throws(() => imageSize(Buffer.from(process.argv[1], 'base64')))`,
       input.toString('base64'),
     ],
     { timeout: 750, encoding: 'utf8' }

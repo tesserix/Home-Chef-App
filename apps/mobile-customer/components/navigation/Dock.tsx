@@ -1,3 +1,4 @@
+import type { BottomTabBarProps } from 'expo-router/tabs';
 // Dock — floating bottom navigation for the customer app (replaces the
 // classic edge-to-edge tab bar). A detached rounded bar hovering above the
 // home indicator: solid canvas, hairline border, soft shadow — deliberately
@@ -36,27 +37,7 @@ const TAB_ICONS: Record<string, LucideIcon> = {
   profile: User,
 };
 
-// Minimal structural types for the react-navigation tabBar props — the
-// package isn't a direct dependency (expo-router wraps it), so we type the
-// slice we consume instead of importing BottomTabBarProps.
-interface DockRoute {
-  key: string;
-  name: string;
-}
-interface DockProps {
-  state: { index: number; routes: DockRoute[] };
-  descriptors: Record<string, { options: { title?: string } }>;
-  navigation: {
-    emit: (event: {
-      type: 'tabPress';
-      target: string;
-      canPreventDefault: true;
-    }) => { defaultPrevented: boolean };
-    navigate: (name: string) => void;
-  };
-}
-
-export function Dock({ state, descriptors, navigation }: DockProps) {
+export function Dock({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
 
   return (
@@ -72,13 +53,13 @@ export function Dock({ state, descriptors, navigation }: DockProps) {
           const Icon = TAB_ICONS[route.name] ?? Home;
 
           const onPress = () => {
-            const event = navigation.emit({
+            const event = emitter.emit({
               type: 'tabPress',
               target: route.key,
               canPreventDefault: true,
             });
             if (!isActive && !event.defaultPrevented) {
-              navigation.navigate(route.name);
+              navigateToTab(route.key);
             }
           };
 

@@ -185,7 +185,7 @@ export default function FleetScreen() {
         refreshControl={
           <RefreshControl
             refreshing={isRefetching}
-            onRefresh={refetchFleet}
+            onRefresh={() => { void refetchFleet(); }}
             tintColor="#C2410C"
           />
         }

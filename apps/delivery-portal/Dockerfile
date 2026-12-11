@@ -1,13 +1,14 @@
 # HomeChef delivery-portal SPA Dockerfile.
-# Build stage uses tesserix base-node-builder-22, runtime uses
+# Build stage uses tesserix Node 26.15.0, runtime uses
 # tesserix base-nginx-spa.
 #
 # NOTE: Build from monorepo root with: docker build -f apps/delivery-portal/Dockerfile .
 
 # ─── builder ───────────────────────────────────────────────────────────
-FROM ghcr.io/tesserix/base-node-builder-22:latest AS builder
+FROM node:26.15.0-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS builder
 USER 0:0
 WORKDIR /app
+RUN apk add --no-cache libc6-compat && npm install --global pnpm@12.29.0
 
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json .npmrc ./
 COPY apps/delivery-portal/package.json ./apps/delivery-portal/

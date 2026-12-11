@@ -50,7 +50,7 @@ interface OnboardingScaffoldProps {
    *  validation pass this so an invalid submit can scroll the first errored
    *  field into view (R14) — the ScrollView otherwise isn't reachable from
    *  the screen since this component owns it. */
-  scrollRef?: RefObject<ScrollView | null>;
+  scrollRef?: RefObject<React.ComponentRef<typeof ScrollView> | null>;
 }
 
 /**

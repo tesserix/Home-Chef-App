@@ -89,12 +89,12 @@ export function MealPlanList() {
       refreshControl={
         <RefreshControl
           refreshing={isRefetching}
-          onRefresh={refetch}
+          onRefresh={() => { void refetch(); }}
           tintColor={customerColors.coral.DEFAULT}
         />
       }
       ListHeaderComponent={
-        pendingRefunds > 0 ? <RefundChoiceBanner count={pendingRefunds} /> : null
+        pendingRefunds > 0 ? <RefundChoiceBanner count={pendingRefunds} /> : undefined
       }
       ListEmptyComponent={
         <View style={styles.empty}>

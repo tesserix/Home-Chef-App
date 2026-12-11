@@ -97,7 +97,7 @@ export default function DriverEarningsScreen() {
       <ScrollView
         className="flex-1"
         refreshControl={
-          <RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor="#C2410C" />
+          <RefreshControl refreshing={isRefetching} onRefresh={() => { void refetch(); }} tintColor="#C2410C" />
         }
         contentContainerStyle={{ paddingBottom: 32 }}
       >

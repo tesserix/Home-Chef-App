@@ -9,7 +9,7 @@ import { ScrollView, type ScrollViewProps } from 'react-native';
  * bare ScrollView with repeated keyboard props. All defaults are overridable via
  * props.
  */
-export const KeyboardAwareScrollView = forwardRef<ScrollView, ScrollViewProps>(
+export const KeyboardAwareScrollView = forwardRef<React.ComponentRef<typeof ScrollView>, ScrollViewProps>(
   function KeyboardAwareScrollView(props, ref) {
     return (
       <ScrollView

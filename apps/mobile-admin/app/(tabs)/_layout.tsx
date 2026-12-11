@@ -12,7 +12,7 @@ import { theme } from '@homechef/mobile-shared/theme';
 
 // Custom tab bar — same approach as the vendor app (TouchableOpacity over
 // Pressable to avoid the iOS flex:1 quirk; full-width centered labels).
-function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
+function CustomTabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
 
   return (
@@ -29,18 +29,18 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
           : theme.colors.ink.muted;
 
         function onPress(): void {
-          const event = navigation.emit({
+          const event = emitter.emit({
             type: 'tabPress',
             target: route.key,
             canPreventDefault: true,
           });
           if (!isFocused && !event.defaultPrevented) {
-            navigation.navigate(route.name);
+            navigateToTab(route.key);
           }
         }
 
         function onLongPress(): void {
-          navigation.emit({ type: 'tabLongPress', target: route.key });
+          emitter.emit({ type: 'tabLongPress', target: route.key });
         }
 
         return (

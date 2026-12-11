@@ -133,12 +133,10 @@ func main() {
 		defer services.CloseStorage()
 	}
 
-	// Cloud Vision OCR — non-fatal. Powers document pre-fill (FSSAI number +
-	// expiry); the chef always confirms, so the app works without it.
-	if err := services.InitVision(); err != nil {
-		log.Printf("Warning: Cloud Vision OCR unavailable: %v", err)
-	} else {
-		defer services.CloseVision()
+	// Document Intelligence OCR — non-fatal. Powers document pre-fill (FSSAI
+	// number + expiry); the chef always confirms, so the app works without it.
+	if err := services.InitOCR(); err != nil {
+		log.Printf("Warning: Document Intelligence OCR unavailable: %v", err)
 	}
 
 	// Initialize GCP Secret Manager

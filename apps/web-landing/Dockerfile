@@ -8,14 +8,15 @@
 #   docker build -f apps/web-landing/Dockerfile .
 
 # ─── builder ───────────────────────────────────────────────────────────
-# base-node-builder-22: corepack + pnpm + libc6-compat pre-baked.
-FROM ghcr.io/tesserix/base-node-builder-22:latest AS builder
+# Node 26.15.0: pnpm 12 and libc6-compat are installed below.
+FROM node:26.15.0-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS builder
 USER 0:0
 WORKDIR /app
+RUN apk add --no-cache libc6-compat && npm install --global pnpm@12.29.0
 
 # Monorepo root files required for pnpm workspace resolution.
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json .npmrc ./
-# The root package.json declares pnpm.patchedDependencies (@tesserix/native);
+# The pnpm-workspace.yaml declares patchedDependencies (@tesserix/native);
 # pnpm reads it on every install, so the patch file must be present even though
 # the landing doesn't use that package.
 COPY patches ./patches

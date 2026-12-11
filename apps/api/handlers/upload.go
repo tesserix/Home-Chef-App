@@ -1517,8 +1517,9 @@ func (h *UploadHandler) runDocChecks(c *gin.Context, file multipart.File, sniffe
 	}
 
 	if enforce {
-		// One Vision call feeds both the genuineness verdict and the
+		// One OCR read feeds both the genuineness verdict and the
 		// address-proof recency guardrail.
+		holdForOCR(c)
 		text, err := services.DetectText(c.Request.Context(), data)
 		if err != nil {
 			log.Printf("doc-authenticity: OCR failed (fail-open) type=%s: %v", docType, err)
@@ -1596,9 +1597,10 @@ func (h *UploadHandler) VerifyDocumentAuthenticity(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Could not read file"})
 		return
 	}
+	holdForOCR(c)
 	verdict, err := services.AssessDocumentImage(c.Request.Context(), data, docType)
 	if err != nil {
-		// Soft-fail: treat as "unknown" so the client doesn't hard-block on a Vision outage.
+		// Soft-fail: treat as "unknown" so the client doesn't hard-block on an OCR outage.
 		log.Printf("doc-authenticity check failed (non-fatal): %v", err)
 		c.JSON(http.StatusOK, docverify.Verdict{Status: docverify.StatusUnknown, ClaimedType: docType, Reason: "could not read the document"})
 		return
@@ -1606,7 +1608,7 @@ func (h *UploadHandler) VerifyDocumentAuthenticity(c *gin.Context) {
 	c.JSON(http.StatusOK, verdict)
 }
 
-// OCRDocument runs Cloud Vision OCR on an image and returns the detected
+// OCRDocument runs Document Intelligence OCR on an image and returns the detected
 // FSSAI number + expiry date for the chef to confirm/edit. Stateless — it
 // stores nothing; the actual upload still goes through UploadDocument /
 // ReplaceDocument with the confirmed values.
@@ -1629,6 +1631,7 @@ func (h *UploadHandler) OCRDocument(c *gin.Context) {
 		return
 	}
 
+	holdForOCR(c)
 	res, err := services.DetectDocumentFields(c.Request.Context(), data)
 	if err != nil {
 		// Soft-fail: OCR is a convenience. The chef types the fields manually.
@@ -1637,6 +1640,13 @@ func (h *UploadHandler) OCRDocument(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, res)
+}
+
+// holdForOCR lifts the server-wide write timeout for one request so a document read can finish.
+func holdForOCR(c *gin.Context) {
+	if err := http.NewResponseController(c.Writer).SetWriteDeadline(time.Now().Add(services.OCRDeadline + 5*time.Second)); err != nil {
+		log.Printf("OCR write deadline unchanged: %v", err)
+	}
 }
 
 // validateOnboardingLocale checks country, phone, postcode and the market's

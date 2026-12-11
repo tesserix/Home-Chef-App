@@ -458,7 +458,7 @@ function OrdersScreenBody() {
               color={customerColors.coral.DEFAULT}
               style={styles.footerLoader}
             />
-          ) : null
+          ) : undefined
         }
       />
     </SafeAreaView>

@@ -270,7 +270,9 @@
       "url": "https://u.expo.dev/259c48bf-fb51-4f93-8fdc-7149aa15f881",
       "fallbackToCacheTimeout": 0
     },
-    "runtimeVersion": "1.0.2",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
     "extra": {
       "router": {},
       "eas": {

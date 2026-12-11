@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeEach } from '@jest/globals';
+import { describe, it, expect, beforeEach, jest } from '@jest/globals';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCartStore } from './cart-store';
 import type { CartItem } from '../types/customer';
 
@@ -288,4 +289,13 @@ it('clears only the paid vendor basket after switching locations', () => {
  expect(useCartStore.getState().baskets[chefA.id]).toBeUndefined();
  expect(useCartStore.getState().chefId).toBe(chefB.id);
  expect(useCartStore.getState().items).toHaveLength(1);
+});
+
+
+it('opens the cart hydration gate when persisted storage is unavailable', async () => {
+ useCartStore.setState({hasHydrated: false});
+ jest.mocked(AsyncStorage.getItem).mockRejectedValueOnce(new Error('storage unavailable'));
+ await useCartStore.persist.rehydrate();
+ expect(useCartStore.getState().hasHydrated).toBe(true);
+ expect(useCartStore.getState().items).toEqual([]);
 });

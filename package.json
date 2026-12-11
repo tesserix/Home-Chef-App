@@ -39,22 +39,21 @@
     "prepare": "husky"
   },
   "devDependencies": {
-    "@expo/dom-webview": "57.0.1",
-    "@expo/metro-runtime": "57.0.16",
-    "@react-native/metro-config": "0.86.3",
-    "@types/node": "^25.9.3",
+    "@expo/dom-webview": "58.0.2",
+    "@expo/metro-runtime": "58.0.19",
+    "@react-native/metro-config": "0.88.2",
+    "@types/node": "^26.6.12",
     "husky": "^9.1.7",
-    "image-size": "1.2.1",
-    "lint-staged": "^17.0.7",
-    "prettier": "^3.4.2",
-    "prettier-plugin-tailwindcss": "^0.8.0",
-    "typescript": "^6.0.3",
-    "@babel/core": "^7.29.7"
+    "image-size": "2.3.0",
+    "lint-staged": "^17.7.0",
+    "prettier": "^3.10.2",
+    "prettier-plugin-tailwindcss": "^0.8.1",
+    "typescript": "^6.0.3"
   },
-  "packageManager": "pnpm@9.15.1",
+  "packageManager": "pnpm@12.29.0",
   "engines": {
-    "node": ">=22.0.0",
-    "pnpm": ">=9.0.0"
+    "node": ">=26.15.0",
+    "pnpm": ">=12.29.0"
   },
   "lint-staged": {
     "*.{ts,tsx}": [
@@ -64,49 +63,5 @@
     "*.{json,md}": [
       "prettier --write"
     ]
-  },
-  "pnpm": {
-    "patchedDependencies": {
-      "@tesserix/native": "patches/@tesserix__native.patch",
-      "image-size@1.2.1": "patches/image-size@1.2.1.patch"
-    },
-    "overrides": {
-      "@expo/dom-webview": "^57.0.1",
-      "@expo/metro-runtime": "^57.0.16",
-      "@react-native/metro-config": "0.86.3",
-      "@tootallnate/once": "^2.0.1",
-      "@xmldom/xmldom": "^0.8.15",
-      "ajv": "^6.14.0",
-      "axios": "^1.16.0",
-      "brace-expansion@1": "^1.1.18",
-      "brace-expansion@2": "^2.0.3",
-      "brace-expansion@5": "^5.0.9",
-      "esbuild": "^0.25.0",
-      "flatted": "^3.4.2",
-      "follow-redirects": "^1.16.0",
-      "js-yaml@3": "^3.15.2",
-      "js-yaml@4": "^4.3.2",
-      "minimatch@3": "^3.1.4",
-      "minimatch@9": "^9.0.7",
-      "nanoid": "^3.3.18",
-      "picomatch@2": "^2.3.2",
-      "picomatch@4": "^4.0.4",
-      "postcss": "^8.5.23",
-      "protobufjs": "^7.6.5",
-      "react-router": "^8.3.0",
-      "rollup": "^4.59.0",
-      "sharp": "^0.35.4",
-      "shell-quote": "^1.9.0",
-      "undici": "^7.29.1",
-      "uuid": "^11.1.1",
-      "vite": "^6.4.2",
-      "vitest": "^4.1.11",
-      "ws": "^8.20.1",
-      "yaml": "^2.8.3",
-      "browserslist": "^4.28.7",
-      "baseline-browser-mapping": "^2.11.0",
-      "decode-uri-component": "^0.5.0",
-      "@babel/core": "^7.29.7"
-    }
   }
 }

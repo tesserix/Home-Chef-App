@@ -182,8 +182,9 @@ export const useCartStore = create<CartState>()(persist((set, get) => {
     } : {});
     return { baskets: surviving(baskets, Date.now()), accounts: old.accounts ?? {}, ownerId: old.ownerId ?? null };
   },
-  onRehydrateStorage: () => state => {
+  onRehydrateStorage: () => (state, error) => {
     state?.pruneExpired();
     state?.setHasHydrated(true);
+    if (!state || error) useCartStore.setState({ hasHydrated: true });
   },
 }));
