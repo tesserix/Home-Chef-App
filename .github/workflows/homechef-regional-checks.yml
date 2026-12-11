@@ -23,7 +23,7 @@ jobs:
       - name: Regional regressions
         working-directory: apps/api
         run: |
-          go test ./services -run 'TestOrderSupplyCountry|TestRupeeMarketRejectsUnsupportedCountries' -count=1 -v
+          go test ./services -run 'TestOrderSupplyCountry|TestRupeeMarketRejectsUnsupportedCountries|TestSeedLocationsIncludesAllServedMarkets' -count=1 -v
           go test -race ./...
           go vet ./...
   web:
