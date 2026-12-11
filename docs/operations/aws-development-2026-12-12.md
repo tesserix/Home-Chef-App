@@ -138,3 +138,16 @@ methods and parameters; request/response schemas remain unmodeled.
 See [the infrastructure runbook](../../infra/aws/README.md) for bootstrap,
 credential boundaries and startup/shutdown commands. Original task definitions
 were captured under `/tmp/homechef-activation-backup` before activation.
+
+
+## Main merge and production boundary
+
+The legacy `homechef-ensure-image-tags.yml` workflow advances the `deploy`
+branch watched by the production Kargo Stage after an app-source main merge.
+This development delivery does not authorize that production promotion. A
+`[development-only]` marker in the main merge commit skips the promotion job;
+normal unmarked releases and explicit workflow dispatch retain their existing
+behavior. This is a one-line workflow-condition change, validated with
+`actionlint`; the post-merge job outcome is checked separately. The final merge
+subject must include that marker. AWS development is already deployed and does
+not depend on this legacy production pipeline.

@@ -67,7 +67,7 @@ env:
 jobs:
   ensure-tags:
     name: Ensure all six image tags, advance deploy
-    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' || (github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[development-only]'))
     runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
     # Hard ceiling, slightly above POLL_TIMEOUT_SECS so a legitimate 40-minute
     # wait still completes. Without this the job's only bound was the runner's
