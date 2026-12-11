@@ -46,3 +46,27 @@ jobs:
           pnpm --dir apps/web exec vitest run
           pnpm --dir apps/web exec eslint src/features/customer/pages/CheckoutPage.tsx src/features/customer/pages/CheckoutPage.test.tsx src/features/customer/components/AddressSearch.tsx src/features/customer/components/AddressSearch.test.tsx src/features/customer/hooks/useAddressAutocomplete.ts
           pnpm --dir apps/web run build
+
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: homechef_regional_test
+        ports: ['127.0.0.1:5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
+      - name: Fresh schema, regional reference data and repeat deployment
+        working-directory: apps/api
+        env:
+          HOMECHEF_INITIAL_SCHEMA_TEST_DSN: postgres://postgres@127.0.0.1:5432/homechef_regional_test?sslmode=disable
+        run: go test ./database -run '^TestInitialSchemaSupportsLoyaltyExpiryPostgres$' -count=1 -v

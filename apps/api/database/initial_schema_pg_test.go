@@ -29,8 +29,19 @@ func TestInitialSchemaSupportsLoyaltyExpiryPostgres(t *testing.T) {
 		require.NoError(t, sqlDB.Close())
 	})
 	require.NoError(t, Migrate())
+	var australia models.Country
+	require.NoError(t, db.First(&australia, "code = 'AU'").Error)
+	require.Equal(t, "AUD", australia.CurrencyCode)
+	for country, count := range map[string]int64{"AU": 8, "NZ": 17} {
+		var actual int64
+		require.NoError(t, db.Model(&models.State{}).Where("country_code = ?", country).Count(&actual).Error)
+		require.Equal(t, count, actual)
+	}
+	require.NoError(t, db.Model(&models.Country{}).Where("code = 'AU'").Update("name", "Operator label").Error)
 	var batches []models.LoyaltyEarnBatch
 	require.NoError(t, db.Where("points_remaining > 0 AND expires_at <= now()").Find(&batches).Error)
 	require.Empty(t, batches)
 	require.NoError(t, Migrate())
+	require.NoError(t, db.First(&australia, "code = 'AU'").Error)
+	require.Equal(t, "Operator label", australia.Name)
 }
