@@ -141,7 +141,7 @@ export default function KitchenDetailsScreen() {
   const { show: showToast } = useToast();
 
   // R14 — scroll the section with the first invalid field into view.
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const identityFieldY = useRef(0);
   const addressFieldY = useRef(0);
   const IDENTITY_FIELDS = new Set(['businessName', 'cuisines', 'description']);

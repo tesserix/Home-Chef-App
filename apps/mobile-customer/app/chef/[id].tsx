@@ -194,7 +194,7 @@ export default function ChefDetailScreen() {
   // activeCategory is simply whichever section is currently in view.
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [menuSheetOpen, setMenuSheetOpen] = useState(false);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   // Section views, plus their resolved offsets within the scroll content.
   //
   // The offsets come from an on-screen measure() rather than onLayout: a layout
@@ -204,7 +204,7 @@ export default function ChefDetailScreen() {
   // the live scroll offset yields the content offset exactly, whatever the
   // nesting. The ScrollView starts at the top of the screen (the chef header is
   // absolutely positioned over it), so no origin correction is needed.
-  const sectionNodes = useRef<Record<string, View | null>>({});
+  const sectionNodes = useRef<Record<string, React.ComponentRef<typeof View> | null>>({});
   const sectionOffsets = useRef<Record<string, number>>({});
   const scrollY = useRef(0);
 

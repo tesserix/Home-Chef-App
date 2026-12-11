@@ -1,3 +1,4 @@
+import type { BottomTabBarProps } from 'expo-router/tabs';
 // Dock — floating bottom navigation for the vendor app (replaces the flush
 // custom tab bar). A detached rounded bar hovering above the home indicator:
 // solid white (paper) surface, mist hairline border, soft shadow —
@@ -48,27 +49,7 @@ const TAB_LABELS: Record<string, string> = {
   more: 'More',
 };
 
-// Minimal structural types for the react-navigation tabBar props — the
-// package isn't a direct dependency (expo-router wraps it), so we type the
-// slice we consume.
-interface DockRoute {
-  key: string;
-  name: string;
-}
-interface DockProps {
-  state: { index: number; routes: DockRoute[] };
-  descriptors: Record<string, { options: { title?: string } }>;
-  navigation: {
-    emit: (event: {
-      type: 'tabPress';
-      target: string;
-      canPreventDefault: true;
-    }) => { defaultPrevented: boolean };
-    navigate: (name: string) => void;
-  };
-}
-
-export function Dock({ state, descriptors, navigation }: DockProps) {
+export function Dock({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
 
   return (
@@ -85,13 +66,13 @@ export function Dock({ state, descriptors, navigation }: DockProps) {
           const Icon = TAB_ICONS[route.name] ?? LayoutDashboard;
 
           const onPress = () => {
-            const event = navigation.emit({
+            const event = emitter.emit({
               type: 'tabPress',
               target: route.key,
               canPreventDefault: true,
             });
             if (!isActive && !event.defaultPrevented) {
-              navigation.navigate(route.name);
+              navigateToTab(route.key);
             }
           };
 

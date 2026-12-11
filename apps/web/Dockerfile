@@ -1,18 +1,19 @@
 # HomeChef web SPA Dockerfile.
-# Build stage uses tesserix base-node-builder-22 (corepack + libc6-compat
+# Build stage uses tesserix Node 26.15.0 (corepack + libc6-compat
 # pre-baked), runtime uses tesserix base-nginx-spa (nginx:1.29-alpine,
 # non-root uid 10001, envsubst templating, /health endpoint ready).
 #
 # NOTE: Build from monorepo root with: docker build -f apps/web/Dockerfile .
 
 # ─── builder ───────────────────────────────────────────────────────────
-FROM ghcr.io/tesserix/base-node-builder-22:latest AS builder
+FROM node:26.15.0-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS builder
 USER 0:0
 WORKDIR /app
+RUN apk add --no-cache libc6-compat && npm install --global pnpm@12.29.0
 
 # Monorepo root files required for pnpm workspace resolution.
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
-# The root package.json declares pnpm.patchedDependencies (@tesserix/native);
+# The pnpm-workspace.yaml declares patchedDependencies (@tesserix/native);
 # pnpm reads it on every install and fails if the patch file is missing, even
 # though this app never imports that package. Mirrors apps/web-landing.
 COPY patches ./patches

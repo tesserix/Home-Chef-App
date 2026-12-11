@@ -99,7 +99,7 @@ export default function ActiveScreen() {
         refreshControl={
           <RefreshControl
             refreshing={isRefetching}
-            onRefresh={refetch}
+            onRefresh={() => { void refetch(); }}
             tintColor="#C2410C"
           />
         }

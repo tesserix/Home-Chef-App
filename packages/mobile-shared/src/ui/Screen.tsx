@@ -61,7 +61,6 @@ export function Screen({
     <SafeAreaView {...safeAreaProps} testID={testID}>
       <StatusBar
         barStyle={statusBar === 'dark' ? 'dark-content' : 'light-content'}
-        backgroundColor={background}
       />
       {scroll ? (
         <KeyboardAwareScrollView

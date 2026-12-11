@@ -9,7 +9,13 @@
       "@homechef/mobile-shared/*": [
         "../../packages/mobile-shared/src/*"
       ]
-    }
+    },
+    "types": [
+      "node",
+      "jest",
+      "react",
+      "react-native"
+    ]
   },
   "include": [
     "**/*.ts",

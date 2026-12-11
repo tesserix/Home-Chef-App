@@ -59,7 +59,7 @@ export default function PersonalInfoScreen() {
   // R14 — scroll the section with the first invalid field into view instead
   // of leaving the alert as the only signal. OnboardingScaffold owns the
   // ScrollView, so we forward a ref into it via its `scrollRef` prop.
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const nameFieldY = useRef(0);
   const contactFieldY = useRef(0);
 

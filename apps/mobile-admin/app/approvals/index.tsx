@@ -65,7 +65,7 @@ export default function ApprovalsScreen() {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ paddingBottom: 24 }}
           refreshControl={
-            <RefreshControl refreshing={q.isRefetching} onRefresh={() => q.refetch()} tintColor="#0E0E0C" />
+            <RefreshControl refreshing={q.isRefetching} onRefresh={() => { void q.refetch(); }} tintColor="#0E0E0C" />
           }
           ListEmptyComponent={<Empty title="Nothing here" body="No requests in this state." />}
           renderItem={({ item }) => (

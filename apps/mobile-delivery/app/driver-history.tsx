@@ -188,7 +188,7 @@ export default function DriverHistoryScreen() {
         refreshControl={
           <RefreshControl
             refreshing={isRefetching}
-            onRefresh={refetch}
+            onRefresh={() => { void refetch(); }}
             tintColor="#C2410C"
           />
         }
@@ -207,7 +207,7 @@ export default function DriverHistoryScreen() {
             <View className="py-4 items-center">
               <ActivityIndicator size="small" color="#C2410C" />
             </View>
-          ) : null
+          ) : undefined
         }
         renderItem={({ item }) => (
           <HistoryCard

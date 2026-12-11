@@ -59,18 +59,18 @@ export default function AddressScreen() {
   // R14 — scroll to + focus the first invalid field on a failed submit,
   // instead of leaving an already-scrolled-away user staring at nothing
   // happening. One Y-offset + input ref per validated field, in field order.
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const addressLine1Y = useRef(0);
   const cityY = useRef(0);
   const stateY = useRef(0);
   const pincodeY = useRef(0);
-  const addressLine1Ref = useRef<TextInput>(null);
-  const cityRef = useRef<TextInput>(null);
-  const stateRef = useRef<TextInput>(null);
-  const pincodeRef = useRef<TextInput>(null);
+  const addressLine1Ref = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const cityRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const stateRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const pincodeRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   function onInvalid(errs: FieldErrors<AddressForm>) {
-    const order: { key: keyof AddressForm; y: MutableRefObject<number>; input: RefObject<TextInput | null> }[] = [
+    const order: { key: keyof AddressForm; y: MutableRefObject<number>; input: RefObject<React.ComponentRef<typeof TextInput> | null> }[] = [
       { key: 'addressLine1', y: addressLine1Y, input: addressLine1Ref },
       { key: 'city', y: cityY, input: cityRef },
       { key: 'state', y: stateY, input: stateRef },

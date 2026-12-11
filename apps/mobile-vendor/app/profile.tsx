@@ -347,7 +347,7 @@ export default function ProfileScreen() {
   // than the top of a long form, where the opt-in is below the fold (#1065).
   const { section } = useLocalSearchParams<{ section?: string }>();
   const focusSection = focusedProfileSection(section);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const kitchenOffsetRef = useRef(0);
   const didFocusRef = useRef(false);
 
@@ -719,7 +719,7 @@ export default function ProfileScreen() {
           refreshControl={
             <RefreshControl
               refreshing={isRefetching}
-              onRefresh={refetch}
+              onRefresh={() => { void refetch(); }}
               tintColor={theme.colors.ink.DEFAULT}
             />
           }

@@ -367,14 +367,14 @@ export default function CheckoutScreen() {
 
   // R14 — scroll the first invalid/incomplete section into view + move
   // accessibility focus to it, instead of a disabled-looking tap doing nothing.
-  const scrollRef = useRef<ScrollView>(null);
-  const addressSectionRef = useRef<View>(null);
-  const termsSectionRef = useRef<View>(null);
-  const timeSectionRef = useRef<View>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const addressSectionRef = useRef<React.ComponentRef<typeof View>>(null);
+  const termsSectionRef = useRef<React.ComponentRef<typeof View>>(null);
+  const timeSectionRef = useRef<React.ComponentRef<typeof View>>(null);
   const addressSectionY = useRef(0);
   const termsSectionY = useRef(0);
   const timeSectionY = useRef(0);
-  function focusSection(sectionRef: RefObject<View | null>, y: number) {
+  function focusSection(sectionRef: RefObject<React.ComponentRef<typeof View> | null>, y: number) {
     scrollRef.current?.scrollTo({ y: Math.max(0, y - 16), animated: true });
     const node = sectionRef.current ? findNodeHandle(sectionRef.current) : null;
     if (node) {
@@ -1276,10 +1276,10 @@ export default function CheckoutScreen() {
                     />
                     {/* Save address button — coral filled, iOS Pressable inner-View pattern */}
                     <Pressable
-                      onPress={handleAddrSubmit(
+                      onPress={() => handleAddrSubmit(
                         onSaveAddress,
                         onSaveAddressError,
-                      )}
+                      )()}
                       disabled={addrSubmitting}
                       accessibilityRole="button"
                       accessibilityLabel="Save address"

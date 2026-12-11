@@ -62,7 +62,7 @@ export default function RefundChoicesScreen() {
           keyExtractor={(c) => c.dayId}
           renderItem={({ item }) => <RefundCard choice={item} />}
           contentContainerStyle={styles.listContent}
-          onRefresh={refetch}
+          onRefresh={() => { void refetch(); }}
           refreshing={isRefetching}
           ListHeaderComponent={
             choices.length > 0 ? (
@@ -72,7 +72,7 @@ export default function RefundChoicesScreen() {
                 days). The eligible amount includes food after commission, food GST, and delivery.
                 The platform fee and other taxes are excluded.
               </Text>
-            ) : null
+            ) : undefined
           }
           ListEmptyComponent={
             <View style={styles.empty}>

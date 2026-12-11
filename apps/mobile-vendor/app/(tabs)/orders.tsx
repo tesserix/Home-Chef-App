@@ -202,7 +202,7 @@ function NewTab() {
                 {t("orders.ordersAwaiting", { count: orders.length })}
               </Text>
             </View>
-          ) : null
+          ) : undefined
         }
         refreshControl={
           <RefreshControl
@@ -467,7 +467,7 @@ function HistoryTab() {
           <View style={styles.loadMoreRow}>
             <ActivityIndicator size="small" color={theme.colors.ink.muted} />
           </View>
-        ) : null
+        ) : undefined
       }
       ListEmptyComponent={
         <View style={styles.emptyBlock}>
