@@ -3,7 +3,7 @@
   "region": "ap-south-1",
   "domain": "dev.fe3dr.com",
   "sourceCommit": "11c863ec70a8ab4a2666d80ddba3e4a48e4526de",
-  "status": "deploying",
+  "status": "deployed",
   "images": {
     "api": {
       "tag": "11c863ec70a8ab4a2666d80ddba3e4a48e4526de",
@@ -25,5 +25,10 @@
       "digest": "sha256:434a8cdfdbc6a9438017ce5ba95699072d75c3b33ec6c6236dc8d5c5e8ddb29a",
       "uri": "737498657979.dkr.ecr.ap-south-1.amazonaws.com/homechef-development/edge@sha256:434a8cdfdbc6a9438017ce5ba95699072d75c3b33ec6c6236dc8d5c5e8ddb29a"
     }
-  }
+  },
+  "taskDefinition": "arn:aws:ecs:ap-south-1:737498657979:task-definition/homechef-development:5",
+  "taskArn": "arn:aws:ecs:ap-south-1:737498657979:task/homechef-development/f6151b98a3434bc49e7a61124b263dfa",
+  "verifiedAt": "2026-12-11T22:53:52.789204+00:00",
+  "documentationAccess": "Verified Google identities: samyak.rout@gmail.com, mahesh.sangawar@gmail.com",
+  "applicationAccess": "Verified Google users; no development email allowlist; normal role checks apply"
 }

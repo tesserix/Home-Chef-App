@@ -69,7 +69,7 @@ Commands actually run and passed across this release:
 - `TestBFFServiceAuthRequiresFreshHMACWithoutBearerFallback`: valid, unsigned,
   stale, tampered body/role, cached marker, bearer-only and empty-key cases.
 - BFF alias-host callback regression; landing tests, typecheck and lint.
-- `node --test infra/aws/functions/access.test.mjs`: 19 tests passed, including public app/private docs client separation.
+- `node --test infra/aws/functions/access.test.mjs`: 20 tests passed, including public app/private docs client separation.
 - Actual deployed Lambda synthetic invocations: both approved emails accepted;
   outsider, unverified and local signup rejected; allowed and denied refresh
   checked. These invocations do not create Cognito users.
@@ -88,11 +88,47 @@ Commands actually run and passed across this release:
 
 ## Acceptance and limitations
 
-Before the final docs-only policy adjustment, real Samyak Google login reached
-`/user-info` profile onboarding and authenticated Swagger documentation loaded.
-Final post-adjustment browser acceptance is recorded below. Mahesh's actual Google
-browser sign-in requires his account/session; policy acceptance is independently
-verified without impersonating him.
+Final task `homechef-development:5`, task ID
+`f6151b98a3434bc49e7a61124b263dfa`, is running with all five containers and a
+healthy ALB target `10.40.100.86`. The ECS services-stable waiter passed.
+Running API/BFF/edge digests match the ECR manifests in `release.json`.
+Post-apply Terraform plan has zero creates, updates or deletes. API/BFF startup
+logs show no user-upsert, missing-table or OTLP export errors.
+
+All 30 final live access checks passed: six public application pages return 200;
+canonical docs/spec/assets redirect anonymously to Google; encoded docs aliases
+redirect or return 404; readiness returns 200; unauthenticated BFF business API
+returns 401; internal API returns 404. Actual deployed Lambda invocations accept
+ordinary verified Google users for application signup/login/refresh, reject
+unverified users, permit the two docs emails, and reject outsiders on docs
+signup/login/refresh and unknown clients. Synthetic invocations create no users.
+The in-flight probe observed expected temporary 503s during the single-task
+replacement; final acceptance was rerun after the target became healthy.
+
+Real Samyak Google login reached profile onboarding after the first-login fix.
+His customer session survived the final rollout. Final Chrome verification loaded
+Swagger with `API session: samyak.rout@gmail.com` and executed
+`GET /bff/api/v1/me/chef-subscriptions`: HTTP 200,
+`{"subscriptions":[],"total":0}`. Anonymous execution of that same endpoint
+returns 401. The docs status uses the actual BFF session response contract,
+protected by a Node regression test.
+
+The edge regression reproduced serving encoded docs aliases before the nginx
+raw-path guard. The patched fixture and final immutable image pass all smoke
+checks, including encoded/noncanonical spec refusal. Final OpenAPI 3.1
+validation passed with `uvx --from openapi-spec-validator==0.7.2
+openapi-spec-validator infra/aws/docs/openapi.json`.
+
+Shared host Go-cache files disappeared during a BFF rerun. The affected race
+suites passed with isolated `GOCACHE=/tmp/homechef-docs-go-cache`. The shared
+Trivy database cache also disappeared; a fresh isolated database was downloaded
+to `/tmp/homechef-docs-trivy-cache`, then all four final image scans passed with
+zero HIGH/CRITICAL findings. The owned Colima profile was stopped after tests.
+
+Mahesh's actual Google browser sign-in requires his account/session; his live
+policy acceptance is verified without impersonating him. An outside account's
+actual browser sign-in was not performed; its app/docs policy paths were tested
+against the deployed Lambda.
 
 Payment, messaging, OCR and other third-party business flows have not been
 accepted; their dedicated development credentials are not configured. No
