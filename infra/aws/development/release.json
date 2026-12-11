@@ -1,28 +1,29 @@
 {
   "account": "737498657979",
   "region": "ap-south-1",
-  "sourceCommit": "6c9c95a751f009a700f8b86b2bbbc789608a3b8b",
-  "status": "prepared-awaiting-database-approval",
+  "domain": "dev.fe3dr.com",
+  "sourceCommit": "21b8ad7ff45d3aa53dc8cac9a326bea3404e4ce5",
+  "status": "deploying",
   "images": {
     "api": {
-      "tag": "6c9c95a751f009a700f8b86b2bbbc789608a3b8b",
-      "digest": "sha256:d61c45c54ed2df6e7d52c274d315e857af1c33334dc6b974a36fe4d5826bda31",
-      "uri": "737498657979.dkr.ecr.ap-south-1.amazonaws.com/homechef-development/api@sha256:d61c45c54ed2df6e7d52c274d315e857af1c33334dc6b974a36fe4d5826bda31"
+      "tag": "21b8ad7ff45d3aa53dc8cac9a326bea3404e4ce5",
+      "digest": "sha256:1e2685abbfbff873bd6cad57d628317005374744920f0a828e699cc6687a80f0",
+      "uri": "737498657979.dkr.ecr.ap-south-1.amazonaws.com/homechef-development/api@sha256:1e2685abbfbff873bd6cad57d628317005374744920f0a828e699cc6687a80f0"
     },
     "auth-bff": {
-      "tag": "6c9c95a751f009a700f8b86b2bbbc789608a3b8b",
-      "digest": "sha256:422cb1044734c0281e5321961caab2781cd73e87d6b147302d5002fca6bf4124",
-      "uri": "737498657979.dkr.ecr.ap-south-1.amazonaws.com/homechef-development/auth-bff@sha256:422cb1044734c0281e5321961caab2781cd73e87d6b147302d5002fca6bf4124"
+      "tag": "21b8ad7ff45d3aa53dc8cac9a326bea3404e4ce5",
+      "digest": "sha256:ef7c54dea9d083b17f9f1a11999d07583becceeaf52978e7da0e64ecca010bed",
+      "uri": "737498657979.dkr.ecr.ap-south-1.amazonaws.com/homechef-development/auth-bff@sha256:ef7c54dea9d083b17f9f1a11999d07583becceeaf52978e7da0e64ecca010bed"
     },
     "database-bootstrap": {
-      "tag": "6c9c95a751f009a700f8b86b2bbbc789608a3b8b",
-      "digest": "sha256:aeefc8d394175b7693f6fa51d810e3ac6be0c13ea1e296a8908741d49b5bd2c7",
-      "uri": "737498657979.dkr.ecr.ap-south-1.amazonaws.com/homechef-development/database-bootstrap@sha256:aeefc8d394175b7693f6fa51d810e3ac6be0c13ea1e296a8908741d49b5bd2c7"
+      "tag": "21b8ad7ff45d3aa53dc8cac9a326bea3404e4ce5",
+      "digest": "sha256:2c8434cea9544ebbc54ba74efcbb900268e095e3a5ee1a77c0376419fad69880",
+      "uri": "737498657979.dkr.ecr.ap-south-1.amazonaws.com/homechef-development/database-bootstrap@sha256:2c8434cea9544ebbc54ba74efcbb900268e095e3a5ee1a77c0376419fad69880"
     },
     "edge": {
-      "tag": "6c9c95a751f009a700f8b86b2bbbc789608a3b8b",
-      "digest": "sha256:09027ecc8d68dd88b22758094db6ae8bafbabc75b9419675e7a12d273b4302b4",
-      "uri": "737498657979.dkr.ecr.ap-south-1.amazonaws.com/homechef-development/edge@sha256:09027ecc8d68dd88b22758094db6ae8bafbabc75b9419675e7a12d273b4302b4"
+      "tag": "21b8ad7ff45d3aa53dc8cac9a326bea3404e4ce5",
+      "digest": "sha256:9c596fd5e5b755234384a62909b44a1bb197bc86320613a87df7911c27217632",
+      "uri": "737498657979.dkr.ecr.ap-south-1.amazonaws.com/homechef-development/edge@sha256:9c596fd5e5b755234384a62909b44a1bb197bc86320613a87df7911c27217632"
     }
   }
 }
