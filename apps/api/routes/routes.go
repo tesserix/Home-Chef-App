@@ -165,6 +165,9 @@ func SetupRouter() *gin.Engine {
 	// CORS configuration — allowlist driven by env in prod; never wildcards
 	// because AllowCredentials=true requires a specific origin.
 	r.Use(cors.New(corsConfiguration()))
+	if config.AppConfig.StorageProvider == "s3" {
+		r.GET("/assets/*path", handlers.PublicStorageAsset)
+	}
 
 	// Shared HMAC key for verifying BFF-signed identity headers. Loaded once
 	// at config.Load() so the same []byte is captured by every protected

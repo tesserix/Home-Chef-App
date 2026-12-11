@@ -1,0 +1,7 @@
+**
+!apps/
+!apps/auth-bff/
+!apps/auth-bff/**
+!infra/
+!infra/aws/
+!infra/aws/auth-bff-entrypoint.sh

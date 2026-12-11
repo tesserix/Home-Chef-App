@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/homechef/auth-bff/internal/apiclient"
+	"github.com/homechef/auth-bff/internal/identity"
 	"github.com/homechef/auth-bff/internal/productregistry"
 	"github.com/homechef/auth-bff/internal/session"
 	"github.com/homechef/auth-bff/internal/zitadel"
@@ -30,10 +31,11 @@ type SessionManager interface {
 }
 
 type Deps struct {
-	Verifier TokenVerifier
-	Sessions SessionManager
-	Registry *productregistry.Registry
-	API      APIClient
+	ProviderName string
+	Verifier     TokenVerifier
+	Sessions     SessionManager
+	Registry     *productregistry.Registry
+	API          APIClient
 }
 
 type Request struct {
@@ -89,8 +91,11 @@ func (d *Deps) AutoLogin(ctx context.Context, req Request) (*Response, error) {
 	// on it, or when the pool has no registered app (no allowlist to check).
 	// A missing allowlist must never grant admin — the mesh does not strip
 	// X-User-* headers, so this gate is the sole defense.
-	if pool == "internal" || role == "admin" {
-		app := d.Registry.ResolveByPool(pool)
+	app := d.Registry.ResolveByPool(pool)
+	if d.ProviderName == "cognito" && !tok.EmailVerified {
+		return nil, ErrEmailNotAllowed
+	}
+	if (app != nil && app.AllowedEmailsEnv != "") || pool == "internal" || role == "admin" {
 		if app == nil {
 			log.Printf("autologin: no app registered for pool %q — denying admin login for %q", pool, tok.Email)
 			return nil, ErrEmailNotAllowed
@@ -109,7 +114,7 @@ func (d *Deps) AutoLogin(ctx context.Context, req Request) (*Response, error) {
 		}
 	}
 	upsert, err := d.API.UpsertUser(ctx, apiclient.UpsertUserRequest{
-		Provider:      "zitadel",
+		Provider:      identity.ProviderKey(d.ProviderName, pool),
 		Subject:       tok.Subject,
 		AuthPool:      pool,
 		Email:         tok.Email,

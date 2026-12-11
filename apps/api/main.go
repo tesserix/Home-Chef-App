@@ -127,6 +127,9 @@ func main() {
 
 	// Initialize GCS storage
 	if err := services.InitStorage(); err != nil {
+		if config.AppConfig.StorageProvider == "s3" {
+			log.Fatal("AWS storage initialization failed; refusing to start without configured private storage")
+		}
 		log.Printf("Warning: Failed to initialize GCS storage: %v", err)
 		log.Println("File uploads will be unavailable")
 	} else {

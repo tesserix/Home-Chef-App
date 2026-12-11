@@ -1,0 +1,14 @@
+# syntax=docker/dockerfile:1.7
+FROM golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS build
+WORKDIR /src
+COPY apps/auth-bff/go.mod apps/auth-bff/go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
+COPY apps/auth-bff/ ./
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags='-s -w' -o /out/auth-bff ./cmd/server
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+RUN apk upgrade --no-cache --available && apk add --no-cache ca-certificates && addgroup -g 65532 app && adduser -D -u 65532 -G app app
+COPY --from=build /out/auth-bff /app/auth-bff
+COPY infra/aws/auth-bff-entrypoint.sh /app/entrypoint.sh
+USER 65532:65532
+EXPOSE 8081
+ENTRYPOINT ["/bin/sh", "/app/entrypoint.sh"]

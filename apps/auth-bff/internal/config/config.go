@@ -13,6 +13,7 @@ type Config struct {
 	Env                 string
 	HTTPPort            string
 	ProductsConfigPath  string
+	OIDCProvider        string
 	ZitadelIssuer       string
 	ZitadelProjectID    string
 	SessionEncryptKey   []byte
@@ -37,12 +38,16 @@ func Load() (*Config, error) {
 		Env:                 os.Getenv("ENV"),
 		HTTPPort:            getOrDefault("HTTP_PORT", "8080"),
 		ProductsConfigPath:  os.Getenv("PRODUCTS_CONFIG_PATH"),
+		OIDCProvider:        getOrDefault("OIDC_PROVIDER", "zitadel"),
 		ZitadelIssuer:       getOrDefault("ZITADEL_ISSUER", "https://auth.tesserix.app"),
 		ZitadelProjectID:    os.Getenv("ZITADEL_PROJECT_ID"),
 		SessionCookieDomain: os.Getenv("SESSION_COOKIE_DOMAIN"),
 		APIBaseURL:          os.Getenv("API_BASE_URL"),
 		AuditEndpoint:       os.Getenv("AUDIT_ENDPOINT"),
 		AdminAllowedEmails:  os.Getenv("HOMECHEF_ADMIN_ALLOWED_EMAILS"),
+	}
+	if c.OIDCProvider != "zitadel" && c.OIDCProvider != "cognito" {
+		return nil, errors.New("OIDC_PROVIDER must be zitadel or cognito")
 	}
 	if c.ZitadelProjectID == "" {
 		return nil, errors.New("ZITADEL_PROJECT_ID required")

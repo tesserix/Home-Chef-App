@@ -106,7 +106,7 @@ func main() {
 	})
 	api := apiclient.New(cfg.APIBaseURL, signer)
 
-	provider, oauthByApp, err := buildOAuthMaps(reg, cfg.ZitadelIssuer, cfg.ZitadelProjectID)
+	provider, oauthByApp, err := buildOAuthMaps(reg, cfg.ZitadelIssuer, cfg.ZitadelProjectID, cfg.OIDCProvider)
 	if err != nil {
 		log.Fatalf("oauth build: %v", err)
 	}
@@ -127,6 +127,7 @@ func main() {
 	r.GET("/healthz", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"ok": true}) })
 
 	oidcH := &oidcpkg.Handlers{
+		ProviderName: cfg.OIDCProvider,
 		Registry:     reg,
 		OAuthByApp:   oauthByApp,
 		Provider:     provider,
@@ -144,7 +145,8 @@ func main() {
 	rateLimited.GET("/callback", oidcH.Callback)
 
 	autoH := autologin.NewHandler(&autologin.Deps{
-		Verifier: verifier, Sessions: mgr, Registry: reg, API: api,
+		ProviderName: cfg.OIDCProvider,
+		Verifier:     verifier, Sessions: mgr, Registry: reg, API: api,
 	})
 	rateLimited.POST("/auto-login", autoH.PostHandler())
 
@@ -190,22 +192,23 @@ func main() {
 // *oauth2.Config per app, keyed by app name. All apps share the public PKCE
 // client; only the redirect URL differs. The project-aud scope puts the
 // Zitadel project id in the token audience so apps/api-facing verifiers accept it.
-func buildOAuthMaps(reg *productregistry.Registry, issuer, projectID string) (*oidc.Provider, map[string]*oauth2.Config, error) {
+func buildOAuthMaps(reg *productregistry.Registry, issuer, projectID, providerType string) (*oidc.Provider, map[string]*oauth2.Config, error) {
 	provider, err := oidc.NewProvider(context.Background(), issuer)
 	if err != nil {
 		return nil, nil, fmt.Errorf("oidc discovery for %s: %w", issuer, err)
+	}
+	endpoint := provider.Endpoint()
+	if providerType == "cognito" {
+		endpoint.AuthStyle = oauth2.AuthStyleInParams
 	}
 	oauthByApp := make(map[string]*oauth2.Config)
 	for _, p := range reg.Products {
 		for _, a := range p.Apps {
 			oauthByApp[a.Name] = &oauth2.Config{
 				ClientID:    a.OAuthClientID,
-				Endpoint:    provider.Endpoint(),
+				Endpoint:    endpoint,
 				RedirectURL: pickRedirectURL(a),
-				Scopes: []string{
-					oidc.ScopeOpenID, "profile", "email",
-					zitadel.ProjectAudScope(projectID),
-				},
+				Scopes:      oauthScopes(projectID, providerType),
 			}
 		}
 	}
@@ -229,4 +232,13 @@ func pickRedirectURL(a productregistry.App) string {
 		return "http://" + a.Hosts[0] + cb
 	}
 	return ""
+}
+
+// Cognito supports standard OIDC scopes and does not understand Zitadel URNs.
+func oauthScopes(projectID, providerType string) []string {
+	scopes := []string{oidc.ScopeOpenID, "profile", "email"}
+	if providerType != "cognito" {
+		scopes = append(scopes, zitadel.ProjectAudScope(projectID))
+	}
+	return scopes
 }

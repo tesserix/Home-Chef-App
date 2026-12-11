@@ -219,3 +219,24 @@ func TestAutoLogin_InvalidBody_400(t *testing.T) {
 	require.Equal(t, 400, postBody(t, deps, `{}`).Code)
 	require.Equal(t, 400, postBody(t, deps, `{"id_token":"t"}`).Code, "pool is required")
 }
+
+func TestCognitoAutoLoginUsesPoolScopedIdentityAndRejectsUnlistedEmails(t *testing.T) {
+ for _, email := range []string{"samyak.rout@gmail.com", "other@gmail.com"} {
+  t.Run(email, func(t *testing.T) {
+   t.Setenv("HOMECHEF_DEVELOPMENT_ALLOWED_EMAILS", "samyak.rout@gmail.com,mahesh.sangawar@gmail.com")
+   api := &fakeAPI{resp: &apiclient.UpsertUserResponse{UserID:"u1"}}
+   deps := newDeps(t,&fakeVerifier{tok:&zitadel.VerifiedToken{Subject:"google-user",Email:email,EmailVerified:true,Claims:map[string]any{}}},api,&fakeSessions{encoded:"session"})
+   deps.ProviderName = "cognito"
+   app := deps.Registry.ResolveByPool("customer"); require.NotNil(t,app)
+   app.AllowedEmailsEnv = "HOMECHEF_DEVELOPMENT_ALLOWED_EMAILS"
+   response := postBody(t,deps,`{"id_token":"test-token","pool":"customer"}`)
+   if email == "samyak.rout@gmail.com" {
+    require.Equal(t,200,response.Code,response.Body.String())
+    assert.Equal(t,"cognito:customer",api.lastReq.Provider)
+   } else {
+    assert.Equal(t,403,response.Code)
+    assert.False(t,api.captured)
+   }
+  })
+ }
+}

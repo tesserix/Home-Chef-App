@@ -61,6 +61,7 @@ minimumReleaseAgeExclude:
   - lucide-react@1.90.0
 
 allowBuilds:
+  "@scarf/scarf": false
   "@firebase/util": true
   "@parcel/watcher": true
   "@swc/core": true
