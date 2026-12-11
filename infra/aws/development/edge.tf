@@ -1,26 +1,26 @@
 data "cloudflare_zones" "root" { name = "tesserix.app" }
 resource "aws_route53_zone" "development" {
-  name    = local.domain
+  name    = local.legacy_domain
   comment = "HomeChef development only; delegated from Cloudflare"
   lifecycle { prevent_destroy = true }
 }
 resource "cloudflare_dns_record" "delegation" {
   for_each = toset(["0", "1", "2", "3"])
   zone_id  = data.cloudflare_zones.root.result[0].id
-  name     = local.domain
+  name     = local.legacy_domain
   type     = "NS"
   content  = aws_route53_zone.development.name_servers[tonumber(each.key)]
   ttl      = 300
 }
 resource "aws_acm_certificate" "edge" {
-  domain_name               = local.domain
-  subject_alternative_names = ["*.${local.domain}"]
+  domain_name               = local.legacy_domain
+  subject_alternative_names = ["*.${local.legacy_domain}"]
   validation_method         = "DNS"
   lifecycle { create_before_destroy = true }
 }
 # ACM uses the same validation CNAME for the apex and its wildcard.
 locals {
-  apex_validation = one([for option in aws_acm_certificate.edge.domain_validation_options : option if option.domain_name == local.domain])
+  apex_validation = one([for option in aws_acm_certificate.edge.domain_validation_options : option if option.domain_name == local.legacy_domain])
 }
 resource "aws_route53_record" "validation" {
   zone_id = aws_route53_zone.development.zone_id
@@ -67,7 +67,7 @@ resource "aws_lb_listener" "https" {
   port              = 443
   protocol          = "HTTPS"
   ssl_policy        = "ELBSecurityPolicy-TLS13-1-2-2021-06"
-  certificate_arn   = aws_acm_certificate_validation.edge.certificate_arn
+  certificate_arn   = aws_acm_certificate_validation.fe3dr.certificate_arn
   dynamic "default_action" {
     for_each = var.google_enabled ? [true] : []
     content {
@@ -106,7 +106,7 @@ resource "aws_lb_listener" "https" {
   }
 }
 resource "aws_route53_record" "application" {
-  for_each = toset(local.hosts)
+  for_each = toset(local.legacy_hosts)
   zone_id  = aws_route53_zone.development.zone_id
   name     = each.value
   type     = "A"

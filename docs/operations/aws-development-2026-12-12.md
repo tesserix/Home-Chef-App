@@ -118,3 +118,27 @@ HomeChef migrations. On 12 December 2026, the bootstrap task
 New task revisions use the final prepared image tag. Existing task revisions
 were retained; originals are captured under `/tmp/homechef-activation-backup`.
 Application startup and readiness verification follow this successful bootstrap.
+
+
+## Canonical Fe3dr development domain
+
+The owner requested `dev.fe3dr.com`; all active application/API origins,
+authentication callback URLs, cookie scope, asset URLs and OpenAPI server URLs
+now target that domain and its app/admin/vendors/delivery/api subdomains. The
+verified Cloudflare parent zone is `fe3dr.com`. Original domain objects are
+retained for reversible cutover and will redirect to the canonical Fe3dr hosts.
+Development BFF cookies have distinct `hc_dev_*` names to isolate them from
+production sessions on the parent Fe3dr domain.
+
+Live verification also found and reproduced two application issues: the initial
+schema omitted the loyalty earn-batch table, and Cognito alias-host logins used
+the first host's callback instead of the initiating host. Both are fixed with
+regression coverage. A real fresh PostgreSQL 17 migration and its retry pass;
+all API/BFF race suites, vet/build pass. CI now exercises the fresh-schema case.
+
+The edge smoke test now loads customer/portal JavaScript and CSS bundles and
+checks the customer-login SPA marker. This reproduced the previous named-location
+fallback to the landing page and the S3 proxy shadowing Vite bundles. The new
+nginx routing serves frontend bundles from their app roots and restricts the
+S3 asset proxy to the API origin. Final cutover acceptance is recorded below
+after the new certificate, images and service are deployed.

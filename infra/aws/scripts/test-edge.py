@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import re
 import subprocess
 import time
 import urllib.error
@@ -42,7 +43,7 @@ try:
 
     for attempt in range(30):
         try:
-            with request("homechef-dev.tesserix.app", "/") as response:
+            with request("dev.fe3dr.com", "/") as response:
                 assert response.status == 200
             break
         except (OSError, urllib.error.URLError):
@@ -50,28 +51,38 @@ try:
                 raise
             time.sleep(0.2)
     for host, path in [
-        ("homechef-dev.tesserix.app", "/login"),
-        ("app.homechef-dev.tesserix.app", "/"),
-        ("admin.homechef-dev.tesserix.app", "/"),
-        ("vendors.homechef-dev.tesserix.app", "/"),
-        ("delivery.homechef-dev.tesserix.app", "/"),
-        ("api.homechef-dev.tesserix.app", "/docs/"),
-        ("api.homechef-dev.tesserix.app", "/docs/swagger-ui-bundle.js"),
-        ("api.homechef-dev.tesserix.app", "/docs/openapi.json"),
+        ("dev.fe3dr.com", "/login"),
+        ("app.dev.fe3dr.com", "/"),
+        ("admin.dev.fe3dr.com", "/"),
+        ("vendors.dev.fe3dr.com", "/"),
+        ("delivery.dev.fe3dr.com", "/"),
+        ("api.dev.fe3dr.com", "/docs/"),
+        ("api.dev.fe3dr.com", "/docs/swagger-ui-bundle.js"),
+        ("api.dev.fe3dr.com", "/docs/openapi.json"),
     ]:
         with request(host, path) as response:
             assert response.status == 200, (host, path, response.status)
             assert response.headers["X-Content-Type-Options"] == "nosniff"
-            assert response.read(100), (host, path, "empty body")
+            body = response.read()
+            assert body, (host, path, "empty body")
+            if path == "/login":
+                assert b'id="root"' in body, "Customer login must load the customer SPA"
+            if not host.startswith("api."):
+                for asset in re.findall(rb'(?:src|href)="(/assets/[^" ]+)"', body):
+                    with request(host, asset.decode()) as script:
+                        assert script.status == 200, (host, asset)
+                        assert b"<!DOCTYPE html" not in script.read(100), (
+                            host,
+                            asset,
+                            "HTML served for bundle",
+                        )
     for path in ["/internal/auth/upsert-user", "/metrics"]:
         try:
-            request("api.homechef-dev.tesserix.app", path)
+            request("api.dev.fe3dr.com", path)
             raise AssertionError("Internal endpoint reached the API")
         except urllib.error.HTTPError as error:
             assert error.code == 404
-    with request(
-        "app.homechef-dev.tesserix.app", "/?code=private-test-code"
-    ) as response:
+    with request("app.dev.fe3dr.com", "/?code=private-test-code") as response:
         response.read()
     logs = subprocess.check_output([*docker, "logs", name], stderr=subprocess.STDOUT)
     assert b"private-test-code" not in logs, "Query secret appeared in edge logs"

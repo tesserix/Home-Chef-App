@@ -39,10 +39,10 @@ locals {
     platformDomain      = local.domain
     mobilePoolAllowlist = ["customer", "business", "internal"]
     products = [{ name = "homechef", domain = local.domain, apps = [for app in [
-      { name = "web", hosts = [local.domain, "app.${local.domain}"], cookie = "hc_session", pool = "customer", role = "customer" },
-      { name = "admin-portal", hosts = ["admin.${local.domain}", "api.${local.domain}"], cookie = "hc_admin_session", pool = "internal", role = "admin" },
-      { name = "vendor-portal", hosts = ["vendors.${local.domain}"], cookie = "hc_vendor_session", pool = "business", role = "chef" },
-      { name = "delivery-portal", hosts = ["delivery.${local.domain}"], cookie = "hc_delivery_session", pool = "business", role = "delivery" }
+      { name = "web", hosts = [local.domain, "app.${local.domain}"], cookie = "hc_dev_session", pool = "customer", role = "customer" },
+      { name = "admin-portal", hosts = ["admin.${local.domain}", "api.${local.domain}"], cookie = "hc_dev_admin_session", pool = "internal", role = "admin" },
+      { name = "vendor-portal", hosts = ["vendors.${local.domain}"], cookie = "hc_dev_vendor_session", pool = "business", role = "chef" },
+      { name = "delivery-portal", hosts = ["delivery.${local.domain}"], cookie = "hc_dev_delivery_session", pool = "business", role = "delivery" }
       ] : {
       name          = app.name, hosts = app.hosts, oauthClientId = aws_cognito_user_pool_client.app.id, sessionCookie = app.cookie,
       callbackPath  = "/auth/callback", postLoginUrl = "/", postLogoutUrl = "/", authContext = app.pool, defaultRole = app.role,

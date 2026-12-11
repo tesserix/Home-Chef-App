@@ -52,7 +52,7 @@ locals {
   name          = "homechef-development"
   account       = "737498657979"
   region        = "ap-south-1"
-  domain        = "homechef-dev.tesserix.app"
+  domain        = "dev.fe3dr.com"
   hosts         = [local.domain, "app.${local.domain}", "admin.${local.domain}", "vendors.${local.domain}", "delivery.${local.domain}", "api.${local.domain}"]
   private_cidrs = { "ap-south-1a" = "10.40.100.0/24", "ap-south-1c" = "10.40.101.0/24" }
   emails        = ["samyak.rout@gmail.com", "mahesh.sangawar@gmail.com"]

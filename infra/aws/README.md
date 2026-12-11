@@ -9,7 +9,7 @@ Cognito pool, storage, secrets, DNS and shutdown scheduler.
 
 ## Access
 
-All six HTTPS hosts under `homechef-dev.tesserix.app`, including the entire API
+All six HTTPS hosts under `dev.fe3dr.com`, including the entire API
 and `/docs/`, require Google login. Only `samyak.rout@gmail.com` and
 `mahesh.sangawar@gmail.com` are allowed. Cognito checks the verified Google
 identity at signup and token issuance, including refresh. The BFF independently
