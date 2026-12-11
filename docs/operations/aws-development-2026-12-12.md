@@ -147,7 +147,10 @@ branch watched by the production Kargo Stage after an app-source main merge.
 This development delivery does not authorize that production promotion. A
 `[development-only]` marker in the main merge commit skips the promotion job;
 normal unmarked releases and explicit workflow dispatch retain their existing
-behavior. This is a one-line workflow-condition change, validated with
-`actionlint`; the post-merge job outcome is checked separately. The final merge
+behavior. This is a one-line workflow-condition change; TDD is skipped for that
+condition-only edit. `actionlint -shellcheck=''` validates its workflow syntax
+and expression. Full lint also reported three pre-existing embedded-script
+ShellCheck findings (two SC2337 and one SC2129); those unchanged scripts are
+outside this promotion guard. The post-merge job outcome is checked separately. The final merge
 subject must include that marker. AWS development is already deployed and does
 not depend on this legacy production pipeline.
