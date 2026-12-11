@@ -68,7 +68,7 @@ describe('checkout address country', () => {
 
 describe('checkout prevents cross-market delivery', () => {
   it.each([['AU', 'AUD', 'NZ'], ['NZ', 'NZD', 'AU'], ['IN', 'INR', 'AU']])(
-    'explains why a %s kitchen cannot deliver to %s', async (country, currency, savedCountry) => {
+    'explains a foreign saved address for a %s kitchen (%s)' , async (country, currency, savedCountry) => {
       Object.assign(fixture, { country, currency, savedCountry });
       renderCheckout();
       expect(await screen.findByRole('alert')).toHaveTextContent("Choose an address in the kitchen's country or select pickup.");

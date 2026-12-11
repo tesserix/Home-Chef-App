@@ -89,7 +89,7 @@ export default function AddAddressScreen() {
   const [addressQuery, setAddressQuery] = useState('');
   const [showSuggestions, setShowSuggestions] = useState(false);
   const { data: suggestions = [], isFetching: isSearching } =
-    useAddressAutocomplete(addressQuery);
+    useAddressAutocomplete(addressQuery, watch('country'));
 
   // Geocoded coords from the picked suggestion. Cleared on manual edit of the
   // street line since the geocode would be stale — mirrors the onboarding

@@ -373,6 +373,8 @@ export default function CheckoutPage() {
     !isPickup &&
     Boolean(selectedAddressObj) &&
     !(selectedAddressObj?.latitude && selectedAddressObj?.longitude);
+  const addressMarketMismatch = !isPickup && Boolean(selectedAddressObj) &&
+    (selectedAddressObj?.country || "IN") !== kitchenCountry;
   const deliveryOutOfRange =
     !isPickup && quote?.rangeKnown === true && quote?.deliverable === false;
 
@@ -455,6 +457,10 @@ export default function CheckoutPage() {
     // A pickup order has no drop address — the customer collects from the kitchen.
     if (!isPickup && !selectedAddress) {
       toast.error("Please select a delivery address");
+      return;
+    }
+    if (addressMarketMismatch) {
+      toast.error("Choose an address in the kitchen's country or select pickup.");
       return;
     }
     if (addressNeedsLocation) {
@@ -1065,6 +1071,11 @@ export default function CheckoutPage() {
                 {/* Repair path for addresses saved before the web had a geocoder.
                   Every one of them has no coordinates, so without this the
                   customer would have to re-add an address they already have. */}
+                {addressMarketMismatch && (
+                  <p role="alert" className="mt-4 text-sm text-paprika">
+                    Choose an address in the kitchen's country or select pickup.
+                  </p>
+                )}
                 {!showNewAddress && addressNeedsLocation && (
                   <div className="mt-4 rounded-lg border border-amber/40 bg-amber-tint p-4">
                     <p className="flex items-start gap-2 text-sm font-medium text-ink">
@@ -1082,6 +1093,7 @@ export default function CheckoutPage() {
                     <div className="mt-3">
                       <AddressSearch
                         label="Set delivery location"
+                        country={selectedAddressObj?.country || kitchenCountry}
                         placeholder="Search your street, area or a nearby landmark"
                         onPick={pinExistingAddress}
                       />
@@ -1706,6 +1718,7 @@ export default function CheckoutPage() {
                   // permanently dead for a customer who has never saved one.
                   (!isPickup && !selectedAddress) ||
                   !acceptedTerms ||
+                  addressMarketMismatch ||
                   addressNeedsLocation ||
                   deliveryOutOfRange ||
                   // A bake ordered sooner than its lead time is rejected by the

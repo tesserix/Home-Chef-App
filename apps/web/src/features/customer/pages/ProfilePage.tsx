@@ -690,7 +690,7 @@ function AddressesTab() {
   // Load cities when state changes
   useEffect(() => {
     if (formMode === 'hidden' || !formData.state) { setCities([]); return; }
-    apiClient.get<LocationOption[]>(`/locations/states/${formData.state}/cities`)
+    apiClient.get<LocationOption[]>(`/locations/states/${formData.state}/cities?country=${formData.country}`)
       .then(setCities)
       .catch(() => setCities([]));
   }, [formData.state, formKey]); // eslint-disable-line react-hooks/exhaustive-deps

@@ -58,14 +58,15 @@ function useDebounced(value: string, delay = 250): string {
 // 3-char minimum to return useful results, so we mirror that threshold.
 export function useAddressAutocomplete(
   query: string,
+  country = "IN",
 ): UseQueryResult<AddressSuggestion[]> {
   const debounced = useDebounced(query);
   return useQuery<AddressSuggestion[]>({
-    queryKey: ['locations', 'autocomplete', debounced],
+    queryKey: ['locations', 'autocomplete', debounced, country],
     queryFn: async () => {
       if (debounced.length < 3) return [];
       const r = await api.get<Envelope<AddressSuggestion[]>>(
-        `/v1/locations/autocomplete?q=${encodeURIComponent(debounced)}`,
+        `/v1/locations/autocomplete?q=${encodeURIComponent(debounced)}&country=${encodeURIComponent(country)}`,
       );
       return r.data.data;
     },

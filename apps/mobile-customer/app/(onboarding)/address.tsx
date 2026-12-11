@@ -108,7 +108,7 @@ export default function AddressScreen() {
   const [addressQuery, setAddressQuery] = useState('');
   const [showSuggestions, setShowSuggestions] = useState(false);
   const { data: suggestions = [], isFetching: isSearching } =
-    useAddressAutocomplete(addressQuery);
+    useAddressAutocomplete(addressQuery, watch('country'));
 
   // Geocoded coordinates from the picked suggestion. Persisted on the address
   // so the server can run delivery-zone checks + live 3PL quotes. Cleared when
