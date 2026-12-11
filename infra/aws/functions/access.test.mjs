@@ -62,3 +62,9 @@ test('missing configured client IDs fail closed', async () => {
     await assert.rejects(() => handler(input), /not authorized/);
   } finally { process.env.APPLICATION_CLIENT_ID = previous; }
 });
+
+test('existing public app user cannot obtain a documentation login token', async () => {
+  const input = event('ordinary-user@example.com');
+  input.triggerSource = 'TokenGeneration_HostedAuth';
+  await assert.rejects(() => handler(input), /not authorized/);
+});
