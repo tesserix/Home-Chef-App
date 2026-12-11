@@ -6,3 +6,6 @@
 **/.access.zip
 artifacts/
 **/__pycache__/
+
+# Public AWS RDS CA trust bundle, required by both database images.
+!certs/rds-global-bundle.pem
