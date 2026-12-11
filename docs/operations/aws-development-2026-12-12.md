@@ -83,3 +83,27 @@ authentication-protected; the stopped backend cannot serve docs yet.
 
 See [the infrastructure runbook](../../infra/aws/README.md) for commands,
 credential boundaries, bootstrap conditions and startup/shutdown procedures.
+
+
+## Final prepared release after all PR integration
+
+All twelve original PRs are resolved: four merged, eight closed as superseded by
+newer dependency versions. The combined code and regenerated route reference
+are built from source commit `6c9c95a751f009a700f8b86b2bbbc789608a3b8b`.
+The four published immutable manifests are recorded in
+[`release.json`](../../infra/aws/development/release.json). These supersede the
+initial artifacts above and remain **prepared**, not running.
+
+The clean-checkout rebuild caught an ignored public RDS CA bundle. It is now
+tracked and checked in CI; its bytes match the official AWS global trust store
+(SHA256 `90a6f1a7978a1b1b096dca6c57511ca48d3b8cf052f8e704baf358f34ea2f21b`).
+All four final ARM64 builds and the edge HTTP smoke passed. The OpenAPI 3.1
+validator accepted 514 paths/584 operations. A post-apply Terraform plan
+reported zero creates, updates or deletes. ECS remains desired/running zero;
+no live RDS bootstrap or migration has occurred.
+
+Trivy image vulnerability scans of all four final images reported zero HIGH or
+CRITICAL findings. The first API scan hit a scanner crash while concurrent scans
+updated their shared vulnerability database; it passed when rerun against the
+completed database with `--skip-db-update`. Reports are retained under
+`/tmp/homechef-final-trivy-*.json` in the operator workspace.
