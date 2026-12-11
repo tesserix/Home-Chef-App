@@ -35,4 +35,4 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
       - name: Regional checkout regressions
-        run: pnpm --dir apps/web exec vitest run src/features/customer/pages/CheckoutPage.test.tsx
+        run: pnpm --dir apps/web exec vitest run src/features/customer/pages/CheckoutPage.test.tsx src/features/customer/components/AddressSearch.test.tsx

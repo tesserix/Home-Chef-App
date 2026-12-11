@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/shared/services/api-client';
@@ -24,11 +24,11 @@ function suggestion(over: Partial<AddressSuggestion> = {}): AddressSuggestion {
   };
 }
 
-function renderSearch(onPick = vi.fn()) {
+function renderSearch(onPick = vi.fn(), country = "IN") {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={queryClient}>
-      <AddressSearch label="Find your address" onPick={onPick} />
+      <AddressSearch label="Find your address" onPick={onPick} country={country} />
     </QueryClientProvider>
   );
   return onPick;
@@ -137,5 +137,18 @@ describe('AddressSearch response-shape tolerance', () => {
 
     expect(await screen.findByText('Kalarahanga, Bhubaneswar, Odisha')).toBeInTheDocument();
     expect(screen.queryByText(/no matches/i)).not.toBeInTheDocument();
+  });
+});
+
+describe('AddressSearch market scoping', () => {
+  beforeEach(() => vi.restoreAllMocks());
+  it.each(['AU', 'NZ'])('searches only %s addresses', async (country) => {
+    const get = vi.spyOn(apiClient, 'get').mockResolvedValue([]);
+    const user = userEvent.setup();
+    renderSearch(vi.fn(), country);
+    await user.type(screen.getByLabelText('Find your address'), 'Queen Street');
+    await waitFor(() => expect(get).toHaveBeenCalledWith(
+      `/locations/autocomplete?q=Queen%20Street&country=${country}`
+    ));
   });
 });
