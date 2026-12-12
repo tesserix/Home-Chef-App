@@ -151,3 +151,44 @@ func TestRegionalDriverCannotAcceptForeignMarketOrder(t *testing.T) {
 	require.NoError(t, db.First(&saved, "id=?", order).Error)
 	require.Nil(t, saved.DeliveryID)
 }
+
+func TestRegionalDriverEarningsUseLocalDatesAndOneCurrency(t *testing.T) {
+	db := regionalDriverDB(t)
+	user := regionalDriverUser(t, db)
+	require.Equal(t, 200, postDriverPersonal(t, user, "NZ", "CIT", "211234567").Code)
+	var partner models.DeliveryPartner
+	require.NoError(t, db.Where("user_id=?", user).First(&partner).Error)
+	chef := uuid.New()
+	require.NoError(t, db.Exec("INSERT INTO chef_profiles(id,user_id,business_name,payout_country) VALUES (?,?,?,'NZ')", chef, user, chef.String()).Error)
+	t.Cleanup(func() { require.NoError(t, db.Exec("DELETE FROM chef_profiles WHERE id=?", chef).Error) })
+	for _, currency := range []string{"NZD", "AUD"} {
+		order, delivery := uuid.New(), uuid.New()
+		require.NoError(t, db.Exec("INSERT INTO orders(id,order_number,customer_id,chef_id,subtotal,total,currency) VALUES (?,?,?,?,12,12,?)", order, order.String(), user, chef, currency).Error)
+		require.NoError(t, db.Exec("INSERT INTO deliveries(id,order_id,delivery_partner_id,status,total_payout,tip,delivery_fee,delivered_at) VALUES (?,?,?,'delivered',12,2,10,'2026-11-30T11:00:00Z')", delivery, order, partner.ID).Error)
+		t.Cleanup(func() {
+			require.NoError(t, db.Exec("DELETE FROM deliveries WHERE id=?", delivery).Error)
+			require.NoError(t, db.Exec("DELETE FROM orders WHERE id=?", order).Error)
+		})
+	}
+	r := gin.New()
+	r.Use(func(c *gin.Context) { c.Set("userID", user) })
+	r.GET("/earnings", (&DeliveryHandler{}).GetEarnings)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest("GET", "/earnings?period=all", nil))
+	require.Equal(t, 200, w.Code, w.Body.String())
+	var response struct {
+		Currency      string
+		Timezone      string
+		TotalEarnings float64
+		Daily         []struct {
+			Date     string
+			Earnings float64
+		}
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &response))
+	require.Equal(t, "NZD", response.Currency)
+	require.Equal(t, "Pacific/Chatham", response.Timezone)
+	require.Equal(t, 12.0, response.TotalEarnings)
+	require.Len(t, response.Daily, 1)
+	require.Equal(t, "2026-12-01", response.Daily[0].Date)
+}
