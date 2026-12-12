@@ -1,0 +1,31 @@
+import React from 'react';
+import { act, create } from 'react-test-renderer';
+import { router } from 'expo-router';
+import { api } from './api';
+import { useDriverOnboardingStore } from '../store/onboarding-store';
+import PayoutScreen from '../app/(onboarding)/payout';
+jest.mock('react-native', () => ({ View: 'View', Text: 'Text', TextInput: 'TextInput', TouchableOpacity: 'TouchableOpacity', ScrollView: 'ScrollView', ActivityIndicator: 'ActivityIndicator' }));
+jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: 'SafeAreaView' }));
+jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn() }));
+jest.mock('@homechef/mobile-shared/ui', () => ({ useAlert: () => ({ showAlert: jest.fn() }) }));
+jest.mock('./api', () => ({ api: { post: jest.fn() } }));
+jest.mock('../store/onboarding-store', () => ({ useDriverOnboardingStore: jest.fn() }));
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+let screen: ReturnType<typeof create>;
+afterEach(async () => { if (screen) await act(async () => screen.unmount()); jest.clearAllMocks(); });
+it.each(['AU', 'NZ'])('uses Stripe onboarding and verifies payouts before continuing for %s', async (country) => {
+  jest.mocked(useDriverOnboardingStore).mockReturnValue({ personalInfo: { country }, payoutDetails: {}, updatePayoutDetails: jest.fn(), setStep: jest.fn() } as never);
+  await act(async () => { screen = create(<PayoutScreen />); });
+  expect(JSON.stringify(screen.toJSON())).toContain('Stripe');
+  expect(screen.root.findAllByType('TextInput' as never)).toHaveLength(0);
+  jest.mocked(api.post).mockResolvedValueOnce({ data: {} } as never);
+  await act(async () => { await screen.root.findByProps({ accessibilityLabel: 'Check payout readiness' }).props.onPress(); });
+  expect(api.post).toHaveBeenCalledWith('/driver/onboarding/payout', { payoutMethod: 'stripe' });
+  expect(router.push).toHaveBeenCalledWith('/(onboarding)/review');
+});
+it('keeps the Indian bank payout form', async () => {
+  jest.mocked(useDriverOnboardingStore).mockReturnValue({ personalInfo: { country: 'IN' }, payoutDetails: {}, updatePayoutDetails: jest.fn(), setStep: jest.fn() } as never);
+  await act(async () => { screen = create(<PayoutScreen />); });
+  expect(JSON.stringify(screen.toJSON())).toContain('IFSC');
+});
