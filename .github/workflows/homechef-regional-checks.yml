@@ -69,4 +69,6 @@ jobs:
         working-directory: apps/api
         env:
           HOMECHEF_INITIAL_SCHEMA_TEST_DSN: postgres://postgres@127.0.0.1:5432/homechef_regional_test?sslmode=disable
-        run: go test ./database -run '^TestInitialSchemaSupportsLoyaltyExpiryPostgres$' -count=1 -v
+        run: |
+          go test ./database -run '^TestInitialSchemaSupportsLoyaltyExpiryPostgres$' -count=1 -v
+          go test ./handlers -run '^TestRegionalDriver' -count=1 -v
