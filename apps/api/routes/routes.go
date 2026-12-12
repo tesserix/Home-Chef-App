@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"context"
 	"net/url"
 	"os"
 	"strings"
@@ -403,7 +404,9 @@ func SetupRouter() *gin.Engine {
 		v1.GET("/invoice/:token", orderHandler.DownloadInvoiceByToken)
 
 		// Location reference routes (public)
-		markets.RegisterRoutes(v1)
+		markets.RegisterRoutes(v1, func(ctx context.Context, country string) bool {
+			return services.MarketLiveEnabled(database.DB.WithContext(ctx), country)
+		})
 		locations := v1.Group("/locations")
 		{
 			locations.GET("/countries", locationHandler.GetCountries)

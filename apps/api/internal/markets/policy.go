@@ -1,6 +1,7 @@
 package markets
 
 import (
+	"context"
 	"net/http"
 	"strings"
 
@@ -34,9 +35,22 @@ func Lookup(country string) (Policy, bool) {
 }
 
 // RegisterRoutes exposes discovery only; it never authorizes payment creation.
-func RegisterRoutes(v1 *gin.RouterGroup) {
+func RegisterRoutes(v1 *gin.RouterGroup, activation ...func(context.Context, string) bool) {
+	runtimePolicy := func(ctx context.Context, policy Policy) Policy {
+		if policy.CountryCode != "IN" && len(activation) > 0 && activation[0] != nil {
+			policy.Status = "planned"
+			if activation[0](ctx, policy.CountryCode) {
+				policy.Status = "active"
+			}
+		}
+		return policy
+	}
 	v1.GET("/markets", func(c *gin.Context) {
-		c.JSON(http.StatusOK, gin.H{"markets": catalog()})
+		policies := catalog()
+		for i := range policies {
+			policies[i] = runtimePolicy(c.Request.Context(), policies[i])
+		}
+		c.JSON(http.StatusOK, gin.H{"markets": policies})
 	})
 	v1.GET("/markets/:country", func(c *gin.Context) {
 		policy, ok := Lookup(c.Param("country"))
@@ -44,6 +58,6 @@ func RegisterRoutes(v1 *gin.RouterGroup) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "Unsupported market", "code": "unsupported_market"})
 			return
 		}
-		c.JSON(http.StatusOK, gin.H{"market": policy})
+		c.JSON(http.StatusOK, gin.H{"market": runtimePolicy(c.Request.Context(), policy)})
 	})
 }

@@ -1,6 +1,7 @@
 package markets
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -88,5 +89,51 @@ func TestMarketAPI(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestMarketDiscoveryReflectsActivationChanges(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	active := map[string]bool{}
+	r := gin.New()
+	RegisterRoutes(r.Group("/api/v1"), func(_ context.Context, country string) bool { return active[country] })
+	read := func(country string) Policy {
+		t.Helper()
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/v1/markets/"+country, nil))
+		if w.Code != 200 {
+			t.Fatalf("status=%d", w.Code)
+		}
+		var body struct {
+			Market Policy `json:"market"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		return body.Market
+	}
+	if read("AU").Status != "planned" || read("IN").Status != "active" {
+		t.Fatal("unexpected initial activation")
+	}
+	active["AU"] = true
+	if read("au").Status != "active" || read("NZ").Status != "planned" {
+		t.Fatal("activation did not update independently")
+	}
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/v1/markets", nil))
+	var list struct {
+		Markets []Policy `json:"markets"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &list); err != nil {
+		t.Fatal(err)
+	}
+	for _, market := range list.Markets {
+		if market.CountryCode == "AU" && market.Status != "active" {
+			t.Fatal("catalog and individual market disagree")
+		}
+	}
+	active["AU"] = false
+	if read("AU").Status != "planned" {
+		t.Fatal("disabled market remains active")
 	}
 }

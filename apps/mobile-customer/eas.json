@@ -74,7 +74,8 @@
         "EXPO_PUBLIC_BFF_URL": "https://app.dev.fe3dr.com",
         "EXPO_PUBLIC_GIP_TENANT_ID": "HomeChef-Customer-rqg8a",
         "EXPO_PUBLIC_ZITADEL_CLIENT_ID": "388815907910058790",
-        "EXPO_PUBLIC_WALLET_CHECKOUT_ENABLED": "true"
+        "EXPO_PUBLIC_WALLET_CHECKOUT_ENABLED": "true",
+        "HOMECHEF_PREVIEW_BUILD": "1"
       },
       "node": "26.15.0",
       "pnpm": "12.29.0",

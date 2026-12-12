@@ -62,7 +62,7 @@ SQL settings `markets.AU.live_enabled` and `markets.NZ.live_enabled` default to
 `false`. Use the existing authorized admin settings API to set the desired key
 to string `true` after acceptance. Missing/unreadable/invalid settings block new
 live checkout. Startup migrations insert only missing defaults and preserve
-activation across restarts, redeployments and promotions. Test kitchen checkout
+activation across restarts, redeployments and promotions. Public market discovery reads the same SQL activation flags. Test kitchen checkout
 uses the country's test slot without turning on live trading.
 
 Connect onboarding uses the saved profile country. It reuses the existing
@@ -91,3 +91,7 @@ the configured accounts. Preview native builds point at development. Physical
 iOS/Android acceptance requires installed builds and test identities; CI
 component tests do not establish real device or live payment acceptance.
 Production rollout/activation remains a separately authorized operation.
+
+Preview native binaries use `preview-<Git commit>` as their runtime version,
+computed identically by GitHub and EAS. This avoids differing local/cloud
+fingerprint resolution while retaining the configured policy for store builds.

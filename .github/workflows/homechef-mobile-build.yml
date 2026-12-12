@@ -50,7 +50,7 @@ jobs:
           registry-url: https://npm.pkg.github.com
           scope: '@tesserix'
       - name: Verify package authentication helper
-        run: node --test scripts/eas-private-packages.test.cjs
+        run: node --test scripts/eas-private-packages.test.cjs scripts/expo-preview-runtime.test.cjs
       - name: Install locked app dependencies
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
@@ -84,6 +84,7 @@ jobs:
         working-directory: apps/mobile-${{ matrix.app }}
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          HOMECHEF_PREVIEW_BUILD: ${{ (inputs.profile == 'preview' || inputs.profile == 'preview-simulator') && '1' || '0' }}
           PLATFORM: ${{ inputs.platform }}
           PROFILE: ${{ inputs.profile }}
           SUBMIT: ${{ inputs.submit }}

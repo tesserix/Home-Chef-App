@@ -73,7 +73,8 @@
         "EXPO_PUBLIC_API_URL": "https://vendors.dev.fe3dr.com/bff/api/v1",
         "EXPO_PUBLIC_BFF_URL": "https://vendors.dev.fe3dr.com",
         "EXPO_PUBLIC_GIP_TENANT_ID": "HomeChef-Business-8s8ql",
-        "EXPO_PUBLIC_ZITADEL_CLIENT_ID": "388815909956879142"
+        "EXPO_PUBLIC_ZITADEL_CLIENT_ID": "388815909956879142",
+        "HOMECHEF_PREVIEW_BUILD": "1"
       },
       "node": "26.15.0",
       "pnpm": "12.29.0",
