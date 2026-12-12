@@ -285,8 +285,8 @@ func TestRegionalCapacityPreservesSQLCalendarDate(t *testing.T) {
 		created := time.Date(2026, time.December, 10+i, 0, 10, 0, 0, loc)
 		order := models.Order{CreatedAt: created, Timezone: zone}
 		day := services.CapacityDay(created, loc)
-		require.NoError(t, services.ReserveCapacity(db, item, chef, 1, 1, day))
-		require.ErrorIs(t, services.ReserveCapacity(db, item, chef, 1, 1, day), services.ErrSoldOut)
+		require.NoError(t, services.ReserveCapacity(db, chef, item, 1, 1, day))
+		require.ErrorIs(t, services.ReserveCapacity(db, chef, item, 1, 1, day), services.ErrSoldOut)
 		require.NoError(t, services.ReserveSlot(db, chef, "lunch", 1, 1, day))
 		var actual string
 		require.NoError(t, db.Raw("SELECT sale_date::text FROM menu_item_daily_sales WHERE menu_item_id=? AND sale_date=?", item, day).Scan(&actual).Error)
