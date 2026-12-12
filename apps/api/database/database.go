@@ -207,6 +207,7 @@ func Migrate() error {
 
 		// Delivery
 		&models.DeliveryPartner{},
+		&models.DriverStripePayout{},
 		&models.Delivery{},
 		&models.DeliveryPartnerDocument{},
 		&models.DeliveryZone{},

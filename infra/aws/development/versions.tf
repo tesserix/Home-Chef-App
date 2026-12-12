@@ -66,3 +66,9 @@ variable "cognito_client_ids" {
     error_message = "Application and docs require distinct existing Cognito client IDs."
   }
 }
+
+variable "stripe_credentials_ready" {
+  description = "Inject Stripe slots after all eight stripe_* fields exist in the managed runtime secret."
+  type        = bool
+  default     = false
+}

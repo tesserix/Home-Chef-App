@@ -6,6 +6,7 @@ import (
 
 	"github.com/homechef/api/internal/markets"
 	"github.com/homechef/api/models"
+	"gorm.io/gorm"
 )
 
 // OrderSupplyCountry keeps delivery and pickup taxation in the kitchen's market.
@@ -50,4 +51,28 @@ func OrderCheckoutProvider(order *models.Order) (string, error) {
 		return "", fmt.Errorf("order currency does not match payment market")
 	}
 	return market.PaymentProvider, nil
+}
+
+// MarketLiveEnabled reads the durable launch switch; dependency failures close new checkout.
+func MarketLiveEnabled(db *gorm.DB, country string) bool {
+	market, ok := markets.Lookup(country)
+	if !ok {
+		return false
+	}
+	if market.CountryCode == "IN" {
+		return true
+	}
+	var setting models.PlatformSettings
+	return db != nil && db.Where("key = ?", "markets."+market.CountryCode+".live_enabled").First(&setting).Error == nil && setting.Value == "true"
+}
+
+// DriverOrderMarketAllowed prevents mixed-market assignments and earnings.
+func DriverOrderMarketAllowed(driverCountry, kitchenCountry, currency string) bool {
+	driver, driverOK := NormalizeKitchenCountry(driverCountry)
+	kitchen, kitchenOK := NormalizeKitchenCountry(kitchenCountry)
+	market, ok := markets.Lookup(driver)
+	if currency == "" && kitchen == "IN" {
+		currency = "INR"
+	}
+	return driverOK && kitchenOK && ok && driver == kitchen && strings.EqualFold(currency, market.Currency)
 }

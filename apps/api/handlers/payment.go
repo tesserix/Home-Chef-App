@@ -15,7 +15,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/homechef/api/database"
-	"github.com/homechef/api/internal/markets"
 	"github.com/homechef/api/middleware"
 	"github.com/homechef/api/models"
 	"github.com/homechef/api/services"
@@ -128,7 +127,7 @@ func (h *PaymentHandler) CreateOrderPayment(c *gin.Context) {
 	}
 	switch provider {
 	case models.PaymentProviderStripe:
-		if market, ok := markets.Lookup(order.Chef.PayoutCountry); ok && market.Status != "active" && order.Mode != models.ChefModeTest && order.StripePaymentIntentID == "" {
+		if !services.MarketLiveEnabled(database.DB, order.Chef.PayoutCountry) && order.Mode != models.ChefModeTest && order.StripePaymentIntentID == "" {
 			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Live payments are not enabled for this market", "code": "market_not_enabled"})
 			return
 		}

@@ -77,7 +77,7 @@ resource "aws_ecs_task_definition" "application" {
         NATS_URL                    = "nats://127.0.0.1:4222", NATS_STREAM_REPLICAS = "1",
         CORS_ORIGINS                = join(",", [for host in local.hosts : "https://${host}"])
       } : { name = key, value = value }],
-      secrets = [for field, env in { db_password = "DB_PASSWORD", bff_hmac_key = "BFF_INTERNAL_HMAC_KEY" } : { name = env, valueFrom = "${aws_secretsmanager_secret.runtime.arn}:${field}::" }]
+      secrets = [for field, env in merge({ db_password = "DB_PASSWORD", bff_hmac_key = "BFF_INTERNAL_HMAC_KEY" }, var.stripe_credentials_ready ? { stripe_secret_key = "STRIPE_SECRET_KEY", stripe_publishable_key = "STRIPE_PUBLISHABLE_KEY", stripe_webhook_secret = "STRIPE_WEBHOOK_SECRET", stripe_key_id = "STRIPE_KEY_ID", stripe_test_secret_key = "STRIPE_TEST_SECRET_KEY", stripe_test_publishable_key = "STRIPE_TEST_PUBLISHABLE_KEY", stripe_test_webhook_secret = "STRIPE_TEST_WEBHOOK_SECRET", stripe_test_key_id = "STRIPE_TEST_KEY_ID" } : {}) : { name = env, valueFrom = "${aws_secretsmanager_secret.runtime.arn}:${field}::" }]
     },
     {
       name              = "auth-bff", image = "${aws_ecr_repository.application["auth-bff"].repository_url}:${var.image_tag}", essential = true,

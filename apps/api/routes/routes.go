@@ -1091,6 +1091,8 @@ func SetupRouter() *gin.Engine {
 			deliveryStaff.GET("/fleet/partners/:id", middleware.RequireStaffPermission(models.SPViewDeliveryPartners), deliveryHandler.GetPartnerDetail)
 		}
 
+		registerDriverSelfService(v1, bffAuth(bffKey, bffWindow))
+
 		// Individual delivery-driver self-service group (distinct from the
 		// fleet/staff group above). Currently hosts the DPDP Act 2023
 		// data-subject endpoints; future per-driver self endpoints attach here.

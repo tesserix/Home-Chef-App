@@ -40,3 +40,8 @@ UPDATE delivery_partners SET timezone = COALESCE(
  AND region_code <> '' AND (lower(region_code) = lower(delivery_partners.state) OR lower(region_name) = lower(delivery_partners.state)) LIMIT 1),
  (SELECT timezone FROM market_timezones WHERE country_code = COALESCE(NULLIF(delivery_partners.payout_country, ''), 'IN') AND region_code = '')
 ) WHERE timezone IS NULL OR timezone = '';
+
+INSERT INTO platform_settings (key, value, type) VALUES
+('markets.AU.live_enabled', 'false', 'boolean'),
+('markets.NZ.live_enabled', 'false', 'boolean')
+ON CONFLICT (key) DO NOTHING;

@@ -331,12 +331,13 @@ func (c *StripeClient) CancelPaymentIntent(ctx context.Context, id string) (*Str
 // the PaymentIntent's transfer_data target, and we settle the driver's
 // portion with a follow-up Transfer when delivery is confirmed.
 type StripeTransferRequest struct {
-	Amount        int
-	Currency      string
-	Destination   string // driver's acct_... Connect ID
-	TransferGroup string // order number or id so related txns group in dashboard
-	Description   string
-	Metadata      map[string]string
+	IdempotencyKey string
+	Amount         int
+	Currency       string
+	Destination    string // driver's acct_... Connect ID
+	TransferGroup  string // order number or id so related txns group in dashboard
+	Description    string
+	Metadata       map[string]string
 }
 
 type StripeTransfer struct {
@@ -349,6 +350,9 @@ type StripeTransfer struct {
 }
 
 func (c *StripeClient) CreateTransfer(req *StripeTransferRequest) (*StripeTransfer, error) {
+	if req.IdempotencyKey == "" {
+		return nil, fmt.Errorf("transfer idempotency key is required")
+	}
 	form := url.Values{}
 	form.Set("amount", strconv.Itoa(req.Amount))
 	form.Set("currency", strings.ToLower(req.Currency))
@@ -363,7 +367,7 @@ func (c *StripeClient) CreateTransfer(req *StripeTransferRequest) (*StripeTransf
 		form.Set("metadata["+k+"]", v)
 	}
 
-	resp, err := c.doFormRequest("POST", "/transfers", form)
+	resp, err := c.doFormRequestContext(context.Background(), "POST", "/transfers", form, req.IdempotencyKey)
 	if err != nil {
 		return nil, err
 	}

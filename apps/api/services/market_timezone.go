@@ -59,3 +59,13 @@ func schedulingLocation(locations []*time.Location) *time.Location {
 	}
 	return istLoc
 }
+
+// DriverLocation returns the registered courier's regional calendar.
+func DriverLocation(partner *models.DeliveryPartner) *time.Location {
+	if partner.Timezone != "" {
+		if loc, err := time.LoadLocation(partner.Timezone); err == nil {
+			return loc
+		}
+	}
+	return FiscalCalendarFor(partner.PayoutCountry).Loc
+}

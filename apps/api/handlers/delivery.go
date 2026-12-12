@@ -18,6 +18,7 @@ import (
 	"github.com/homechef/api/models"
 	"github.com/homechef/api/services"
 	"golang.org/x/time/rate"
+	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
@@ -109,7 +110,7 @@ func (h *DeliveryHandler) GetStats(c *gin.Context) {
 	}
 
 	// Today's stats
-	today := time.Now().Truncate(24 * time.Hour)
+	today := services.CapacityDay(time.Now(), services.DriverLocation(&partner))
 	var todayDeliveries int64
 	var todayEarnings float64
 
@@ -171,6 +172,8 @@ func (h *DeliveryHandler) GetStats(c *gin.Context) {
 	var availableCount int64
 	database.DB.Model(&models.Order{}).
 		Where("status = ? AND delivery_id IS NULL", models.OrderStatusReady).
+		Where("chef_id IN (SELECT id FROM chef_profiles WHERE COALESCE(NULLIF(payout_country,''),'IN') = ?)", driverCountryCode(partner.PayoutCountry)).
+		Where("currency = ? AND mode = ?", strings.ToUpper(services.CurrencyForCountry(partner.PayoutCountry)), models.ChefModeLive).
 		Count(&availableCount)
 
 	c.JSON(http.StatusOK, gin.H{
@@ -349,7 +352,9 @@ func (h *DeliveryHandler) GetAvailableDeliveries(c *gin.Context) {
 	// Find orders that are ready for pickup and don't have a delivery assigned
 	var orders []models.Order
 	query := database.DB.Preload("Items").Preload("Chef").
-		Where("status = ? AND delivery_id IS NULL", models.OrderStatusReady)
+		Where("status = ? AND delivery_id IS NULL", models.OrderStatusReady).
+		Where("chef_id IN (SELECT id FROM chef_profiles WHERE COALESCE(NULLIF(payout_country,''),'IN') = ?)", driverCountryCode(partner.PayoutCountry)).
+		Where("currency = ? AND mode = ?", strings.ToUpper(services.CurrencyForCountry(partner.PayoutCountry)), models.ChefModeLive)
 
 	// If partner has location, sort by distance
 	if partner.CurrentLatitude != 0 && partner.CurrentLongitude != 0 {
@@ -458,7 +463,14 @@ func (h *DeliveryHandler) AcceptDelivery(c *gin.Context) {
 		return
 	}
 
+	if models.IsTestMode(order.Mode) || !services.DriverOrderMarketAllowed(partner.PayoutCountry, order.Chef.PayoutCountry, order.Currency) {
+		tx.Rollback()
+		c.JSON(422, gin.H{"error": "Delivery must match the courier registered country and currency", "code": "market_mismatch"})
+		return
+	}
+
 	// Calculate distance and estimated duration
+
 	distance := haversine(
 		order.Chef.Latitude, order.Chef.Longitude,
 		order.DeliveryLatitude, order.DeliveryLongitude,
@@ -484,8 +496,8 @@ func (h *DeliveryHandler) AcceptDelivery(c *gin.Context) {
 		Distance:            distance,
 		EstimatedDuration:   estimatedDuration,
 		DeliveryFee:         order.DeliveryFee,
-		Tip:                 order.Tip,
-		TotalPayout:         order.DeliveryFee + order.Tip, // 100% to driver — subscription model
+		Tip:                 order.DriverTip,
+		TotalPayout:         order.DeliveryFee + order.DriverTip, // 100% to driver — subscription model
 	}
 
 	// Reuse any existing Delivery row for this order (a retry-reset or cancelled row) —
@@ -672,9 +684,9 @@ func (h *DeliveryHandler) UpdateDeliveryStatus(c *gin.Context) {
 				partner.UserID, models.SubscriberDriver,
 				[]models.SubscriptionStatus{models.SubStatusTrial, models.SubStatusActive}).
 				First(&sub).Error; err == nil {
-				services.RecordEarning(partner.UserID, sub.ID, models.EarningDeliveryFee, delivery.DeliveryFee, "INR", nil, &delivery.ID)
+				services.RecordEarning(partner.UserID, sub.ID, models.EarningDeliveryFee, delivery.DeliveryFee, strings.ToUpper(services.CurrencyForCountry(partner.PayoutCountry)), nil, &delivery.ID)
 				if delivery.Tip > 0 {
-					services.RecordEarning(partner.UserID, sub.ID, models.EarningTip, delivery.Tip, "INR", nil, &delivery.ID)
+					services.RecordEarning(partner.UserID, sub.ID, models.EarningTip, delivery.Tip, strings.ToUpper(services.CurrencyForCountry(partner.PayoutCountry)), nil, &delivery.ID)
 				}
 				services.CheckEarningsThreshold(sub.ID)
 			}
@@ -689,7 +701,7 @@ func (h *DeliveryHandler) UpdateDeliveryStatus(c *gin.Context) {
 					order.Chef.UserID, models.SubscriberChef,
 					[]models.SubscriptionStatus{models.SubStatusTrial, models.SubStatusActive}).
 					First(&chefSub).Error; err == nil {
-					services.RecordEarning(order.Chef.UserID, chefSub.ID, models.EarningOrderRevenue, order.Subtotal, "INR", &order.ID, nil)
+					services.RecordEarning(order.Chef.UserID, chefSub.ID, models.EarningOrderRevenue, order.Subtotal, order.Currency, &order.ID, nil)
 					services.CheckEarningsThreshold(chefSub.ID)
 				}
 			}
@@ -704,55 +716,6 @@ func (h *DeliveryHandler) UpdateDeliveryStatus(c *gin.Context) {
 					log.Printf("Failed to generate order invoice for order %s: %v", delivery.OrderID, err)
 				}
 			}
-		}()
-
-		// Settle the driver's share. INR orders split at the gateway, so the
-		// normal reconciliation flow handles it. Stripe orders need a
-		// follow-up Transfer from the platform's balance to the driver's
-		// Connect account — this is where it fires.
-		go func() {
-			var order models.Order
-			if err := database.DB.First(&order, delivery.OrderID).Error; err != nil {
-				return
-			}
-			if strings.ToLower(order.PaymentProvider) != "stripe" {
-				return
-			}
-			if partner.StripeAccountID == "" || !partner.StripePayoutsEnabled {
-				log.Printf("driver payout skipped for order %s: driver Stripe not ready", order.OrderNumber)
-				return
-			}
-			driverAmount := delivery.DeliveryFee + delivery.Tip
-			if driverAmount <= 0 {
-				return
-			}
-			st := services.GetStripeFor(order.Mode)
-			if st == nil {
-				log.Printf("driver payout skipped for order %s: stripe client unavailable", order.OrderNumber)
-				return
-			}
-			currency := strings.ToLower(order.Currency)
-			if currency == "" {
-				currency = "inr"
-			}
-			tr, err := st.CreateTransfer(&services.StripeTransferRequest{
-				Amount:        services.ToMinor(driverAmount, currency),
-				Currency:      currency,
-				Destination:   partner.StripeAccountID,
-				TransferGroup: "order_" + order.ID.String(),
-				Description:   "Driver payout for order " + order.OrderNumber,
-				Metadata: map[string]string{
-					"order_id":    order.ID.String(),
-					"order_num":   order.OrderNumber,
-					"delivery_id": delivery.ID.String(),
-					"driver_id":   partner.ID.String(),
-				},
-			})
-			if err != nil {
-				log.Printf("Stripe driver transfer failed for order %s: %v", order.OrderNumber, err)
-				return
-			}
-			log.Printf("Stripe driver transfer %s created for order %s (%.2f %s)", tr.ID, order.OrderNumber, driverAmount, strings.ToUpper(currency))
 		}()
 
 	case models.DeliveryCancelled:
@@ -881,85 +844,81 @@ func (h *DeliveryHandler) GetEarnings(c *gin.Context) {
 		return
 	}
 
-	period := c.DefaultQuery("period", "week") // day, week, month, all
-	var since time.Time
-	now := time.Now()
-
+	loc := services.DriverLocation(&partner)
+	currency := strings.ToUpper(services.CurrencyForCountry(partner.PayoutCountry))
+	now := time.Now().In(loc)
+	today := services.CapacityDay(now, loc)
+	week := today.AddDate(0, 0, -int(today.Weekday()))
+	month := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, loc)
+	period := c.DefaultQuery("period", "week")
+	since := week
 	switch period {
-	case "day":
-		since = now.Truncate(24 * time.Hour)
-	case "week":
-		since = now.AddDate(0, 0, -7)
+	case "today", "day":
+		since = today
 	case "month":
-		since = now.AddDate(0, -1, 0)
+		since = month
 	case "all":
 		since = time.Time{}
-	default:
-		since = now.AddDate(0, 0, -7)
 	}
-
-	query := database.DB.Model(&models.Delivery{}).
-		Where("delivery_partner_id = ? AND status = ?", partner.ID, models.DeliveryDelivered)
-
-	if !since.IsZero() {
-		query = query.Where("delivered_at >= ?", since)
+	base := func() *gorm.DB {
+		return database.DB.WithContext(c.Request.Context()).Model(&models.Delivery{}).
+			Joins("JOIN orders ON orders.id=deliveries.order_id").
+			Where("deliveries.delivery_partner_id=? AND deliveries.status=? AND orders.currency=?", partner.ID, models.DeliveryDelivered, currency)
 	}
-
-	var totalDeliveries int64
-	var totalEarnings float64
-	var totalTips float64
-	var totalDeliveryFees float64
-
-	query.Count(&totalDeliveries)
-
-	database.DB.Model(&models.Delivery{}).
-		Where("delivery_partner_id = ? AND status = ?", partner.ID, models.DeliveryDelivered).
-		Where("delivered_at >= ? OR ?", since, since.IsZero()).
-		Select("COALESCE(SUM(total_payout), 0)").Scan(&totalEarnings)
-
-	database.DB.Model(&models.Delivery{}).
-		Where("delivery_partner_id = ? AND status = ?", partner.ID, models.DeliveryDelivered).
-		Where("delivered_at >= ? OR ?", since, since.IsZero()).
-		Select("COALESCE(SUM(tip), 0)").Scan(&totalTips)
-
-	database.DB.Model(&models.Delivery{}).
-		Where("delivery_partner_id = ? AND status = ?", partner.ID, models.DeliveryDelivered).
-		Where("delivered_at >= ? OR ?", since, since.IsZero()).
-		Select("COALESCE(SUM(delivery_fee), 0)").Scan(&totalDeliveryFees)
-
-	// Daily breakdown for the period
-	type DailyEarning struct {
+	type totals struct {
+		Count                int64
+		Earnings, Tips, Fees float64
+	}
+	sum := func(from time.Time) (totals, error) {
+		q := base()
+		if !from.IsZero() {
+			q = q.Where("deliveries.delivered_at>=?", from)
+		}
+		var result totals
+		err := q.Select("COUNT(*) AS count,COALESCE(SUM(deliveries.total_payout),0) AS earnings,COALESCE(SUM(deliveries.tip),0) AS tips,COALESCE(SUM(deliveries.delivery_fee),0) AS fees").Scan(&result).Error
+		return result, err
+	}
+	selected, err := sum(since)
+	if err != nil {
+		c.JSON(500, gin.H{"error": "Unable to load earnings"})
+		return
+	}
+	dayTotal, err := sum(today)
+	if err != nil {
+		c.JSON(500, gin.H{"error": "Unable to load earnings"})
+		return
+	}
+	weekTotal, err := sum(week)
+	if err != nil {
+		c.JSON(500, gin.H{"error": "Unable to load earnings"})
+		return
+	}
+	monthTotal, err := sum(month)
+	if err != nil {
+		c.JSON(500, gin.H{"error": "Unable to load earnings"})
+		return
+	}
+	all, err := sum(time.Time{})
+	if err != nil {
+		c.JSON(500, gin.H{"error": "Unable to load earnings"})
+		return
+	}
+	type dailyEarning struct {
 		Date       string  `json:"date"`
 		Deliveries int     `json:"deliveries"`
 		Earnings   float64 `json:"earnings"`
 	}
-
-	var dailyEarnings []DailyEarning
-	// TO_CHAR, not DATE(): DATE() returns a Postgres `date`, which pgx decodes to
-	// time.Time and database/sql then renders into this string field as RFC3339 —
-	// so the driver app was handed "2026-08-02T00:00:00Z" where a day belongs.
-	// Bucketed in the business zone for the same reason the chef analytics are:
-	// a delivery at 01:00 IST belongs to the driver's night, not the previous
-	// UTC day.
-	dayExpr := "TO_CHAR(delivered_at AT TIME ZONE '" + services.BusinessTZName() + "', 'YYYY-MM-DD')"
-	database.DB.Model(&models.Delivery{}).
-		Select(dayExpr+" as date, COUNT(*) as deliveries, COALESCE(SUM(total_payout), 0) as earnings").
-		Where("delivery_partner_id = ? AND status = ?", partner.ID, models.DeliveryDelivered).
-		Where("delivered_at >= ? OR ?", since, since.IsZero()).
-		Group(dayExpr).
-		Order("date DESC").
-		Limit(30).
-		Scan(&dailyEarnings)
-
-	c.JSON(http.StatusOK, gin.H{
-		"period":          period,
-		"totalDeliveries": totalDeliveries,
-		"totalEarnings":   totalEarnings,
-		"totalTips":       totalTips,
-		"deliveryFees":    totalDeliveryFees,
-		"avgPerDelivery":  safeDiv(totalEarnings, float64(totalDeliveries)),
-		"daily":           dailyEarnings,
-	})
+	daily := []dailyEarning{}
+	dayExpr := "TO_CHAR(deliveries.delivered_at AT TIME ZONE '" + loc.String() + "', 'YYYY-MM-DD')"
+	q := base()
+	if !since.IsZero() {
+		q = q.Where("deliveries.delivered_at>=?", since)
+	}
+	if err := q.Select(dayExpr + " AS date,COUNT(*) AS deliveries,COALESCE(SUM(deliveries.total_payout),0) AS earnings").Group(dayExpr).Order("date DESC").Limit(30).Scan(&daily).Error; err != nil {
+		c.JSON(500, gin.H{"error": "Unable to load earnings calendar"})
+		return
+	}
+	c.JSON(200, gin.H{"period": period, "currency": currency, "timezone": loc.String(), "totalDeliveries": selected.Count, "totalEarnings": selected.Earnings, "totalTips": selected.Tips, "deliveryFees": selected.Fees, "avgPerDelivery": safeDiv(selected.Earnings, float64(selected.Count)), "daily": daily, "today": dayTotal.Earnings, "week": weekTotal.Earnings, "month": monthTotal.Earnings, "total": all.Earnings})
 }
 
 // Onboarding registers a new delivery partner profile
@@ -1298,6 +1257,8 @@ func deliveryDetailResponse(d *models.Delivery) gin.H {
 		"deliveryFee":       d.DeliveryFee,
 		"tip":               d.Tip,
 		"totalPayout":       d.TotalPayout,
+		"currency":          d.Order.Currency,
+		"timezone":          d.Order.Timezone,
 		"assignedAt":        d.AssignedAt,
 		"pickedUpAt":        d.PickedUpAt,
 		"deliveredAt":       d.DeliveredAt,
@@ -1369,6 +1330,8 @@ func (h *DeliveryHandler) FleetOverview(c *gin.Context) {
 
 	database.DB.Model(&models.Order{}).
 		Where("status = ? AND delivery_id IS NULL", models.OrderStatusReady).
+		Where("chef_id IN (SELECT id FROM chef_profiles WHERE COALESCE(NULLIF(payout_country,''),'IN') = ?)", driverCountryCode(partner.PayoutCountry)).
+		Where("currency = ? AND mode = ?", strings.ToUpper(services.CurrencyForCountry(partner.PayoutCountry)), models.ChefModeLive).
 		Count(&unassignedOrders)
 
 	// Today's completed
@@ -1479,6 +1442,12 @@ func (h *DeliveryHandler) ManualAssignDelivery(c *gin.Context) {
 		return
 	}
 
+	if models.IsTestMode(order.Mode) || !services.DriverOrderMarketAllowed(partner.PayoutCountry, order.Chef.PayoutCountry, order.Currency) {
+		tx.Rollback()
+		c.JSON(422, gin.H{"error": "Delivery must match the courier registered country and currency", "code": "market_mismatch"})
+		return
+	}
+
 	distance := haversine(
 		order.Chef.Latitude, order.Chef.Longitude,
 		order.DeliveryLatitude, order.DeliveryLongitude,
@@ -1505,8 +1474,8 @@ func (h *DeliveryHandler) ManualAssignDelivery(c *gin.Context) {
 		Distance:            distance,
 		EstimatedDuration:   estimatedDuration,
 		DeliveryFee:         order.DeliveryFee,
-		Tip:                 order.Tip,
-		TotalPayout:         order.DeliveryFee + order.Tip, // 100% to driver — subscription model
+		Tip:                 order.DriverTip,
+		TotalPayout:         order.DeliveryFee + order.DriverTip, // 100% to driver — subscription model
 	}
 
 	// Reuse any existing Delivery row for this order (retry-reset / cancelled) — the
@@ -1969,4 +1938,12 @@ func (h *DeliveryHandler) DeleteZone(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "Zone deleted"})
+}
+
+func driverCountryCode(raw string) string {
+	country, ok := services.NormalizeKitchenCountry(raw)
+	if !ok {
+		return "unsupported"
+	}
+	return country
 }

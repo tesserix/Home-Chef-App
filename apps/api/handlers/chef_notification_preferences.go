@@ -43,7 +43,9 @@ func (h *ChefNotificationPreferencesHandler) GetPreferences(c *gin.Context) {
 	var prefs models.ChefNotificationPreferences
 	if err := database.DB.Where("chef_id = ?", chef.ID).First(&prefs).Error; err != nil {
 		if err == gorm.ErrRecordNotFound {
-			c.JSON(http.StatusOK, models.DefaultNotificationPreferences(chef.ID))
+			prefs := models.DefaultNotificationPreferences(chef.ID)
+			prefs.Timezone = services.KitchenLocation(chef).String()
+			c.JSON(http.StatusOK, prefs)
 			return
 		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to load preferences"})
@@ -95,6 +97,7 @@ func (h *ChefNotificationPreferencesHandler) UpdatePreferences(c *gin.Context) {
 	err = database.DB.Where("chef_id = ?", chef.ID).First(&prefs).Error
 	if err == gorm.ErrRecordNotFound {
 		prefs = models.DefaultNotificationPreferences(chef.ID)
+		prefs.Timezone = services.KitchenLocation(chef).String()
 	} else if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to load preferences"})
 		return

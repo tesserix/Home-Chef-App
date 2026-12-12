@@ -30,6 +30,7 @@ var retiredCronJobs = map[string]string{
 
 func cronJobs() []cronJob {
 	return []cronJob{
+		{"driver-stripe-payout", driverStripePayoutInterval, runDriverStripePayoutScan, StartDriverStripePayoutCron},
 		{"weekly-statement", statementCronInterval, runWeeklyStatementScan, StartWeeklyStatementCron},
 		// #927: settle orders whose payout was still held when their statement week
 		// closed. Registered next to the statement cron it compensates for.
