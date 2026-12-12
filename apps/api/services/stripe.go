@@ -130,10 +130,11 @@ func InitStripe() {
 // Uses "express" accounts by default — Stripe hosts the onboarding flow
 // (KYC, bank details) so we don't have to build country-specific forms.
 type StripeConnectAccountRequest struct {
-	Type         string // express, standard, custom
-	Country      string // ISO-3166 alpha-2 (e.g. "US", "GB")
-	Email        string
-	BusinessType string // individual, company
+	IdempotencyKey string
+	Type           string // express, standard, custom
+	Country        string // ISO-3166 alpha-2 (e.g. "US", "GB")
+	Email          string
+	BusinessType   string // individual, company
 }
 
 type StripeConnectAccountResponse struct {
@@ -172,7 +173,7 @@ func (c *StripeClient) CreateConnectAccount(req *StripeConnectAccountRequest) (*
 	form.Set("capabilities[transfers][requested]", "true")
 	form.Set("capabilities[card_payments][requested]", "true")
 
-	resp, err := c.doFormRequest("POST", "/accounts", form)
+	resp, err := c.doFormRequestContext(context.Background(), "POST", "/accounts", form, req.IdempotencyKey)
 	if err != nil {
 		return nil, err
 	}

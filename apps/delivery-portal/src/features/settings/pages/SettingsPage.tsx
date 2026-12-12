@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/app/providers/AuthProvider';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation } from '@tanstack/react-query';
 import { LogOut, Bell, Shield, HelpCircle, Globe, ExternalLink, CheckCircle2, XCircle } from 'lucide-react';
 import { apiClient } from '@/shared/services/api-client';
 
@@ -72,7 +72,7 @@ interface StripeStatus {
 const SUPPORTED_COUNTRIES = [{code:'AU',name:'Australia'},{code:'NZ',name:'New Zealand'}];
 
 function StripeConnectCard() {
-  const queryClient = useQueryClient();
+  
   const [country, setCountry] = useState('AU');
 
   const { data, isLoading, refetch } = useQuery({
@@ -118,14 +118,6 @@ function StripeConnectCard() {
     },
   });
 
-  const switchProvider = useMutation({
-    mutationFn: (p: 'cashfree' | 'stripe') =>
-      apiClient.put<{ paymentProvider: string }>('/delivery/payment-provider', { provider: p }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['driver-stripe-status'] });
-    },
-  });
-
   const ready = Boolean(data?.connected && data.chargesEnabled && data.payoutsEnabled);
   const activeProvider = data?.paymentProvider ?? 'cashfree';
 
@@ -137,7 +129,7 @@ function StripeConnectCard() {
           <div>
             <p className="text-sm font-medium text-foreground">Stripe (International Payouts)</p>
             <p className="text-xs text-muted-foreground">
-              For drivers outside India, or as an alternative to Cashfree.
+              Australian and New Zealand courier payouts.
             </p>
           </div>
         </div>
@@ -212,24 +204,7 @@ function StripeConnectCard() {
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             )}
-            {ready && activeProvider !== 'stripe' && (
-              <button type="button"
-                onClick={() => switchProvider.mutate('stripe')}
-                disabled={switchProvider.isPending}
-                className="inline-flex items-center rounded-lg border border-border px-3 py-2 text-sm hover:bg-secondary disabled:opacity-50"
-              >
-                Make Stripe My Primary Gateway
-              </button>
-            )}
-            {activeProvider === 'stripe' && (
-              <button type="button"
-                onClick={() => switchProvider.mutate('cashfree')}
-                disabled={switchProvider.isPending}
-                className="inline-flex items-center rounded-lg border border-border px-3 py-2 text-sm hover:bg-secondary disabled:opacity-50"
-              >
-                Switch to Cashfree
-              </button>
-            )}
+
           </div>
           <p className="text-xs text-muted-foreground">
             Active payout gateway:{' '}

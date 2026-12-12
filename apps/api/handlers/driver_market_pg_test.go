@@ -3,6 +3,9 @@ package handlers
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
+	"github.com/homechef/api/services"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -191,4 +194,70 @@ func TestRegionalDriverEarningsUseLocalDatesAndOneCurrency(t *testing.T) {
 	require.Equal(t, 12.0, response.TotalEarnings)
 	require.Len(t, response.Daily, 1)
 	require.Equal(t, "2026-12-01", response.Daily[0].Date)
+}
+
+type regionalStripeTransport func(*http.Request) (*http.Response, error)
+
+func (f regionalStripeTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestRegionalDriverStripeConnectContractAndReadiness(t *testing.T) {
+	db := regionalDriverDB(t)
+	previousTransport := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = previousTransport; services.InvalidateStripe() })
+	config.AppConfig.StripeSecretKey = "sk_test_contract_fixture"
+	config.AppConfig.StripePublishableKey = "pk_test_contract_fixture"
+	for _, country := range []string{"AU", "NZ"} {
+		t.Run(country, func(t *testing.T) {
+			services.InvalidateStripe()
+			user := regionalDriverUser(t, db)
+			state, phone := "WA", "412345678"
+			if country == "NZ" {
+				state, phone = "CIT", "211234567"
+			}
+			require.Equal(t, 200, postDriverPersonal(t, user, country, state, phone).Code)
+			accounts := 0
+			accountID := "acct_" + country + "_fixture"
+			http.DefaultTransport = regionalStripeTransport(func(r *http.Request) (*http.Response, error) {
+				require.Equal(t, "api.stripe.com", r.URL.Host)
+				require.NoError(t, r.ParseForm())
+				body := ""
+				switch r.URL.Path {
+				case "/v1/accounts":
+					accounts++
+					require.Equal(t, country, r.Form.Get("country"))
+					require.NotEmpty(t, r.Header.Get("Idempotency-Key"))
+					require.Equal(t, "express", r.Form.Get("type"))
+					body = fmt.Sprintf(`{"id":%q,"country":%q}`, accountID, country)
+				case "/v1/account_links":
+					require.Equal(t, accountID, r.Form.Get("account"))
+					body = `{"url":"https://connect.stripe.com/setup/fixture","expires_at":1900000000}`
+				case "/v1/accounts/" + accountID:
+					body = fmt.Sprintf(`{"id":%q,"country":%q,"details_submitted":true,"payouts_enabled":true,"charges_enabled":true}`, accountID, country)
+				default:
+					t.Fatalf("unexpected Stripe request: %s", r.URL.Path)
+				}
+				return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body))}, nil
+			})
+			r := gin.New()
+			r.Use(func(c *gin.Context) { c.Set("userID", user) })
+			r.POST("/connect", NewStripeConnectHandler().CreateDriverStripeAccount)
+			for i := 0; i < 2; i++ {
+				w := httptest.NewRecorder()
+				req := httptest.NewRequest("POST", "/connect", strings.NewReader(`{}`))
+				req.Header.Set("Content-Type", "application/json")
+				r.ServeHTTP(w, req)
+				require.Equal(t, 200, w.Code, w.Body.String())
+				require.Contains(t, w.Body.String(), "https://connect.stripe.com/setup/fixture")
+			}
+			require.Equal(t, 1, accounts)
+			response := postDriverPayout(t, user, map[string]any{"payoutMethod": "stripe"})
+			require.Equal(t, 200, response.Code, response.Body.String())
+			var partner models.DeliveryPartner
+			require.NoError(t, db.Where("user_id=?", user).First(&partner).Error)
+			require.Equal(t, accountID, partner.StripeAccountID)
+			require.Equal(t, "stripe", partner.PayoutMethod)
+			require.Equal(t, 4, partner.OnboardingStep)
+			require.True(t, partner.StripePayoutsEnabled)
+		})
+	}
 }

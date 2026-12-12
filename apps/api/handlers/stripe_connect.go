@@ -79,13 +79,18 @@ func (h *StripeConnectHandler) CreateStripeConnectAccount(c *gin.Context) {
 	accountID := chef.StripeAccountID
 	if accountID == "" {
 		acct, err := st.CreateConnectAccount(&services.StripeConnectAccountRequest{
-			Type:    "express",
-			Country: country,
-			Email:   chef.User.Email,
+			Type:           "express",
+			IdempotencyKey: "fe3dr-chef-" + chef.ID.String() + "-" + models.NormalizeMode(chef.Mode) + "-" + country,
+			Country:        country,
+			Email:          chef.User.Email,
 		})
 		if err != nil {
 			log.Printf("Failed to create Stripe Connect account for chef %s: %v", chef.ID, err)
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create Connect account"})
+			return
+		}
+		if acct.ID == "" || acct.Country != country {
+			c.JSON(502, gin.H{"error": "Stripe account country mismatch"})
 			return
 		}
 		accountID = acct.ID
@@ -277,13 +282,18 @@ func (h *StripeConnectHandler) CreateDriverStripeAccount(c *gin.Context) {
 	accountID := driver.StripeAccountID
 	if accountID == "" {
 		acct, err := st.CreateConnectAccount(&services.StripeConnectAccountRequest{
-			Type:    "express",
-			Country: country,
-			Email:   driver.User.Email,
+			Type:           "express",
+			IdempotencyKey: "fe3dr-driver-" + driver.ID.String() + "-" + country,
+			Country:        country,
+			Email:          driver.User.Email,
 		})
 		if err != nil {
 			log.Printf("Failed to create Stripe Connect account for driver %s: %v", driver.ID, err)
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create Connect account"})
+			return
+		}
+		if acct.ID == "" || acct.Country != country {
+			c.JSON(502, gin.H{"error": "Stripe account country mismatch"})
 			return
 		}
 		accountID = acct.ID
@@ -359,6 +369,11 @@ func (h *StripeConnectHandler) GetDriverStripeStatus(c *gin.Context) {
 			"paymentProvider":  driver.PaymentProvider,
 			"warning":          "Stripe API unreachable — showing cached status",
 		})
+		return
+	}
+
+	if acct.ID != driver.StripeAccountID || acct.Country != driver.PayoutCountry {
+		c.JSON(502, gin.H{"error": "Stripe account country mismatch"})
 		return
 	}
 
