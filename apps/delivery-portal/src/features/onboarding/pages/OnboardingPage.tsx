@@ -66,7 +66,9 @@ export default function OnboardingPage() {
         // Resume from current step (for rejected, let them start from step 1 to fix)
         if (status.status === 'rejected') {
           setCurrentStep(1);
-        } else if (status.step && status.step > 0) {
+        } else if (new URLSearchParams(window.location.search).has('done') || new URLSearchParams(window.location.search).has('refresh')) {
+ setCurrentStep(4);
+ } else if (status.step && status.step > 0) {
           setCurrentStep(Math.min(status.step, 5));
         }
 

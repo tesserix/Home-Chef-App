@@ -1332,8 +1332,16 @@ func stripeCredentialSlot(value string) (string, bool) {
 	}
 }
 
-func stripeSlotStatus(slot string, client *services.StripeClient) gin.H {
-	result := gin.H{"slot": slot, "mode": slot, "environment": "unknown", "configured": false, "checkoutReady": false, "keyId": "", "keyPrefix": "", "publishableKeySet": false, "webhookSecretSet": false, "webhookUrl": "https://api.fe3dr.com/api/webhooks/stripe?mode=" + slot, "slotWarning": ""}
+func stripeSlotStatus(slot string, client *services.StripeClient, countries ...string) gin.H {
+	base := "https://api.fe3dr.com"
+	if config.AppConfig != nil && config.AppConfig.PublicAPIBaseURL != "" {
+		base = strings.TrimRight(config.AppConfig.PublicAPIBaseURL, "/")
+	}
+	webhookURL := base + "/api/webhooks/stripe?mode=" + slot
+	if len(countries) > 0 && countries[0] != "" {
+		webhookURL += "&market=" + countries[0]
+	}
+	result := gin.H{"slot": slot, "mode": slot, "environment": "unknown", "configured": false, "checkoutReady": false, "keyId": "", "keyPrefix": "", "publishableKeySet": false, "webhookSecretSet": false, "webhookUrl": webhookURL, "slotWarning": ""}
 	if client == nil {
 		result["error"] = "Stripe credential slot is not configured"
 		return result
@@ -1369,7 +1377,7 @@ func (h *AdminHandler) GetStripeGatewayStatus(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid Stripe credential slot"})
 		return
 	}
-	c.JSON(http.StatusOK, stripeSlotStatus(slot, services.GetStripeFor(slot, market)))
+	c.JSON(http.StatusOK, stripeSlotStatus(slot, services.GetStripeFor(slot, market), market))
 }
 
 // UpdateStripeGatewayKeys persists the Stripe credentials to GCP Secret
@@ -1435,7 +1443,7 @@ func (h *AdminHandler) UpdateStripeGatewayKeys(c *gin.Context) {
 	}
 	services.InvalidateStripeFor(slot, market)
 	services.LogAudit(c, "payment.keys.update", "payment_gateway", "stripe", nil, map[string]any{"slot": slot, "updatedFields": []string{boolField("secretKey", req.SecretKey != ""), boolField("publishableKey", req.PublishableKey != ""), boolField("webhookSecret", req.WebhookSecret != ""), boolField("keyId", req.KeyID != "")}})
-	result := stripeSlotStatus(slot, services.GetStripeFor(slot, market))
+	result := stripeSlotStatus(slot, services.GetStripeFor(slot, market), market)
 	result["verified"] = result["configured"]
 	result["message"] = "Stripe credential slot saved"
 	c.JSON(http.StatusOK, result)

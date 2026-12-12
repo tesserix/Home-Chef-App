@@ -71,6 +71,7 @@ resource "aws_ecs_task_definition" "application" {
       memoryReservation = 512, portMappings = [{ containerPort = 8000 }], logConfiguration = local.log_configuration,
       environment = [for key, value in {
         OTEL_EXPORTER_OTLP_ENDPOINT = "",
+        PUBLIC_API_BASE_URL         = "https://api.${local.domain}", VENDOR_PORTAL_BASE_URL = "https://vendors.${local.domain}", DELIVERY_PORTAL_BASE_URL = "https://delivery.${local.domain}",
         ENVIRONMENT                 = "production", PORT = "8000", DB_HOST = data.aws_db_instance.shared.address, DB_PORT = "5432", DB_NAME = "homechef_development", DB_USER = "homechef_app",
         DB_SSLMODE                  = "verify-full", PGSSLROOTCERT = "/app/certs/rds-global-bundle.pem", DB_MAX_OPEN_CONNS = "8", DB_MAX_IDLE_CONNS = "2",
         STORAGE_PROVIDER            = "s3", S3_PUBLIC_BUCKET = aws_s3_bucket.files["assets"].id, S3_PRIVATE_BUCKET = aws_s3_bucket.files["documents"].id,

@@ -106,8 +106,8 @@ func (h *StripeConnectHandler) CreateStripeConnectAccount(c *gin.Context) {
 
 	link, err := st.CreateAccountLink(
 		accountID,
-		vendorPortalBaseURL()+"/settings/stripe?refresh=1",
-		vendorPortalBaseURL()+"/settings/stripe?done=1",
+		vendorPortalBaseURL()+"/settings?refresh=1",
+		vendorPortalBaseURL()+"/settings?done=1",
 	)
 	if err != nil {
 		log.Printf("Failed to create Stripe account link for chef %s: %v", chef.ID, err)
@@ -219,8 +219,8 @@ func (h *StripeConnectHandler) RefreshStripeOnboardingLink(c *gin.Context) {
 
 	link, err := st.CreateAccountLink(
 		chef.StripeAccountID,
-		vendorPortalBaseURL()+"/settings/stripe?refresh=1",
-		vendorPortalBaseURL()+"/settings/stripe?done=1",
+		vendorPortalBaseURL()+"/settings?refresh=1",
+		vendorPortalBaseURL()+"/settings?done=1",
 	)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to generate onboarding link"})
@@ -309,8 +309,8 @@ func (h *StripeConnectHandler) CreateDriverStripeAccount(c *gin.Context) {
 
 	link, err := st.CreateAccountLink(
 		accountID,
-		deliveryPortalBaseURL()+"/settings/stripe?refresh=1",
-		deliveryPortalBaseURL()+"/settings/stripe?done=1",
+		deliveryPortalBaseURL()+driverStripeReturnPath(&driver)+"?refresh=1",
+		deliveryPortalBaseURL()+driverStripeReturnPath(&driver)+"?done=1",
 	)
 	if err != nil {
 		log.Printf("Failed to create Stripe account link for driver %s: %v", driver.ID, err)
@@ -416,8 +416,8 @@ func (h *StripeConnectHandler) RefreshDriverOnboardingLink(c *gin.Context) {
 
 	link, err := st.CreateAccountLink(
 		driver.StripeAccountID,
-		deliveryPortalBaseURL()+"/settings/stripe?refresh=1",
-		deliveryPortalBaseURL()+"/settings/stripe?done=1",
+		deliveryPortalBaseURL()+driverStripeReturnPath(&driver)+"?refresh=1",
+		deliveryPortalBaseURL()+driverStripeReturnPath(&driver)+"?done=1",
 	)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to generate onboarding link"})
@@ -495,4 +495,11 @@ func (h *StripeConnectHandler) SetPaymentProvider(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"paymentProvider": req.Provider,
 	})
+}
+
+func driverStripeReturnPath(driver *models.DeliveryPartner) string {
+	if !driver.OnboardingComplete {
+		return "/onboarding"
+	}
+	return "/settings"
 }
