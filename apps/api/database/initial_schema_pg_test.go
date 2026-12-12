@@ -16,6 +16,7 @@ func TestInitialSchemaSupportsLoyaltyExpiryPostgres(t *testing.T) {
 	if dsn == "" {
 		t.Skip("owned disposable PostgreSQL fixture required")
 	}
+	require.Contains(t, dsn, "127.0.0.1:5432/homechef_regional_test")
 	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{DisableForeignKeyConstraintWhenMigrating: true})
 	require.NoError(t, err)
 	previousConfig := config.AppConfig
@@ -73,10 +74,23 @@ func TestInitialSchemaSupportsLoyaltyExpiryPostgres(t *testing.T) {
 	zone = ""
 	require.NoError(t, db.Raw("SELECT timezone FROM orders WHERE id=?", orderID).Scan(&zone).Error)
 	require.Empty(t, zone, "legacy orders keep their original capacity calendar")
+	require.NoError(t, db.Exec("UPDATE platform_settings SET value='true' WHERE key='markets.AU.live_enabled'").Error)
+	payout := models.DriverStripePayout{DeliveryID: uuid.New(), OrderID: orderID, Amount: 1234, Currency: "aud", Destination: "acct_saved", Mode: "live", Status: "paid", TransferID: "tr_saved"}
+	require.NoError(t, db.Create(&payout).Error)
+	t.Cleanup(func() {
+		require.NoError(t, db.Delete(&models.DriverStripePayout{}, "delivery_id=?", payout.DeliveryID).Error)
+	})
 	require.NoError(t, db.Exec("UPDATE chef_profiles SET timezone='Australia/Adelaide' WHERE id=?", chefID).Error)
 	require.NoError(t, Migrate())
 	require.NoError(t, db.Raw("SELECT timezone FROM chef_profiles WHERE id=?", chefID).Scan(&zone).Error)
 	require.Equal(t, "Australia/Adelaide", zone, "preserve operator settings on redeployment")
+	var setting models.PlatformSettings
+	require.NoError(t, db.Where("key='markets.AU.live_enabled'").First(&setting).Error)
+	require.Equal(t, "true", setting.Value)
+	var saved models.DriverStripePayout
+	require.NoError(t, db.First(&saved, "delivery_id=?", payout.DeliveryID).Error)
+	require.Equal(t, "acct_saved", saved.Destination)
+	require.Equal(t, "tr_saved", saved.TransferID)
 	require.NoError(t, db.First(&australia, "code = 'AU'").Error)
 	require.Equal(t, "Operator label", australia.Name)
 }

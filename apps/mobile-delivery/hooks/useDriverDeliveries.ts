@@ -71,8 +71,8 @@ export function useCurrentDelivery() {
         const row=r.data?.delivery;
         if(!row)return null;
         return {...row,currency:row.currency,payout:row.totalPayout,acceptedAt:row.assignedAt,
-          pickup:{...row.pickup,lat:row.pickup.latitude,lng:row.pickup.longitude,chefName:row.chef?.name ?? '',chefPhone:''},
-          dropoff:{...row.dropoff,lat:row.dropoff.latitude,lng:row.dropoff.longitude,customerName:'',customerPhone:''}} as ActiveDelivery;
+          pickup:{...row.pickup,lat:row.pickup.latitude,lng:row.pickup.longitude,chefName:row.chef?.name ?? '',chefPhone:row.chef?.phone ?? ''},
+          dropoff:{...row.dropoff,lat:row.dropoff.latitude,lng:row.dropoff.longitude,customerName:row.customer?.name ?? '',customerPhone:row.customer?.phone ?? ''}} as ActiveDelivery;
       } catch (e: unknown) {
         if (
           e !== null &&

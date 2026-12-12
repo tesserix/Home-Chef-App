@@ -191,6 +191,25 @@ func (h *DriverOnboardingHandler) DriverOnboardingPersonal(c *gin.Context) {
 		c.JSON(400, gin.H{"error": err.Error()})
 		return
 	}
+	if !isNew && partner.PayoutCountry != country {
+		var deliveries int64
+		if err := tx.Model(&models.Delivery{}).Where("delivery_partner_id=?", partner.ID).Count(&deliveries).Error; err != nil {
+			tx.Rollback()
+			c.JSON(500, gin.H{"error": "Unable to verify market change"})
+			return
+		}
+		if deliveries > 0 {
+			tx.Rollback()
+			c.JSON(409, gin.H{"error": "Delivery country cannot change after deliveries"})
+			return
+		}
+		partner.PayoutMethod = ""
+		partner.StripePayoutsEnabled = false
+		partner.StripeChargesEnabled = false
+		if partner.OnboardingStep > 3 {
+			partner.OnboardingStep = 3
+		}
+	}
 	partner.PayoutCountry = country
 	partner.State = state
 	partner.Timezone = zone
@@ -502,6 +521,11 @@ func (h *DriverOnboardingHandler) DriverOnboardingSubmit(c *gin.Context) {
 		return
 	}
 
+	country, supported := services.NormalizeKitchenCountry(partner.PayoutCountry)
+	if !supported || (country != "IN" && (partner.PayoutMethod != "stripe" || partner.StripeAccountID == "" || !partner.StripePayoutsEnabled)) {
+		c.JSON(422, gin.H{"error": "Complete payout verification for your registered country", "code": "market_provider_mismatch"})
+		return
+	}
 	// Verify documents have been uploaded
 	var docCount int64
 	database.DB.Model(&models.DeliveryPartnerDocument{}).

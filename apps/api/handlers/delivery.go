@@ -308,7 +308,7 @@ func (h *DeliveryHandler) GetCurrentDelivery(c *gin.Context) {
 	}
 
 	var delivery models.Delivery
-	err := database.DB.Preload("Order").Preload("Order.Items").Preload("Order.Chef").
+	err := database.DB.Preload("Order").Preload("Order.Items").Preload("Order.Chef.User").Preload("Order.Customer").Preload("Order.Chef").
 		Where("delivery_partner_id = ? AND status IN ?",
 			partner.ID, []models.DeliveryStatus{
 				models.DeliveryAssigned,
@@ -326,7 +326,7 @@ func (h *DeliveryHandler) GetCurrentDelivery(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"delivery": deliveryDetailResponse(&delivery),
+		"delivery": activeDeliveryResponse(&delivery),
 	})
 }
 
@@ -1962,4 +1962,11 @@ func driverCountryCode(raw string) string {
 		return "unsupported"
 	}
 	return country
+}
+
+func activeDeliveryResponse(delivery *models.Delivery) gin.H {
+	response := deliveryDetailResponse(delivery)
+	response["chef"] = gin.H{"name": delivery.Order.Chef.BusinessName, "phone": delivery.Order.Chef.User.Phone}
+	response["customer"] = gin.H{"name": strings.TrimSpace(delivery.Order.Customer.FirstName + " " + delivery.Order.Customer.LastName), "phone": delivery.Order.Customer.Phone}
+	return response
 }
