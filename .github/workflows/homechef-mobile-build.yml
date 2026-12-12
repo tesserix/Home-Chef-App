@@ -37,19 +37,37 @@ jobs:
       fail-fast: false
       matrix:
         app: ${{ inputs.app == 'all' && fromJSON('["customer","vendor","delivery","admin"]') || fromJSON(format('["{0}"]', inputs.app)) }}
-    uses: tesserix/tesserix-workflows/.github/workflows/expo-eas-build.yml@92e48afa165d8a578e5450febd0896e31c0326da # v2.2.1
-    with:
-      working_directory: apps/mobile-${{ matrix.app }}
-      install_directory: .
-      lockfile_path: pnpm-lock.yaml
-      node_version: "22"
-      package_manager: pnpm
-      pnpm_version: 12.29.0
-      workspace_filter: "@homechef/mobile-${{ matrix.app }}..."
-      platform: ${{ inputs.platform }}
-      profile: ${{ inputs.profile }}
-      no_wait: false
-      auto_submit: ${{ inputs.submit }}
-    secrets:
-      expo_token: ${{ secrets.EXPO_TOKEN }}
-      package_read_token: ${{ secrets.NPM_TOKEN }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 12.29.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version-file: .node-version
+          registry-url: https://npm.pkg.github.com
+          scope: '@tesserix'
+      - name: Install locked app dependencies
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          MOBILE_APP: ${{ matrix.app }}
+        run: pnpm install --filter "@homechef/mobile-${MOBILE_APP}..." --frozen-lockfile
+      - name: Set up pinned EAS CLI
+        uses: expo/expo-github-action@eab7a230208c952974db8c3245cfd78402c7b385 # v9
+        with:
+          eas-version: 22.2.0
+          packager: npm
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Build and monitor preview artifacts
+        working-directory: apps/mobile-${{ matrix.app }}
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          PLATFORM: ${{ inputs.platform }}
+          PROFILE: ${{ inputs.profile }}
+          SUBMIT: ${{ inputs.submit }}
+        run: |
+          args=(build --platform "$PLATFORM" --profile "$PROFILE" --non-interactive)
+          if [[ "$SUBMIT" == "true" ]]; then args+=(--auto-submit); fi
+          eas "${args[@]}"
