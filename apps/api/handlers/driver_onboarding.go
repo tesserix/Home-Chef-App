@@ -10,12 +10,14 @@ import (
 	"strings"
 	"time"
 
+	"errors"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/homechef/api/database"
 	"github.com/homechef/api/middleware"
 	"github.com/homechef/api/models"
 	"github.com/homechef/api/services"
+	"gorm.io/gorm"
 )
 
 type DriverOnboardingHandler struct{}
@@ -71,6 +73,10 @@ func (h *DriverOnboardingHandler) GetDriverOnboardingStatus(c *gin.Context) {
 		"verificationStatus": partner.VerificationStatus,
 		"rejectionReason":    partner.RejectionReason,
 		"profile": gin.H{
+			"country":             partner.PayoutCountry,
+			"state":               partner.State,
+			"timezone":            partner.Timezone,
+			"paymentProvider":     partner.PaymentProvider,
 			"city":                partner.City,
 			"emergencyContact":    partner.EmergencyContact,
 			"emergencyPhone":      partner.EmergencyPhone,
@@ -111,6 +117,8 @@ func (h *DriverOnboardingHandler) DriverOnboardingPersonal(c *gin.Context) {
 	userID, _ := middleware.GetUserID(c)
 
 	var req struct {
+		Country          string  `json:"country"`
+		State            string  `json:"state"`
 		City             string  `json:"city" binding:"required"`
 		EmergencyContact string  `json:"emergencyContact" binding:"required"`
 		EmergencyPhone   string  `json:"emergencyPhone" binding:"required"`
@@ -143,7 +151,11 @@ func (h *DriverOnboardingHandler) DriverOnboardingPersonal(c *gin.Context) {
 	var partner models.DeliveryPartner
 	isNew := false
 	if err := tx.Where("user_id = ?", userID).First(&partner).Error; err != nil {
-		// Create new partner
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			tx.Rollback()
+			c.JSON(500, gin.H{"error": "Unable to load driver profile"})
+			return
+		}
 		isNew = true
 		partner = models.DeliveryPartner{
 			UserID:      userID,
@@ -154,6 +166,35 @@ func (h *DriverOnboardingHandler) DriverOnboardingPersonal(c *gin.Context) {
 		}
 	}
 
+	countryInput := req.Country
+	if countryInput == "" {
+		countryInput = partner.PayoutCountry
+	}
+	country, supported := services.NormalizeKitchenCountry(countryInput)
+	if !supported || !services.IsValidPhone(country, req.EmergencyPhone) {
+		tx.Rollback()
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Select a supported country and enter a valid national mobile number without the leading 0"})
+		return
+	}
+	if partner.StripeAccountID != "" && country != partner.PayoutCountry {
+		tx.Rollback()
+		c.JSON(http.StatusConflict, gin.H{"error": "Connected payout country cannot be changed"})
+		return
+	}
+	state := strings.TrimSpace(req.State)
+	if state == "" {
+		state = partner.State
+	}
+	zone, err := services.ResolveMarketTimezone(tx, country, state)
+	if err != nil {
+		tx.Rollback()
+		c.JSON(400, gin.H{"error": err.Error()})
+		return
+	}
+	partner.PayoutCountry = country
+	partner.State = state
+	partner.Timezone = zone
+	partner.PaymentProvider = services.ChefPaymentProviderForCountry(country)
 	partner.City = req.City
 	partner.EmergencyContact = req.EmergencyContact
 	partner.EmergencyPhone = req.EmergencyPhone
@@ -324,23 +365,62 @@ func (h *DriverOnboardingHandler) DriverOnboardingPayout(c *gin.Context) {
 		return
 	}
 
-	// UPI is not an accepted payout destination (#767). The payout rails settle
-	// by NEFT/IMPS to a bank account and has no VPA destination, so a driver who
-	// nominated UPI could never be paid — accepting it only strands their
-	// earnings. Reject anything but bank_transfer at the edge.
-	if req.PayoutMethod != "bank_transfer" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "payoutMethod must be 'bank_transfer'; UPI payouts are not supported"})
+	if req.PayoutMethod == "upi" {
+		c.JSON(400, gin.H{"error": "UPI payouts are not supported"})
 		return
 	}
-
-	if req.BankAccountNumber == "" || req.BankIFSC == "" || req.BankAccountName == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "bankAccountNumber, bankIFSC, and bankAccountName are required for bank_transfer"})
-		return
-	}
-
 	var partner models.DeliveryPartner
 	if err := database.DB.Where("user_id = ?", userID).First(&partner).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Please complete earlier onboarding steps first"})
+		c.JSON(404, gin.H{"error": "Please complete earlier onboarding steps first"})
+		return
+	}
+	country, supported := services.NormalizeKitchenCountry(partner.PayoutCountry)
+	if !supported {
+		c.JSON(422, gin.H{"code": "market_provider_mismatch", "error": "Unsupported payout country"})
+		return
+	}
+	if country != "IN" {
+		if req.PayoutMethod != "stripe" {
+			c.JSON(422, gin.H{"code": "market_provider_mismatch", "error": "AU and NZ payouts require Stripe Connect"})
+			return
+		}
+		st := services.GetStripe()
+		if st == nil {
+			c.JSON(503, gin.H{"code": "gateway_not_configured", "error": "Stripe is awaiting platform configuration. Your progress is saved."})
+			return
+		}
+		if partner.StripeAccountID == "" {
+			c.JSON(422, gin.H{"error": "Complete Stripe onboarding first"})
+			return
+		}
+		account, err := st.FetchConnectAccount(partner.StripeAccountID)
+		if err != nil {
+			c.JSON(503, gin.H{"error": "Unable to verify Stripe account"})
+			return
+		}
+		if account.Country != country || !account.Details || !account.Payouts {
+			c.JSON(422, gin.H{"error": "Complete Stripe verification and enable payouts for your registered country"})
+			return
+		}
+		partner.PayoutMethod = "stripe"
+		partner.StripePayoutsEnabled = account.Payouts
+		partner.StripeChargesEnabled = account.Charges
+		if partner.OnboardingStep < 4 {
+			partner.OnboardingStep = 4
+		}
+		if err := database.DB.Save(&partner).Error; err != nil {
+			c.JSON(500, gin.H{"error": "Unable to save payout setup"})
+			return
+		}
+		c.JSON(200, partner.ToDetailResponse())
+		return
+	}
+	if req.PayoutMethod != "bank_transfer" {
+		c.JSON(400, gin.H{"error": "payoutMethod must be bank_transfer"})
+		return
+	}
+	if req.BankAccountNumber == "" || req.BankIFSC == "" || req.BankAccountName == "" {
+		c.JSON(400, gin.H{"error": "bankAccountNumber, bankIFSC, and bankAccountName are required for bank_transfer"})
 		return
 	}
 
