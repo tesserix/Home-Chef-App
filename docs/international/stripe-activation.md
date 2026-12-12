@@ -95,3 +95,23 @@ Production rollout/activation remains a separately authorized operation.
 Preview native binaries use `preview-<Git commit>` as their runtime version,
 computed identically by GitHub and EAS. This avoids differing local/cloud
 fingerprint resolution while retaining the configured policy for store builds.
+
+Previews can also compile on GitHub-hosted runners when Expo's monthly build
+quota is exhausted. Dispatch `homechef-mobile-build.yml` on `main` with the
+desired app and `submit=false`:
+
+| Builder | Platform | Profile | Artifact |
+| --- | --- | --- | --- |
+| `github-android` | `android` | `preview` | APK |
+| `github-ios-simulator` | `ios` | `preview-simulator` | Simulator app archive |
+
+Artifacts are retained for 14 days. The EAS `--local` flag in these modes means
+the GitHub runner; it performs no build on a developer's computer. Store
+submission is disabled for both modes. Expo-hosted builds must reach `FINISHED`
+with an artifact for the requested platform and source commit; cancelled builds
+cannot satisfy verification even if the EAS CLI returns exit code zero.
+
+Stripe React Native 0.81.0 declares its issuing SDK as compile-only. The locked
+Gradle patch excludes its restricted issuer-only transitive dependencies, and
+the customer Android R8 rule covers absent classes only in
+`com.stripe.android.pushProvisioning`. Checkout uses the standard payment SDK.

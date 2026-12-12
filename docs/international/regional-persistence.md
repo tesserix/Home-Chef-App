@@ -56,34 +56,42 @@ plans and group ordering remain India-only by existing product policy.
 
 ## Development acceptance — 12 December 2026
 
-Application source `921dfc5ca0bb473e04e6f1c79a8a8f3a779c0934` is deployed as
-`homechef-development:6`. The service-stable waiter passed; the ALB target is
+Application source `4edcc2647b16a519b35cd1c3998bb238125f83a5` is deployed as
+`homechef-development:7`. The service-stable waiter passed; the ALB target is
 healthy and all five containers run. API/BFF/edge image digests match the
 immutable ECR manifests in `infra/aws/development/release.json`.
 
 GitHub evidence:
 
-- [ARM64 image builds and vulnerability gates; Go race/vet, PostgreSQL and web checks](https://github.com/tesserix/Home-Chef-App/actions/runs/48900519037)
-- [Regional checks on main](https://github.com/tesserix/Home-Chef-App/actions/runs/48900516253)
-- [Mobile tests and typechecks on main: eight passing jobs](https://github.com/tesserix/Home-Chef-App/actions/runs/48899700551)
-- [Standard API image build and complete test suite](https://github.com/tesserix/Home-Chef-App/actions/runs/48899699247)
-- [Web image build](https://github.com/tesserix/Home-Chef-App/actions/runs/48900516187)
-- [Production promotion intentionally skipped](https://github.com/tesserix/Home-Chef-App/actions/runs/48900516150)
+- [ARM64 image builds and vulnerability gates; Go race/vet, PostgreSQL and web checks](https://github.com/tesserix/Home-Chef-App/actions/runs/48919271732)
+- [Mobile tests and typechecks on main: eight passing jobs](https://github.com/tesserix/Home-Chef-App/actions/runs/48931886378)
+- [Customer Android preview](https://github.com/tesserix/Home-Chef-App/actions/runs/48930100604)
+- [Customer iOS simulator preview](https://github.com/tesserix/Home-Chef-App/actions/runs/48929340968)
+- [Delivery Android preview](https://github.com/tesserix/Home-Chef-App/actions/runs/48919277941)
+- [Delivery iOS simulator preview](https://github.com/tesserix/Home-Chef-App/actions/runs/48919281374)
+- [Vendor Android preview](https://github.com/tesserix/Home-Chef-App/actions/runs/48928831182)
+- [Vendor iOS simulator preview](https://github.com/tesserix/Home-Chef-App/actions/runs/48929344101)
 
 Commands actually run: `go test -race ./...`, `go vet ./...`, fresh/repeated
-PostgreSQL schema test, web `vitest run` (106 passing tests), changed-file
-ESLint, web build, and all four mobile Jest/typecheck jobs ran in GitHub.
-No local application/container build was performed. Locally, `actionlint`,
-`terraform validate`, saved-plan policy validation, `git diff --check`,
-Gitleaks, and SQL syntax/reapplication checks passed.
+PostgreSQL schema and upgrade tests, web `vitest run` (106 passing tests),
+changed-file ESLint, web build, delivery-web tests/build, and all four mobile
+Jest/typecheck jobs and Expo SDK version checks ran in GitHub. These checks now
+run on main pushes and pull requests affecting mobile code or dependencies.
+All six customer/vendor/delivery Android and iOS simulator preview builds
+finished with artifacts; both customer/vendor iOS builds ran on GitHub-hosted
+Macs after Expo quota exhaustion. No local application/container build was
+performed. Local validation included `actionlint`, `terraform validate`,
+saved-plan policy validation, `git diff --check` and Gitleaks.
 
-`node tests/international/deployed-markets.mjs` passed 127 assertions against
+`node tests/international/deployed-markets.mjs` passed 149 assertions against
 the deployed development API. The live database-backed endpoints return all
 three countries/currencies, eight Australian subdivisions, seventeen New Zealand
 subdivisions including Chatham Islands, and a city reference in each new
 subdivision. India GST remains 5% exclusive, Australia 10% inclusive, and New
 Zealand 15% inclusive. Unsupported countries fail closed; unauthenticated
-business APIs remain protected. All five public application hosts return 200;
+business APIs remain protected. Unsigned Stripe webhooks reach the signature
+guard and are rejected for AU/NZ live and test slots through both public routes.
+All five public application hosts return 200;
 private docs and OpenAPI retain their Google authentication redirects.
 
 The full infrastructure plan could not authenticate to Cloudflare. A scoped
@@ -95,8 +103,8 @@ committed image tag matches the running release, so a future normal Terraform
 refresh/apply converges to the same desired task definition.
 
 Before-state captures are private local files:
-`/tmp/homechef-au-nz-runtime-before.json` and
-`/tmp/homechef-au-nz-predeploy-public.json`. Plans and captures are not committed.
+`/tmp/homechef-au-nz-integration-before.json` and
+`/tmp/homechef-au-nz-integration-task-before.json`. Plans and captures are not committed.
 
 Browser inspection reached the existing account's incomplete profile onboarding;
 that real profile was not changed to manufacture checkout acceptance. Rendered
