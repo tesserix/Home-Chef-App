@@ -37,7 +37,7 @@ jobs:
       - name: Authenticate package registry
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: echo '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' >> ~/.npmrc
+        run: printf '//npm.pkg.github.com/:_authToken=%s\n' "$NODE_AUTH_TOKEN" >> ~/.npmrc
       - run: pnpm install --filter @homechef/web... --frozen-lockfile
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
@@ -71,7 +71,7 @@ jobs:
           HOMECHEF_INITIAL_SCHEMA_TEST_DSN: postgres://postgres@127.0.0.1:5432/homechef_regional_test?sslmode=disable
         run: |
           go test ./database -run '^TestInitialSchemaSupportsLoyaltyExpiryPostgres$' -count=1 -v
-          go test ./handlers -run '^TestRegionalDriver' -count=1 -v
+          go test ./handlers -run '^TestRegional' -count=1 -v
 
   courier-web:
     runs-on: ubuntu-latest
@@ -84,7 +84,7 @@ jobs:
       - name: Authenticate package registry
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: echo '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' >> ~/.npmrc
+        run: printf '//npm.pkg.github.com/:_authToken=%s\n' "$NODE_AUTH_TOKEN" >> ~/.npmrc
       - run: pnpm install --filter @homechef/delivery-portal... --frozen-lockfile
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

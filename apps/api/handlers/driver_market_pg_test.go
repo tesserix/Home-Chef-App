@@ -11,6 +11,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -263,5 +264,40 @@ func TestRegionalDriverStripeConnectContractAndReadiness(t *testing.T) {
 			require.Equal(t, 4, partner.OnboardingStep)
 			require.True(t, partner.StripePayoutsEnabled)
 		})
+	}
+}
+
+func TestRegionalCapacityPreservesSQLCalendarDate(t *testing.T) {
+	db := regionalDriverDB(t)
+	user := regionalDriverUser(t, db)
+	chef, item := uuid.New(), uuid.New()
+	require.NoError(t, db.Exec("INSERT INTO chef_profiles(id,user_id,business_name) VALUES (?,?,?)", chef, user, chef.String()).Error)
+	require.NoError(t, db.Exec("INSERT INTO menu_items(id,chef_id,name,price) VALUES (?,?,'Regional fixture',10)", item, chef).Error)
+	t.Cleanup(func() {
+		require.NoError(t, db.Exec("DELETE FROM menu_item_daily_sales WHERE menu_item_id=?", item).Error)
+		require.NoError(t, db.Exec("DELETE FROM chef_slot_daily_bookings WHERE chef_id=?", chef).Error)
+		require.NoError(t, db.Exec("DELETE FROM menu_items WHERE id=?", item).Error)
+		require.NoError(t, db.Exec("DELETE FROM chef_profiles WHERE id=?", chef).Error)
+	})
+	for i, zone := range []string{"Australia/Perth", "Pacific/Chatham"} {
+		loc, err := time.LoadLocation(zone)
+		require.NoError(t, err)
+		created := time.Date(2026, time.December, 10+i, 0, 10, 0, 0, loc)
+		order := models.Order{CreatedAt: created, Timezone: zone}
+		day := services.CapacityDay(created, loc)
+		require.NoError(t, services.ReserveCapacity(db, item, chef, 1, 1, day))
+		require.ErrorIs(t, services.ReserveCapacity(db, item, chef, 1, 1, day), services.ErrSoldOut)
+		require.NoError(t, services.ReserveSlot(db, chef, "lunch", 1, 1, day))
+		var actual string
+		require.NoError(t, db.Raw("SELECT sale_date::text FROM menu_item_daily_sales WHERE menu_item_id=? AND sale_date=?", item, day).Scan(&actual).Error)
+		require.Equal(t, created.Format("2006-01-02"), actual)
+		releaseDay := services.CapacityDay(order.CreatedAt, services.OrderLocation(&order))
+		require.NoError(t, services.ReleaseCapacity(db, item, 1, releaseDay))
+		require.NoError(t, services.ReleaseSlot(db, chef, "lunch", 1, releaseDay))
+		var sold, booked int
+		require.NoError(t, db.Raw("SELECT sold_qty FROM menu_item_daily_sales WHERE menu_item_id=? AND sale_date=?", item, day).Scan(&sold).Error)
+		require.NoError(t, db.Raw("SELECT booked_qty FROM chef_slot_daily_bookings WHERE chef_id=? AND booking_date=?", chef, day).Scan(&booked).Error)
+		require.Zero(t, sold)
+		require.Zero(t, booked)
 	}
 }
