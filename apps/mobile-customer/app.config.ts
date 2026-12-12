@@ -2,6 +2,8 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 
 import { withMapsKey } from './lib/maps-config';
 
+const { withPreviewRuntime } = require('../../scripts/expo-preview-runtime.cjs');
+
 // Extends app.json so the Google Maps API key can be injected from the
 // environment instead of being committed (#759).
 //
@@ -14,4 +16,4 @@ import { withMapsKey } from './lib/maps-config';
 // signing certificate — it ships inside the binary, as all mobile Maps keys do,
 // so restriction is what secures it, not secrecy.
 export default ({ config }: ConfigContext): ExpoConfig =>
-  withMapsKey(config, process.env.GOOGLE_MAPS_API_KEY) as ExpoConfig;
+  withPreviewRuntime(withMapsKey(config, process.env.GOOGLE_MAPS_API_KEY)) as ExpoConfig;

@@ -5,6 +5,7 @@ packages:
 nodeLinker: hoisted
 
 patchedDependencies:
+  "@stripe/stripe-react-native@0.81.0": "patches/@stripe__stripe-react-native.patch"
   "@expo/plist@0.10.2": "patches/@expo__plist.patch"
   "@tesserix/native": "patches/@tesserix__native.patch"
 

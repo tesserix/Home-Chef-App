@@ -70,7 +70,7 @@
         "resourceClass": "m-medium"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://app.dev.fe3dr.com/bff/api/v1",
+        "EXPO_PUBLIC_API_URL": "https://app.dev.fe3dr.com/bff/api",
         "EXPO_PUBLIC_BFF_URL": "https://app.dev.fe3dr.com",
         "EXPO_PUBLIC_GIP_TENANT_ID": "HomeChef-Customer-rqg8a",
         "EXPO_PUBLIC_ZITADEL_CLIENT_ID": "388815907910058790",

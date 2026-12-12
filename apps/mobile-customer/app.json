@@ -223,7 +223,7 @@
         "expo-build-properties",
         {
           "ios": {
-            "useFrameworks": "static",
+            "useFrameworks": "dynamic",
             "deploymentTarget": "18.0",
             "newArchEnabled": true,
             "buildReactNativeFromSource": true
