@@ -227,7 +227,7 @@ overrides:
   glob@>=9: ^15.0.3
 
 patchedDependencies:
-  '@expo/plist@0.10.2(patch_hash=cb31dad62a85b22dd38695b3ab21f06c0812a73b279fd6424701dd8d2f1641b0)': cb31dad62a85b22dd38695b3ab21f06c0812a73b279fd6424701dd8d2f1641b0
+  '@expo/plist@0.10.2': cb31dad62a85b22dd38695b3ab21f06c0812a73b279fd6424701dd8d2f1641b0
   '@tesserix/native': 99f11abb37ee9f3541a339da4effd21a185ac6953858e5c9f38e3e815bd7057a
 
 importers:
@@ -2356,7 +2356,7 @@ packages:
   '@expo/platforms@58.0.1':
     resolution: {integrity: sha512-KtLrtAvpShq16l9lTxd2fZSjULxcGxXrJTHA31iUVqrc+Af7aTAJW4ZB3yQBgi/w+kSb6BB/CG9RXI0ohbMm6g==}
 
-  '@expo/plist@0.10.2(patch_hash=cb31dad62a85b22dd38695b3ab21f06c0812a73b279fd6424701dd8d2f1641b0)':
+  '@expo/plist@0.10.2':
     resolution: {integrity: sha512-kaCDdGLtezkt5s1w7iCaISNJ+RkNac/1yBYYE8XyXLSJu3czGHZKzJGQ8fFOrpEGm6GdlIHFpzVeiF01ZVyHyg==}
 
   '@expo/prebuild-config@58.0.21':
