@@ -28,6 +28,10 @@ module.exports = {
   transformIgnorePatterns: [
     'node_modules/(?!(?:jest-)?react-native|@react-native|@react-native-community|@react-native-async-storage|expo|expo-.*|@expo|@expo-google-fonts|react-navigation|@react-navigation|nativewind|react-native-css-interop|react-native-svg|react-native-worklets|react-native-reanimated|@tesserix)',
   ],
+  moduleNameMapper: {
+ '^react$': require.resolve('react'),
+ '^react-native-css-interop/jsx-(dev-)?runtime$': 'react/jsx-runtime',
+ },
   moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json', 'node'],
   setupFiles: ['<rootDir>/jest.setup.js'],
   // The iOS/Android build trees contain copies of the JS under

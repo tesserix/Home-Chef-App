@@ -58,7 +58,7 @@ func TestInitialSchemaSupportsLoyaltyExpiryPostgres(t *testing.T) {
 	require.NoError(t, db.Exec("INSERT INTO users (id,email,first_name,last_name,role,auth_pool) VALUES (?,?,'Upgrade','Fixture','chef','business')", userID, userID.String()+"@example.test").Error)
 	require.NoError(t, db.Exec("INSERT INTO chef_profiles (id,user_id,business_name,payout_country,state,timezone) VALUES (?,?,?,'AU','WA','')", chefID, userID, chefID.String()).Error)
 	require.NoError(t, db.Exec("INSERT INTO delivery_partners (id,user_id,payout_country,state,timezone) VALUES (?,?,'NZ','CIT','')", driverID, userID).Error)
-	require.NoError(t, db.Exec("INSERT INTO orders (id,order_number,customer_id,chef_id,timezone) VALUES (?,?,?,?,'')", orderID, orderID.String(), userID, chefID).Error)
+	require.NoError(t, db.Exec("INSERT INTO orders (id,order_number,customer_id,chef_id,timezone,subtotal,total) VALUES (?,?,?,?,'',0,0)", orderID, orderID.String(), userID, chefID).Error)
 	t.Cleanup(func() {
 		require.NoError(t, db.Exec("DELETE FROM orders WHERE id=?", orderID).Error)
 		require.NoError(t, db.Exec("DELETE FROM delivery_partners WHERE id=?", driverID).Error)
