@@ -29,6 +29,11 @@ func TestInitialSchemaSupportsLoyaltyExpiryPostgres(t *testing.T) {
 		require.NoError(t, sqlDB.Close())
 	})
 	require.NoError(t, Migrate())
+	var zone string
+	require.NoError(t, db.Raw("SELECT timezone FROM market_timezones WHERE country_code='AU' AND region_code='WA'").Scan(&zone).Error)
+	require.Equal(t, "Australia/Perth", zone)
+	require.NoError(t, db.Raw("SELECT timezone FROM market_timezones WHERE country_code='NZ' AND region_code='CIT'").Scan(&zone).Error)
+	require.Equal(t, "Pacific/Chatham", zone)
 	var australia models.Country
 	require.NoError(t, db.First(&australia, "code = 'AU'").Error)
 	require.Equal(t, "AUD", australia.CurrencyCode)

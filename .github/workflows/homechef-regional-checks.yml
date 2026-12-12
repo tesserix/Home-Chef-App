@@ -1,7 +1,7 @@
 name: HomeChef regional regression
 on:
   push:
-    branches: [main, 'bugfix/au-nz-regional-coverage']
+    branches: [main, 'fix/au-nz-launch-integration']
     paths: ['apps/api/**', 'apps/web/**', 'packages/mobile-shared/**', '.github/workflows/homechef-regional-checks.yml']
   workflow_dispatch: {}
   workflow_call: {}
