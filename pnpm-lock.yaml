@@ -227,6 +227,7 @@ overrides:
   glob@>=9: ^15.0.3
 
 patchedDependencies:
+  '@expo/plist@0.10.2(patch_hash=cb31dad62a85b22dd38695b3ab21f06c0812a73b279fd6424701dd8d2f1641b0)': cb31dad62a85b22dd38695b3ab21f06c0812a73b279fd6424701dd8d2f1641b0
   '@tesserix/native': 99f11abb37ee9f3541a339da4effd21a185ac6953858e5c9f38e3e815bd7057a
 
 importers:
@@ -2355,7 +2356,7 @@ packages:
   '@expo/platforms@58.0.1':
     resolution: {integrity: sha512-KtLrtAvpShq16l9lTxd2fZSjULxcGxXrJTHA31iUVqrc+Af7aTAJW4ZB3yQBgi/w+kSb6BB/CG9RXI0ohbMm6g==}
 
-  '@expo/plist@0.10.2':
+  '@expo/plist@0.10.2(patch_hash=cb31dad62a85b22dd38695b3ab21f06c0812a73b279fd6424701dd8d2f1641b0)':
     resolution: {integrity: sha512-kaCDdGLtezkt5s1w7iCaISNJ+RkNac/1yBYYE8XyXLSJu3czGHZKzJGQ8fFOrpEGm6GdlIHFpzVeiF01ZVyHyg==}
 
   '@expo/prebuild-config@58.0.21':
@@ -10045,7 +10046,7 @@ snapshots:
       '@expo/osascript': 2.8.1
       '@expo/package-manager': 1.14.2
       '@expo/platforms': 58.0.1
-      '@expo/plist': 0.10.2
+      '@expo/plist': 0.10.2(patch_hash=cb31dad62a85b22dd38695b3ab21f06c0812a73b279fd6424701dd8d2f1641b0)
       '@expo/prebuild-config': 58.0.21(supports-color@8.1.1)(typescript@6.0.3)
       '@expo/require-utils': 58.0.6(supports-color@8.1.1)(typescript@6.0.3)
       '@expo/router-server': 58.0.26(a9d8b4ce1b4e74180e880fb7e320ea3b)
@@ -10135,7 +10136,7 @@ snapshots:
       '@expo/osascript': 2.8.1
       '@expo/package-manager': 1.14.2
       '@expo/platforms': 58.0.1
-      '@expo/plist': 0.10.2
+      '@expo/plist': 0.10.2(patch_hash=cb31dad62a85b22dd38695b3ab21f06c0812a73b279fd6424701dd8d2f1641b0)
       '@expo/prebuild-config': 58.0.21(supports-color@8.1.1)(typescript@6.0.3)
       '@expo/require-utils': 58.0.6(supports-color@8.1.1)(typescript@6.0.3)
       '@expo/router-server': 58.0.26(5acec1f2df10af0b20df6a8697fa11cb)
@@ -10214,7 +10215,7 @@ snapshots:
     dependencies:
       '@expo/config-types': 58.0.3
       '@expo/json-file': 11.2.1
-      '@expo/plist': 0.10.2
+      '@expo/plist': 0.10.2(patch_hash=cb31dad62a85b22dd38695b3ab21f06c0812a73b279fd6424701dd8d2f1641b0)
       '@expo/require-utils': 58.0.6(supports-color@8.1.1)(typescript@6.0.3)
       '@expo/sdk-runtime-versions': 1.0.1
       chalk: 4.1.2
@@ -10665,7 +10666,7 @@ snapshots:
 
   '@expo/platforms@58.0.1': {}
 
-  '@expo/plist@0.10.2':
+  '@expo/plist@0.10.2(patch_hash=cb31dad62a85b22dd38695b3ab21f06c0812a73b279fd6424701dd8d2f1641b0)':
     dependencies:
       '@xmldom/xmldom': 0.9.12
       xmlbuilder: 15.1.1
@@ -16119,7 +16120,7 @@ snapshots:
     dependencies:
       '@expo/config-plugins': 58.0.14(supports-color@8.1.1)(typescript@6.0.3)
       '@expo/config-types': 58.0.3
-      '@expo/plist': 0.10.2
+      '@expo/plist': 0.10.2(patch_hash=cb31dad62a85b22dd38695b3ab21f06c0812a73b279fd6424701dd8d2f1641b0)
       expo: 58.1.2(acfcdcecf64e425ba5c835a4e016b6f2)
       react: 19.3.0
       react-native: 0.88.2(@babel/core@7.29.17(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1)
@@ -16265,7 +16266,7 @@ snapshots:
     dependencies:
       '@expo/code-signing-certificates': 0.0.7
       '@expo/env': 2.6.0(supports-color@8.1.1)
-      '@expo/plist': 0.10.2
+      '@expo/plist': 0.10.2(patch_hash=cb31dad62a85b22dd38695b3ab21f06c0812a73b279fd6424701dd8d2f1641b0)
       '@expo/spawn-async': 1.8.0
       '@react-native/asset-utils': 0.88.1
       arg: 4.1.3

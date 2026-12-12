@@ -5,6 +5,7 @@ packages:
 nodeLinker: hoisted
 
 patchedDependencies:
+  "@expo/plist@0.10.2": "patches/@expo__plist.patch"
   "@tesserix/native": "patches/@tesserix__native.patch"
 
 overrides:

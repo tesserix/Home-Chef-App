@@ -16,7 +16,7 @@ on:
       profile:
         description: EAS build profile
         type: choice
-        options: [preview, production, development]
+        options: [preview, preview-simulator, production, development]
         default: preview
       submit:
         description: Submit the completed build to the configured store
