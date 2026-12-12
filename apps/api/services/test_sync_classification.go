@@ -126,7 +126,8 @@ var clonedTableColumns = map[string]map[string]syncClass{
 		"mode": classPartition, "test_session_id": classPartition, "cloned_from_id": classPartition,
 	},
 	"orders": {
-		"id": classCopy, "order_number": classDerive, "customer_id": classCopy,
+		"timezone": classCopy,
+		"id":       classCopy, "order_number": classDerive, "customer_id": classCopy,
 		"chef_id": classCopy, "delivery_id": classCopy, "status": classCopy,
 		"payment_status": classCopy, "payment_method": classCopy, "subtotal": classCopy,
 		"delivery_fee": classCopy, "service_fee": classCopy, "tax": classCopy,

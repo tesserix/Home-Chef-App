@@ -80,7 +80,7 @@ func TestMarketActivationRequiresPersistedExplicitSetting(t *testing.T) {
 	setSetting(t, db, "markets.AU.live_enabled", "true")
 	require.True(t, MarketLiveEnabled(db, "AU"))
 	require.False(t, MarketLiveEnabled(db, "NZ"))
-	setSetting(t, db, "markets.AU.live_enabled", "invalid")
+	require.NoError(t, db.Model(&models.PlatformSettings{}).Where("key=?", "markets.AU.live_enabled").Update("value", "invalid").Error)
 	require.False(t, MarketLiveEnabled(db, "AU"))
 }
 
