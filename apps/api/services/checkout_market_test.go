@@ -83,3 +83,15 @@ func TestMarketActivationRequiresPersistedExplicitSetting(t *testing.T) {
 	setSetting(t, db, "markets.AU.live_enabled", "invalid")
 	require.False(t, MarketLiveEnabled(db, "AU"))
 }
+
+func TestCourierAssignmentsRemainInRegisteredMarket(t *testing.T) {
+	for _, tc := range []struct {
+		driver, kitchen, currency string
+		allowed                   bool
+	}{
+		{"AU", "AU", "AUD", true}, {"NZ", "NZ", "NZD", true}, {"", "", "INR", true},
+		{"AU", "NZ", "NZD", false}, {"IN", "AU", "AUD", false}, {"AU", "AU", "INR", false}, {"US", "US", "USD", false},
+	} {
+		require.Equal(t, tc.allowed, DriverOrderMarketAllowed(tc.driver, tc.kitchen, tc.currency))
+	}
+}

@@ -127,3 +127,27 @@ func TestRegionalDriverPayoutWaitsForConfiguration(t *testing.T) {
 	require.Equal(t, 1, partner.OnboardingStep)
 	require.Empty(t, partner.PayoutMethod)
 }
+
+func TestRegionalDriverCannotAcceptForeignMarketOrder(t *testing.T) {
+	db := regionalDriverDB(t)
+	driver := regionalDriverUser(t, db)
+	require.Equal(t, 200, postDriverPersonal(t, driver, "AU", "WA", "412345678").Code)
+	require.NoError(t, db.Model(&models.DeliveryPartner{}).Where("user_id=?", driver).Updates(map[string]any{"is_verified": true, "is_online": true}).Error)
+	kitchen := uuid.New()
+	order := uuid.New()
+	require.NoError(t, db.Exec("INSERT INTO chef_profiles(id,user_id,business_name,payout_country) VALUES (?,?,?,'NZ')", kitchen, driver, kitchen.String()).Error)
+	require.NoError(t, db.Exec("INSERT INTO orders(id,order_number,customer_id,chef_id,subtotal,total,currency,status) VALUES (?,?,?,?,10,10,'NZD','ready')", order, order.String(), driver, kitchen).Error)
+	t.Cleanup(func() {
+		require.NoError(t, db.Exec("DELETE FROM orders WHERE id=?", order).Error)
+		require.NoError(t, db.Exec("DELETE FROM chef_profiles WHERE id=?", kitchen).Error)
+	})
+	r := gin.New()
+	r.Use(func(c *gin.Context) { c.Set("userID", driver) })
+	r.POST("/delivery/:id/accept", (&DeliveryHandler{}).AcceptDelivery)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest("POST", "/delivery/"+order.String()+"/accept", nil))
+	require.Equal(t, 422, w.Code, w.Body.String())
+	var saved models.Order
+	require.NoError(t, db.First(&saved, "id=?", order).Error)
+	require.Nil(t, saved.DeliveryID)
+}
