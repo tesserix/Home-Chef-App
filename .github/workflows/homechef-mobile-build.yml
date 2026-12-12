@@ -103,6 +103,7 @@ jobs:
           SUBMIT: ${{ inputs.submit }}
           BUILDER: ${{ inputs.builder }}
           HOMECHEF_GITHUB_PACKAGES_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           args=(build --platform "$PLATFORM" --profile "$PROFILE" --non-interactive)
           if [[ "$BUILDER" == github-android ]]; then
