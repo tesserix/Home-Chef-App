@@ -2,36 +2,34 @@
   "account": "737498657979",
   "region": "ap-south-1",
   "domain": "dev.fe3dr.com",
-  "sourceCommit": "921dfc5ca0bb473e04e6f1c79a8a8f3a779c0934",
-  "status": "deployed",
+  "sourceCommit": "4edcc2647b16a519b35cd1c3998bb238125f83a5",
+  "status": "prepared",
   "images": {
     "api": {
-      "tag": "921dfc5ca0bb473e04e6f1c79a8a8f3a779c0934",
-      "digest": "sha256:a3a8d7b430b723d5902c48e4dc8a65033817a2d04fe5fb7a8b70173ff6192404",
-      "uri": "737498657979.dkr.ecr.ap-south-1.amazonaws.com/homechef-development/api@sha256:a3a8d7b430b723d5902c48e4dc8a65033817a2d04fe5fb7a8b70173ff6192404"
+      "tag": "4edcc2647b16a519b35cd1c3998bb238125f83a5",
+      "digest": "sha256:c8062fb45a3b92ef002ac0c60e37669c91feb237022e192464408f9d960f10e6",
+      "uri": "737498657979.dkr.ecr.ap-south-1.amazonaws.com/homechef-development/api@sha256:c8062fb45a3b92ef002ac0c60e37669c91feb237022e192464408f9d960f10e6"
     },
     "auth-bff": {
-      "tag": "921dfc5ca0bb473e04e6f1c79a8a8f3a779c0934",
+      "tag": "4edcc2647b16a519b35cd1c3998bb238125f83a5",
       "digest": "sha256:52361259ac51df25d078c11f41e0d32fd466f5ec888d4fbb63268d2b8eb689df",
       "uri": "737498657979.dkr.ecr.ap-south-1.amazonaws.com/homechef-development/auth-bff@sha256:52361259ac51df25d078c11f41e0d32fd466f5ec888d4fbb63268d2b8eb689df"
     },
     "edge": {
-      "tag": "921dfc5ca0bb473e04e6f1c79a8a8f3a779c0934",
-      "digest": "sha256:1940751a18c885bb3675f80bb4474fe56de5cf5740396b061fe3535875b9317e",
-      "uri": "737498657979.dkr.ecr.ap-south-1.amazonaws.com/homechef-development/edge@sha256:1940751a18c885bb3675f80bb4474fe56de5cf5740396b061fe3535875b9317e"
+      "tag": "4edcc2647b16a519b35cd1c3998bb238125f83a5",
+      "digest": "sha256:41086f90b5b76a58453ccf86629aacec22c117bd8cdef42e1f347013241504bc",
+      "uri": "737498657979.dkr.ecr.ap-south-1.amazonaws.com/homechef-development/edge@sha256:41086f90b5b76a58453ccf86629aacec22c117bd8cdef42e1f347013241504bc"
     },
     "database-bootstrap": {
-      "tag": "921dfc5ca0bb473e04e6f1c79a8a8f3a779c0934",
+      "tag": "4edcc2647b16a519b35cd1c3998bb238125f83a5",
       "digest": "sha256:61dba946f291e3b3777cf8f65170826ec10ed0be761a1b2af3aa0ae63c480a60",
       "uri": "737498657979.dkr.ecr.ap-south-1.amazonaws.com/homechef-development/database-bootstrap@sha256:61dba946f291e3b3777cf8f65170826ec10ed0be761a1b2af3aa0ae63c480a60"
     }
   },
-  "taskDefinition": "arn:aws:ecs:ap-south-1:737498657979:task-definition/homechef-development:6",
-  "taskArn": "arn:aws:ecs:ap-south-1:737498657979:task/homechef-development/eea26f0bf7e24a5ba98f2e7d17325cd6",
   "verifiedAt": "2026-12-12T00:04:10.574739+00:00",
   "documentationAccess": "Verified Google identities: samyak.rout@gmail.com, mahesh.sangawar@gmail.com",
   "applicationAccess": "Verified Google users; no development email allowlist; normal role checks apply",
-  "buildWorkflow": "https://github.com/tesserix/Home-Chef-App/actions/runs/48900519037",
+  "buildWorkflow": "https://github.com/tesserix/Home-Chef-App/actions/runs/48919271732",
   "regionalVerification": {
     "liveAssertions": 127,
     "countries": [
@@ -50,6 +48,9 @@
     "ecrManifestDigestsMatchRunningContainers": true,
     "ecsServiceStable": true,
     "albTarget": "healthy",
-    "stripePaymentAcceptance": "blocked: development Stripe credentials are not configured"
-  }
+    "stripePaymentAcceptance": "Market integrations passed contract tests; real payments await market credentials.",
+    "regionalChecksWorkflow": "https://github.com/tesserix/Home-Chef-App/actions/runs/48919271732",
+    "mobileChecksWorkflow": "https://github.com/tesserix/Home-Chef-App/actions/runs/48919275543"
+  },
+  "previousTaskDefinition": "arn:aws:ecs:ap-south-1:737498657979:task-definition/homechef-development:6"
 }
