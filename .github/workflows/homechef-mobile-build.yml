@@ -48,7 +48,7 @@ jobs:
       workspace_filter: "@homechef/mobile-${{ matrix.app }}..."
       platform: ${{ inputs.platform }}
       profile: ${{ inputs.profile }}
-      no_wait: true
+      no_wait: false
       auto_submit: ${{ inputs.submit }}
     secrets:
       expo_token: ${{ secrets.EXPO_TOKEN }}

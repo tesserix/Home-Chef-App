@@ -39,7 +39,7 @@ func TestStripeRefundLifecycle_PartialRetryAndRemainingFull(t *testing.T) {
 			require.Equal(t, total, pricing.Total)
 
 			originalConfig, originalTransport := config.AppConfig, http.DefaultTransport
-			config.AppConfig = &config.Config{Environment: "test", StripeTestSecretKey: "sk_test_fixture"}
+			config.AppConfig = &config.Config{Environment: "test", StripeMarkets: map[string]config.StripeMarketSlots{country: {Test: config.StripeCredentials{SecretKey: "sk_test_fixture"}}}}
 			services.InvalidateStripe()
 			t.Cleanup(func() {
 				config.AppConfig = originalConfig

@@ -26,8 +26,12 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal",
-      "ios": { "resourceClass": "m-medium" },
-      "android": { "buildType": "apk" },
+      "ios": {
+        "resourceClass": "m-medium"
+      },
+      "android": {
+        "buildType": "apk"
+      },
       "env": {
         "EXPO_PUBLIC_API_URL": "http://localhost:8090/api/v1",
         "EXPO_PUBLIC_BFF_URL": "http://localhost:8090",
@@ -42,17 +46,21 @@
     "preview": {
       "distribution": "internal",
       "channel": "preview",
-      "ios": { "resourceClass": "m-medium" },
+      "ios": {
+        "resourceClass": "m-medium"
+      },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://delivery.fe3dr.com/api/v1",
-        "EXPO_PUBLIC_BFF_URL": "https://delivery.fe3dr.com",
+        "EXPO_PUBLIC_API_URL": "https://delivery.dev.fe3dr.com/api/v1",
+        "EXPO_PUBLIC_BFF_URL": "https://delivery.dev.fe3dr.com",
         "EXPO_PUBLIC_GIP_TENANT_ID": "HomeChef-Business-8s8ql",
         "EXPO_PUBLIC_ZITADEL_CLIENT_ID": "388815912691565350"
       }
     },
     "production": {
       "channel": "production",
-      "ios": { "resourceClass": "m-medium" },
+      "ios": {
+        "resourceClass": "m-medium"
+      },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://delivery.fe3dr.com/api/v1",
         "EXPO_PUBLIC_BFF_URL": "https://delivery.fe3dr.com",

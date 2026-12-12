@@ -114,13 +114,13 @@ func (h *DeliveryHandler) GetStats(c *gin.Context) {
 	var todayDeliveries int64
 	var todayEarnings float64
 
-	database.DB.Model(&models.Delivery{}).
-		Where("delivery_partner_id = ? AND status = ? AND delivered_at >= ?",
+	database.DB.Model(&models.Delivery{}).Joins("JOIN orders ON orders.id=deliveries.order_id").Where("orders.currency=?", strings.ToUpper(services.CurrencyForCountry(partner.PayoutCountry))).
+		Where("delivery_partner_id = ? AND deliveries.status = ? AND delivered_at >= ?",
 			partner.ID, models.DeliveryDelivered, today).
 		Count(&todayDeliveries)
 
-	database.DB.Model(&models.Delivery{}).
-		Where("delivery_partner_id = ? AND status = ? AND delivered_at >= ?",
+	database.DB.Model(&models.Delivery{}).Joins("JOIN orders ON orders.id=deliveries.order_id").Where("orders.currency=?", strings.ToUpper(services.CurrencyForCountry(partner.PayoutCountry))).
+		Where("delivery_partner_id = ? AND deliveries.status = ? AND delivered_at >= ?",
 			partner.ID, models.DeliveryDelivered, today).
 		Select("COALESCE(SUM(total_payout), 0)").
 		Scan(&todayEarnings)
@@ -130,13 +130,13 @@ func (h *DeliveryHandler) GetStats(c *gin.Context) {
 	var weekDeliveries int64
 	var weekEarnings float64
 
-	database.DB.Model(&models.Delivery{}).
-		Where("delivery_partner_id = ? AND status = ? AND delivered_at >= ?",
+	database.DB.Model(&models.Delivery{}).Joins("JOIN orders ON orders.id=deliveries.order_id").Where("orders.currency=?", strings.ToUpper(services.CurrencyForCountry(partner.PayoutCountry))).
+		Where("delivery_partner_id = ? AND deliveries.status = ? AND delivered_at >= ?",
 			partner.ID, models.DeliveryDelivered, weekStart).
 		Count(&weekDeliveries)
 
-	database.DB.Model(&models.Delivery{}).
-		Where("delivery_partner_id = ? AND status = ? AND delivered_at >= ?",
+	database.DB.Model(&models.Delivery{}).Joins("JOIN orders ON orders.id=deliveries.order_id").Where("orders.currency=?", strings.ToUpper(services.CurrencyForCountry(partner.PayoutCountry))).
+		Where("delivery_partner_id = ? AND deliveries.status = ? AND delivered_at >= ?",
 			partner.ID, models.DeliveryDelivered, weekStart).
 		Select("COALESCE(SUM(total_payout), 0)").
 		Scan(&weekEarnings)
@@ -146,21 +146,21 @@ func (h *DeliveryHandler) GetStats(c *gin.Context) {
 	var monthDeliveries int64
 	var monthEarnings float64
 
-	database.DB.Model(&models.Delivery{}).
-		Where("delivery_partner_id = ? AND status = ? AND delivered_at >= ?",
+	database.DB.Model(&models.Delivery{}).Joins("JOIN orders ON orders.id=deliveries.order_id").Where("orders.currency=?", strings.ToUpper(services.CurrencyForCountry(partner.PayoutCountry))).
+		Where("delivery_partner_id = ? AND deliveries.status = ? AND delivered_at >= ?",
 			partner.ID, models.DeliveryDelivered, monthStart).
 		Count(&monthDeliveries)
 
-	database.DB.Model(&models.Delivery{}).
-		Where("delivery_partner_id = ? AND status = ? AND delivered_at >= ?",
+	database.DB.Model(&models.Delivery{}).Joins("JOIN orders ON orders.id=deliveries.order_id").Where("orders.currency=?", strings.ToUpper(services.CurrencyForCountry(partner.PayoutCountry))).
+		Where("delivery_partner_id = ? AND deliveries.status = ? AND delivered_at >= ?",
 			partner.ID, models.DeliveryDelivered, monthStart).
 		Select("COALESCE(SUM(total_payout), 0)").
 		Scan(&monthEarnings)
 
 	// Active delivery count
 	var activeDeliveries int64
-	database.DB.Model(&models.Delivery{}).
-		Where("delivery_partner_id = ? AND status IN ?",
+	database.DB.Model(&models.Delivery{}).Joins("JOIN orders ON orders.id=deliveries.order_id").Where("orders.currency=?", strings.ToUpper(services.CurrencyForCountry(partner.PayoutCountry))).
+		Where("delivery_partner_id = ? AND deliveries.status IN ?",
 			partner.ID, []models.DeliveryStatus{
 				models.DeliveryAssigned,
 				models.DeliveryPickedUp,
@@ -177,6 +177,8 @@ func (h *DeliveryHandler) GetStats(c *gin.Context) {
 		Count(&availableCount)
 
 	c.JSON(http.StatusOK, gin.H{
+		"currency": strings.ToUpper(services.CurrencyForCountry(partner.PayoutCountry)),
+		"timezone": services.DriverLocation(&partner).String(),
 		"partner": gin.H{
 			"id":       partner.ID,
 			"isOnline": partner.IsOnline,
@@ -370,6 +372,7 @@ func (h *DeliveryHandler) GetAvailableDeliveries(c *gin.Context) {
 	}
 
 	type AvailableDelivery struct {
+		Currency        string    `json:"currency"`
 		OrderID         uuid.UUID `json:"orderId"`
 		OrderNumber     string    `json:"orderNumber"`
 		ChefName        string    `json:"chefName"`
@@ -392,6 +395,7 @@ func (h *DeliveryHandler) GetAvailableDeliveries(c *gin.Context) {
 		}
 
 		available = append(available, AvailableDelivery{
+			Currency:        order.Currency,
 			OrderID:         order.ID,
 			OrderNumber:     order.OrderNumber,
 			ChefName:        order.Chef.BusinessName,
@@ -399,7 +403,7 @@ func (h *DeliveryHandler) GetAvailableDeliveries(c *gin.Context) {
 			PickupAddress:   order.Chef.AddressLine1 + ", " + order.Chef.City,
 			DropoffAddress:  order.DeliveryAddressLine1 + ", " + order.DeliveryAddressCity,
 			Distance:        distance,
-			EstimatedPayout: order.DeliveryFee + order.Tip, // 100% — subscription model, no platform cut
+			EstimatedPayout: order.DeliveryFee + order.DriverTip, // 100% — subscription model, no platform cut
 			CreatedAt:       order.CreatedAt,
 		})
 	}
@@ -1330,8 +1334,6 @@ func (h *DeliveryHandler) FleetOverview(c *gin.Context) {
 
 	database.DB.Model(&models.Order{}).
 		Where("status = ? AND delivery_id IS NULL", models.OrderStatusReady).
-		Where("chef_id IN (SELECT id FROM chef_profiles WHERE COALESCE(NULLIF(payout_country,''),'IN') = ?)", driverCountryCode(partner.PayoutCountry)).
-		Where("currency = ? AND mode = ?", strings.ToUpper(services.CurrencyForCountry(partner.PayoutCountry)), models.ChefModeLive).
 		Count(&unassignedOrders)
 
 	// Today's completed
