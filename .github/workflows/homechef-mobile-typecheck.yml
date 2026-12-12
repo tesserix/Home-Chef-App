@@ -10,6 +10,20 @@ name: HomeChef Mobile - Typecheck
 # prebuild generates).
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/mobile-customer/**'
+      - 'apps/mobile-vendor/**'
+      - 'apps/mobile-delivery/**'
+      - 'apps/mobile-admin/**'
+      - 'packages/mobile-shared/**'
+      - 'patches/**'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'package.json'
+      - '.node-version'
+      - '.github/workflows/homechef-mobile-typecheck.yml'
   pull_request:
     branches: [main]
     paths:
@@ -18,6 +32,11 @@ on:
       - 'apps/mobile-delivery/**'
       - 'apps/mobile-admin/**'
       - 'packages/mobile-shared/**'
+      - 'patches/**'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'package.json'
+      - '.node-version'
       - '.github/workflows/homechef-mobile-typecheck.yml'
   workflow_dispatch: {}
 
