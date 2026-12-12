@@ -53,4 +53,13 @@ assertions++;
 await get('/bff/api/v1/addresses', 401);
 for (const path of ['/api/v1/driver/onboarding/status', '/api/v1/delivery/earnings', '/api/v1/delivery/stripe/status']) await get(path, 401);
 for (const path of ['/api/v1/driver/onboarding/personal', '/api/v1/driver/onboarding/payout', '/api/v1/delivery/stripe/connect']) await get(path, 401, 'POST');
+for (const market of ['AU', 'NZ']) {
+  for (const mode of ['test', 'live']) {
+    for (const path of ['/webhooks/stripe', '/api/webhooks/stripe']) {
+      const rejected = await get(`${path}?market=${market}&mode=${mode}`, 401, 'POST');
+      assert.equal(rejected.error, 'Invalid signature', `${market}/${mode} must reach the Stripe signature guard`);
+      assertions++;
+    }
+  }
+}
 console.log(`${assertions} deployed development assertions passed; no records or payments created`);
