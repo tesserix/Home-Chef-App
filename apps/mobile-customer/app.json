@@ -229,7 +229,8 @@
             "buildReactNativeFromSource": true
           },
           "android": {
-            "newArchEnabled": true
+            "newArchEnabled": true,
+            "extraProguardRules": "-dontwarn com.stripe.android.pushProvisioning.**"
           }
         }
       ],
