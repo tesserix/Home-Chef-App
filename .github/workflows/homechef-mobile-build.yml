@@ -73,8 +73,12 @@ jobs:
           node -e 'const a=require("./app.json").expo;if(a.owner!=="tesserix-org"||!a.extra?.eas?.projectId)process.exit(1)'
           eas whoami --non-interactive
           eas_preview_vars=$(eas env:list --environment preview --scope project --format short)
-          if ! printf '%s' "$eas_preview_vars" | grep -q 'HOMECHEF_GITHUB_PACKAGES_TOKEN'; then
-            eas env:create --environment preview --scope project --name HOMECHEF_GITHUB_PACKAGES_TOKEN --value "$HOMECHEF_PACKAGE_TOKEN" --visibility secret --type string --non-interactive
+          if [[ "$eas_preview_vars" != *HOMECHEF_GITHUB_PACKAGES_TOKEN* ]]; then
+            if ! eas env:create --environment preview --scope project --name HOMECHEF_GITHUB_PACKAGES_TOKEN --value "$HOMECHEF_PACKAGE_TOKEN" --visibility secret --type string --non-interactive; then
+              # Another platform job may have created the same preview secret.
+              eas_preview_vars=$(eas env:list --environment preview --scope project --format short)
+              [[ "$eas_preview_vars" == *HOMECHEF_GITHUB_PACKAGES_TOKEN* ]]
+            fi
           fi
       - name: Build and monitor preview artifacts
         working-directory: apps/mobile-${{ matrix.app }}
