@@ -9,6 +9,7 @@ import (
 	"gorm.io/gorm"
 	"os"
 	"testing"
+	"time"
 )
 
 func TestInitialSchemaSupportsLoyaltyExpiryPostgres(t *testing.T) {
@@ -31,6 +32,12 @@ func TestInitialSchemaSupportsLoyaltyExpiryPostgres(t *testing.T) {
 		require.NoError(t, sqlDB.Close())
 	})
 	require.NoError(t, Migrate())
+	var cutover models.PlatformSettings
+	require.NoError(t, db.Where("key='payouts.driver_stripe_cutover_utc'").First(&cutover).Error)
+	_, err = time.Parse(time.RFC3339Nano, cutover.Value)
+	require.NoError(t, err)
+	originalCutover := cutover.Value
+
 	var zone string
 	require.NoError(t, db.Raw("SELECT timezone FROM market_timezones WHERE country_code='AU' AND region_code='WA'").Scan(&zone).Error)
 	require.Equal(t, "Australia/Perth", zone)
@@ -91,6 +98,8 @@ func TestInitialSchemaSupportsLoyaltyExpiryPostgres(t *testing.T) {
 	require.NoError(t, db.First(&saved, "delivery_id=?", payout.DeliveryID).Error)
 	require.Equal(t, "acct_saved", saved.Destination)
 	require.Equal(t, "tr_saved", saved.TransferID)
+	require.NoError(t, db.Where("key='payouts.driver_stripe_cutover_utc'").First(&cutover).Error)
+	require.Equal(t, originalCutover, cutover.Value, "payout cutover must persist across deployment migrations")
 	require.NoError(t, db.First(&australia, "code = 'AU'").Error)
 	require.Equal(t, "Operator label", australia.Name)
 }

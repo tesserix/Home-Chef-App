@@ -66,3 +66,46 @@ func TestDriverStripePayoutStopsUncertainRetriesAfterIdempotencyWindow(t *testin
 	require.NoError(t, db.First(&row, "delivery_id=?", row.DeliveryID).Error)
 	require.Equal(t, "review_required", row.Status)
 }
+
+func TestDriverStripePayoutQueueExcludesHistoricalTransfers(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, db.AutoMigrate(&models.DriverStripePayout{}))
+	for _, ddl := range []string{
+		"CREATE TABLE platform_settings (key text PRIMARY KEY,value text)",
+		"CREATE TABLE orders (id text PRIMARY KEY,currency text,mode text,payment_provider text,payment_status text)",
+		"CREATE TABLE delivery_partners (id text PRIMARY KEY,stripe_account_id text,payout_country text,stripe_payouts_enabled boolean)",
+		"CREATE TABLE deliveries (id text PRIMARY KEY,order_id text,delivery_partner_id text,total_payout real,status text,delivered_at datetime)",
+	} {
+		require.NoError(t, db.Exec(ddl).Error)
+	}
+	_, ok := driverStripePayoutCutover(db)
+	require.False(t, ok)
+	cutover := time.Date(2026, 12, 12, 1, 0, 0, 0, time.UTC)
+	require.NoError(t, db.Exec("INSERT INTO platform_settings (key,value) VALUES (?,?)", driverStripePayoutCutoverKey, cutover.Format(time.RFC3339Nano)).Error)
+	saved, ok := driverStripePayoutCutover(db)
+	require.True(t, ok)
+	require.Equal(t, cutover, saved)
+	driver := uuid.New()
+	require.NoError(t, db.Exec("INSERT INTO delivery_partners VALUES (?,'acct_fixture','AU',true)", driver).Error)
+	var currentID uuid.UUID
+	for _, offset := range []time.Duration{-time.Second, time.Second} {
+		order, delivery := uuid.New(), uuid.New()
+		require.NoError(t, db.Exec("INSERT INTO orders VALUES (?,'AUD','live','stripe','completed')", order).Error)
+		require.NoError(t, db.Exec("INSERT INTO deliveries VALUES (?,?,?,12.34,'delivered',?)", delivery, order, driver, cutover.Add(offset)).Error)
+		if offset > 0 {
+			currentID = delivery
+		}
+	}
+	require.Error(t, queueDriverStripePayouts(db, time.Time{}))
+	require.NoError(t, queueDriverStripePayouts(db, cutover))
+	require.NoError(t, queueDriverStripePayouts(db, cutover))
+	var rows []models.DriverStripePayout
+	require.NoError(t, db.Find(&rows).Error)
+	require.Len(t, rows, 1)
+	require.Equal(t, currentID, rows[0].DeliveryID)
+	require.Equal(t, 1234, rows[0].Amount)
+	require.NoError(t, db.Exec("UPDATE platform_settings SET value='invalid' WHERE key=?", driverStripePayoutCutoverKey).Error)
+	_, ok = driverStripePayoutCutover(db)
+	require.False(t, ok)
+}

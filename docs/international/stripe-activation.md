@@ -71,6 +71,11 @@ complete Stripe payout verification before finishing the payout step. Missing
 keys return a recoverable unavailable state and preserve the application.
 Real couriers cannot accept sandbox orders or another market's orders.
 
+The first migration persists `payouts.driver_stripe_cutover_utc`. The worker
+excludes deliveries completed before that instant, since the old one-shot
+implementation did not save Stripe transfer references. Historical courier
+settlements require separate reconciliation; redeployments preserve the cutover.
+
 Courier transfers are reconstructed from delivered paid orders and stored in
 `driver_stripe_payouts`, including original destination, amount, currency, mode,
 attempt time and provider transfer ID. The scheduled worker retries with one

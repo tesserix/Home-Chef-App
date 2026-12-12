@@ -45,3 +45,8 @@ INSERT INTO platform_settings (key, value, type) VALUES
 ('markets.AU.live_enabled', 'false', 'boolean'),
 ('markets.NZ.live_enabled', 'false', 'boolean')
 ON CONFLICT (key) DO NOTHING;
+
+-- Old one-shot transfers have no durable reference: do not automatically replay them.
+INSERT INTO platform_settings (key,value,type)
+VALUES ('payouts.driver_stripe_cutover_utc',to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),'string')
+ON CONFLICT (key) DO NOTHING;

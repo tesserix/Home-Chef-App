@@ -56,8 +56,21 @@ func processDriverStripePayout(ctx context.Context, db *gorm.DB, id uuid.UUID, g
 	return db.WithContext(ctx).Model(&models.DriverStripePayout{}).Where("delivery_id=? AND status='pending'", id).Updates(map[string]any{"status": "paid", "transfer_id": transfer.ID}).Error
 }
 
-func runDriverStripePayoutScan(ctx context.Context) {
-	db := database.DB.WithContext(ctx)
+const driverStripePayoutCutoverKey = "payouts.driver_stripe_cutover_utc"
+
+func driverStripePayoutCutover(db *gorm.DB) (time.Time, bool) {
+	var setting models.PlatformSettings
+	if err := db.Where("key=?", driverStripePayoutCutoverKey).First(&setting).Error; err != nil {
+		return time.Time{}, false
+	}
+	instant, err := time.Parse(time.RFC3339Nano, setting.Value)
+	return instant.UTC(), err == nil && !instant.IsZero()
+}
+
+func queueDriverStripePayouts(db *gorm.DB, cutover time.Time) error {
+	if cutover.IsZero() {
+		return fmt.Errorf("courier payout cutover is required")
+	}
 	// Delivery is the durable source: a restart between delivery and queueing is recovered here.
 	var candidates []struct {
 		DeliveryID                  uuid.UUID
@@ -72,10 +85,9 @@ func runDriverStripePayoutScan(ctx context.Context) {
  WHERE d.status='delivered' AND o.payment_provider='stripe' AND o.payment_status='completed'
  AND lower(o.currency) IN ('aud','nzd') AND p.stripe_account_id<>'' AND p.stripe_payouts_enabled=true
  AND ((o.currency='AUD' AND p.payout_country='AU') OR (o.currency='NZD' AND p.payout_country='NZ'))
- AND q.delivery_id IS NULL ORDER BY d.delivered_at LIMIT 100`).Scan(&candidates).Error
+ AND d.delivered_at >= ? AND q.delivery_id IS NULL ORDER BY d.delivered_at LIMIT 100`, cutover).Scan(&candidates).Error
 	if err != nil {
-		log.Printf("courier-stripe: candidate scan unavailable")
-		return
+		return err
 	}
 	for _, candidate := range candidates {
 		if candidate.Amount <= 0 {
@@ -83,7 +95,17 @@ func runDriverStripePayoutScan(ctx context.Context) {
 		}
 		row := models.DriverStripePayout{DeliveryID: candidate.DeliveryID, OrderID: candidate.OrderID, Amount: ToMinor(candidate.Amount, candidate.Currency), Currency: candidate.Currency, Destination: candidate.Destination, Mode: candidate.Mode, Status: "pending"}
 		if err := db.Clauses(clause.OnConflict{DoNothing: true}).Create(&row).Error; err != nil {
-			log.Printf("courier-stripe: queue failed for delivery %s", candidate.DeliveryID)
+			return err
+		}
+	}
+	return nil
+}
+
+func runDriverStripePayoutScan(ctx context.Context) {
+	db := database.DB.WithContext(ctx)
+	if cutover, ok := driverStripePayoutCutover(db); ok {
+		if err := queueDriverStripePayouts(db, cutover); err != nil {
+			log.Printf("courier-stripe: candidate queue unavailable")
 		}
 	}
 	var pending []models.DriverStripePayout
