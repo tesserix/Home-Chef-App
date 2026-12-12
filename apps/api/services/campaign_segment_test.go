@@ -74,15 +74,15 @@ func setupCampaignDB(t *testing.T) *gorm.DB {
 }
 
 type seedUser struct {
-	role     models.UserRole
-	consent  bool
-	fcm      string
-	email    string
-	city     string
-	lastOrd  int  // days ago of last delivered order; -1 = never ordered
-	sub      string
-	ageDays  int  // account age in days
-	optOut   string // "", "push", "email"
+	role    models.UserRole
+	consent bool
+	fcm     string
+	email   string
+	city    string
+	lastOrd int // days ago of last delivered order; -1 = never ordered
+	sub     string
+	ageDays int    // account age in days
+	optOut  string // "", "push", "email"
 }
 
 func seedCampaignUser(t *testing.T, db *gorm.DB, u seedUser) uuid.UUID {
@@ -211,6 +211,6 @@ func TestSegmentPreview_MatchedVsReachable(t *testing.T) {
 	p, err := SegmentPreview(db, SegmentCriteria{}, true, true)
 	require.NoError(t, err)
 	require.Equal(t, 2, p.Matched)
-	require.Equal(t, 1, p.ReachablePush)  // only the consented user
+	require.Equal(t, 1, p.ReachablePush) // only the consented user
 	require.Equal(t, 1, p.ReachableEmail)
 }

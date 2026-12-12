@@ -182,9 +182,9 @@ func TestFindLapsedCustomers(t *testing.T) {
 		require.NoError(t, db.Exec(`INSERT INTO orders (id, customer_id, status, created_at) VALUES (?, ?, 'delivered', ?)`,
 			uuid.New().String(), customer.String(), time.Now().AddDate(0, 0, -daysAgo)).Error)
 	}
-	recent := uuid.New()   // ordered 5 days ago → active, not lapsed
-	lapsed := uuid.New()   // last order 40 days ago → lapsed
-	offered := uuid.New()  // lapsed but already offered → excluded
+	recent := uuid.New()  // ordered 5 days ago → active, not lapsed
+	lapsed := uuid.New()  // last order 40 days ago → lapsed
+	offered := uuid.New() // lapsed but already offered → excluded
 	order(recent, 5)
 	order(lapsed, 40)
 	order(lapsed, 90) // older order too; MAX(created_at) is the 40-day one

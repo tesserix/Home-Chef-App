@@ -131,12 +131,12 @@ func TestDeliveryAreaKeepSQL_HybridFilter(t *testing.T) {
 
 	custLat, custLng := 19.0760, 72.8777
 	const nearLat, nearLng = 19.0800, 72.8790 // ~0.5 km
-	const farLat, farLng = 19.1850, 72.8900    // ~12 km north
+	const farLat, farLng = 19.1850, 72.8900   // ~12 km north
 
 	rows := []struct {
-		name                        string
-		pickup, self                int
-		radius, lat, lng            float64
+		name             string
+		pickup, self     int
+		radius, lat, lng float64
 	}{
 		{"near-selfdeliver", 0, 1, 5, nearLat, nearLng},         // in reach → keep
 		{"far-selfdeliver-only", 0, 1, 5, farLat, farLng},       // out of reach, no pickup → DROP
