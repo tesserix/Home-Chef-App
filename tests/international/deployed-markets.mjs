@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 const origin = process.env.HOMECHEF_REGIONAL_TEST_ORIGIN || 'https://api.dev.fe3dr.com';
 assert.equal(new URL(origin).hostname, 'api.dev.fe3dr.com', 'Smoke tests target development only');
 let assertions = 0;
-async function get(path, status = 200) {
-  const response = await fetch(new URL(path, origin), { signal: AbortSignal.timeout(15000), redirect: 'error' });
+async function get(path, status = 200, method = 'GET') {
+  const response = await fetch(new URL(path, origin), { signal: AbortSignal.timeout(15000), redirect: 'error', method });
   assert.equal(response.status, status, path);
   assertions++;
   return response.json();
@@ -51,4 +51,6 @@ assertions++;
 assert.equal((await get('/api/v1/locations/autocomplete?q=Queen&country=US', 400)).code, 'unsupported_market');
 assertions++;
 await get('/bff/api/v1/addresses', 401);
+for (const path of ['/api/v1/driver/onboarding/status', '/api/v1/delivery/earnings', '/api/v1/delivery/stripe/status']) await get(path, 401);
+for (const path of ['/api/v1/driver/onboarding/personal', '/api/v1/driver/onboarding/payout', '/api/v1/delivery/stripe/connect']) await get(path, 401, 'POST');
 console.log(`${assertions} deployed development assertions passed; no records or payments created`);

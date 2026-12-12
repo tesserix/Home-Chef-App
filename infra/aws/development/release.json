@@ -3,7 +3,7 @@
   "region": "ap-south-1",
   "domain": "dev.fe3dr.com",
   "sourceCommit": "4edcc2647b16a519b35cd1c3998bb238125f83a5",
-  "status": "prepared",
+  "status": "deployed",
   "images": {
     "api": {
       "tag": "4edcc2647b16a519b35cd1c3998bb238125f83a5",
@@ -26,12 +26,12 @@
       "uri": "737498657979.dkr.ecr.ap-south-1.amazonaws.com/homechef-development/database-bootstrap@sha256:61dba946f291e3b3777cf8f65170826ec10ed0be761a1b2af3aa0ae63c480a60"
     }
   },
-  "verifiedAt": "2026-12-12T00:04:10.574739+00:00",
+  "verifiedAt": "2026-12-12T03:17:54.761927+00:00",
   "documentationAccess": "Verified Google identities: samyak.rout@gmail.com, mahesh.sangawar@gmail.com",
   "applicationAccess": "Verified Google users; no development email allowlist; normal role checks apply",
   "buildWorkflow": "https://github.com/tesserix/Home-Chef-App/actions/runs/48919271732",
   "regionalVerification": {
-    "liveAssertions": 127,
+    "liveAssertions": 133,
     "countries": [
       "IN",
       "AU",
@@ -50,7 +50,17 @@
     "albTarget": "healthy",
     "stripePaymentAcceptance": "Market integrations passed contract tests; real payments await market credentials.",
     "regionalChecksWorkflow": "https://github.com/tesserix/Home-Chef-App/actions/runs/48919271732",
-    "mobileChecksWorkflow": "https://github.com/tesserix/Home-Chef-App/actions/runs/48919275543"
+    "mobileChecksWorkflow": "https://github.com/tesserix/Home-Chef-App/actions/runs/48919275543",
+    "runningDigestsVerified": true,
+    "schedulingAndUpgradeChecks": true,
+    "courierStripeContracts": true,
+    "realPaymentAcceptance": "Awaiting market credentials and configured provider acceptance."
   },
-  "previousTaskDefinition": "arn:aws:ecs:ap-south-1:737498657979:task-definition/homechef-development:6"
+  "previousTaskDefinition": "arn:aws:ecs:ap-south-1:737498657979:task-definition/homechef-development:6",
+  "taskDefinition": "arn:aws:ecs:ap-south-1:737498657979:task-definition/homechef-development:7",
+  "taskArn": "arn:aws:ecs:ap-south-1:737498657979:task/homechef-development/f79bd5e7f9f6459bbfd63f2d209b68c4",
+  "nativeDeliveryPreviews": {
+    "android": "https://github.com/tesserix/Home-Chef-App/actions/runs/48919277941",
+    "iosSimulator": "https://github.com/tesserix/Home-Chef-App/actions/runs/48919281374"
+  }
 }
