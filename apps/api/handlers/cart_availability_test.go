@@ -30,7 +30,7 @@ func TestCartAvailabilityScopesAddressAndRadius(t *testing.T) {
 		country string
 		lat     float64
 	}{{near, "NZ", -36.845}, {far, "NZ", -37.0}, {overseas, "IN", -36.845}} {
-		require.NoError(t, db.Exec(`INSERT INTO chef_profiles VALUES (?, 'live', 1, 1, ?, ?, 174.767, 5)`, row.id, row.country, row.lat).Error)
+		require.NoError(t, db.Exec(`INSERT INTO chef_profiles (id,mode,is_active,is_verified,payout_country,latitude,longitude,service_radius) VALUES (?, 'live', 1, 1, ?, ?, 174.767, 5)`, row.id, row.country, row.lat).Error)
 	}
 	call := func(owner uuid.UUID) *httptest.ResponseRecorder {
 		r := gin.New()

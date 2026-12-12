@@ -30,7 +30,7 @@ func setupGeoDB(t *testing.T) *gorm.DB {
 	require.NoError(t, db.Exec(`CREATE TABLE chef_profiles (timezone text DEFAULT '', id TEXT PRIMARY KEY, latitude REAL, longitude REAL)`).Error)
 	place := func(id string, northKm, eastKm float64) {
 		lat, lng := offsetKm(northKm, eastKm)
-		require.NoError(t, db.Exec(`INSERT INTO chef_profiles VALUES (?, ?, ?)`, id, lat, lng).Error)
+		require.NoError(t, db.Exec(`INSERT INTO chef_profiles (id,latitude,longitude) VALUES (?, ?, ?)`, id, lat, lng).Error)
 	}
 	place("far-north-25km", 25, 0)
 	place("east-19km", 0, 19)
@@ -100,7 +100,7 @@ func TestDiscoveryRadiusParsing(t *testing.T) {
 func TestDiscoveryBreaksDistanceTiesWithTheGivenOrder(t *testing.T) {
 	db := setupGeoDB(t)
 	lat, lng := offsetKm(0, 0)
-	require.NoError(t, db.Exec(`INSERT INTO chef_profiles VALUES ('here-too', ?, ?)`, lat, lng).Error)
+	require.NoError(t, db.Exec(`INSERT INTO chef_profiles (id,latitude,longitude) VALUES ('here-too', ?, ?)`, lat, lng).Error)
 	var ids []string
 	require.NoError(t, db.Table("chef_profiles").
 		Scopes(withinRadius(melLat, melLng, 1)).

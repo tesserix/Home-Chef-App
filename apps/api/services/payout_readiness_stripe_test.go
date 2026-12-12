@@ -48,7 +48,7 @@ func TestChefHasPayoutMethodUsesMarketDestination(t *testing.T) {
 			if err := db.Exec("DELETE FROM chef_profiles").Error; err != nil {
 				t.Fatal(err)
 			}
-			if err := db.Exec("INSERT INTO chef_profiles VALUES (?, ?, ?, ?, ?)", tc.country, tc.bank, tc.account, tc.charges, tc.payouts).Error; err != nil {
+			if err := db.Exec("INSERT INTO chef_profiles (payout_country,payout_method,stripe_account_id,stripe_charges_enabled,stripe_payouts_enabled) VALUES (?, ?, ?, ?, ?)", tc.country, tc.bank, tc.account, tc.charges, tc.payouts).Error; err != nil {
 				t.Fatal(err)
 			}
 			for _, mode := range []PayoutGateLevel{PayoutGateMethodOnFile, PayoutGateVerified} {
