@@ -54,7 +54,10 @@
         "EXPO_PUBLIC_BFF_URL": "https://delivery.dev.fe3dr.com",
         "EXPO_PUBLIC_GIP_TENANT_ID": "HomeChef-Business-8s8ql",
         "EXPO_PUBLIC_ZITADEL_CLIENT_ID": "388815912691565350"
-      }
+      },
+      "node": "26.4.1",
+      "pnpm": "12.29.0",
+      "environment": "preview"
     },
     "production": {
       "channel": "production",
@@ -66,7 +69,9 @@
         "EXPO_PUBLIC_BFF_URL": "https://delivery.fe3dr.com",
         "EXPO_PUBLIC_GIP_TENANT_ID": "HomeChef-Business-8s8ql",
         "EXPO_PUBLIC_ZITADEL_CLIENT_ID": "388815912691565350"
-      }
+      },
+      "node": "26.4.1",
+      "pnpm": "12.29.0"
     },
     "preview-simulator": {
       "extends": "preview",

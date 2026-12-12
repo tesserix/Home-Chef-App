@@ -67,3 +67,6 @@ allowBuilds:
   "@parcel/watcher": true
   "@swc/core": true
   protobufjs: true
+
+# EAS must configure package authentication before its explicit frozen install.
+verifyDepsBeforeRun: false

@@ -75,7 +75,10 @@
         "EXPO_PUBLIC_GIP_TENANT_ID": "HomeChef-Customer-rqg8a",
         "EXPO_PUBLIC_ZITADEL_CLIENT_ID": "388815907910058790",
         "EXPO_PUBLIC_WALLET_CHECKOUT_ENABLED": "true"
-      }
+      },
+      "node": "26.4.1",
+      "pnpm": "12.29.0",
+      "environment": "preview"
     },
     "production": {
       "channel": "production",
@@ -92,7 +95,9 @@
         "EXPO_PUBLIC_GIP_API_KEY": "AIzaSyCX8e9IqDMSnwzUBZ-mSiFHsZuvm-wQy8A",
         "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "849928263410-gri0fclh2pdbkgu3g3ppm6npa3kktib9.apps.googleusercontent.com",
         "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "849928263410-cv5p1hdpt7ftkg0t1l8fmjhjhd8aq5rp.apps.googleusercontent.com"
-      }
+      },
+      "node": "26.4.1",
+      "pnpm": "12.29.0"
     },
     "preview-simulator": {
       "extends": "preview",
