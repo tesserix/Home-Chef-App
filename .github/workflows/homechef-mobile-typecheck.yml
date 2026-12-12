@@ -71,6 +71,10 @@ jobs:
         working-directory: apps/mobile-${{ matrix.app }}
         run: pnpm exec tsc --noEmit
 
+      - name: Validate Expo SDK dependencies
+        working-directory: apps/mobile-${{ matrix.app }}
+        run: pnpm exec expo install --check
+
       - name: Summary
         if: always()
         run: |
