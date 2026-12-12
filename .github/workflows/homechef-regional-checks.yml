@@ -2,7 +2,7 @@ name: HomeChef regional regression
 on:
   push:
     branches: [main, 'fix/au-nz-launch-integration']
-    paths: ['apps/api/**', 'apps/web/**', 'packages/mobile-shared/**', '.github/workflows/homechef-regional-checks.yml']
+    paths: ['apps/api/**', 'apps/web/**', 'apps/delivery-portal/**', 'packages/mobile-shared/**', '.github/workflows/homechef-regional-checks.yml']
   workflow_dispatch: {}
   workflow_call: {}
 permissions:
@@ -72,3 +72,21 @@ jobs:
         run: |
           go test ./database -run '^TestInitialSchemaSupportsLoyaltyExpiryPostgres$' -count=1 -v
           go test ./handlers -run '^TestRegionalDriver' -count=1 -v
+
+  courier-web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@v6
+      - name: Authenticate package registry
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: echo '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' >> ~/.npmrc
+      - run: pnpm install --filter @homechef/delivery-portal... --frozen-lockfile
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - run: pnpm --dir apps/delivery-portal exec vitest run
+      - run: pnpm --dir apps/delivery-portal run build
