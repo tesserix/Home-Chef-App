@@ -67,3 +67,21 @@ func TestStripeWebhookUsesSelectedSlotSigningSecret(t *testing.T) {
 	require.False(t, VerifyStripeWebhookSignatureFor("live", payload, sig))
 	require.False(t, VerifyStripeWebhookSignatureFor("test", []byte(`{}`), sig))
 }
+
+func TestStripeMarketSlotsNeverFallBackAcrossCountries(t *testing.T) {
+	oldConfig, oldBao, oldSM := config.AppConfig, baoClient, secretClient
+	config.AppConfig = &config.Config{StripeSecretKey: "sk_test_global", StripeMarkets: map[string]config.StripeMarketSlots{
+		"AU": {Live: config.StripeCredentials{SecretKey: "sk_test_au", PublishableKey: "pk_test_au", KeyID: "au-account"}},
+		"NZ": {Test: config.StripeCredentials{SecretKey: "sk_test_nz", PublishableKey: "pk_test_nz", KeyID: "nz-account"}},
+	}}
+	baoClient, secretClient = nil, nil
+	InvalidateStripe()
+	t.Cleanup(func() { config.AppConfig, baoClient, secretClient = oldConfig, oldBao, oldSM; InvalidateStripe() })
+	require.Equal(t, "au-account", GetStripeFor("live", "AU").GetSecretKeyID())
+	require.Equal(t, "nz-account", GetStripeFor("test", "NZ").GetSecretKeyID())
+	require.Nil(t, GetStripeFor("live", "NZ"))
+	require.Nil(t, GetStripeFor("test", "AU"))
+	require.Nil(t, GetStripeFor("live", "US"))
+	sk, _, _, _ := StripeSecretNames("test", "NZ")
+	require.Equal(t, "prod-homechef-stripe-nz-test-secret-key", sk)
+}
