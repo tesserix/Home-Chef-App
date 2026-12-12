@@ -67,7 +67,7 @@ func (h *StripeConnectHandler) CreateStripeConnectAccount(c *gin.Context) {
 		return
 	}
 
-	st := services.GetStripeFor(chef.Mode)
+	st := services.GetStripeFor(chef.Mode, chef.PayoutCountry)
 	if st == nil {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Stripe gateway not configured by platform admin"})
 		return
@@ -152,7 +152,7 @@ func (h *StripeConnectHandler) GetStripeConnectStatus(c *gin.Context) {
 		return
 	}
 
-	st := services.GetStripeFor(chef.Mode)
+	st := services.GetStripeFor(chef.Mode, chef.PayoutCountry)
 	if st == nil {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Stripe gateway not configured"})
 		return
@@ -211,7 +211,7 @@ func (h *StripeConnectHandler) RefreshStripeOnboardingLink(c *gin.Context) {
 		return
 	}
 
-	st := services.GetStripeFor(chef.Mode)
+	st := services.GetStripeFor(chef.Mode, chef.PayoutCountry)
 	if st == nil {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Stripe gateway not configured"})
 		return
@@ -273,7 +273,7 @@ func (h *StripeConnectHandler) CreateDriverStripeAccount(c *gin.Context) {
 		return
 	}
 
-	st := services.GetStripe()
+	st := services.GetStripeFor(models.ChefModeLive, driver.PayoutCountry)
 	if st == nil {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Stripe gateway not configured by platform admin"})
 		return
@@ -350,7 +350,7 @@ func (h *StripeConnectHandler) GetDriverStripeStatus(c *gin.Context) {
 		return
 	}
 
-	st := services.GetStripe()
+	st := services.GetStripeFor(models.ChefModeLive, driver.PayoutCountry)
 	if st == nil {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Stripe gateway not configured"})
 		return
@@ -408,7 +408,7 @@ func (h *StripeConnectHandler) RefreshDriverOnboardingLink(c *gin.Context) {
 		return
 	}
 
-	st := services.GetStripe()
+	st := services.GetStripeFor(models.ChefModeLive, driver.PayoutCountry)
 	if st == nil {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Stripe gateway not configured"})
 		return

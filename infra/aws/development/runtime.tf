@@ -34,7 +34,8 @@ resource "aws_iam_role_policy" "storage" {
   ] })
 }
 locals {
-  issuer = "https://cognito-idp.${local.region}.amazonaws.com/${aws_cognito_user_pool.access.id}"
+  stripe_market_fields = { for pair in setproduct(var.stripe_markets_ready, ["secret_key", "publishable_key", "webhook_secret", "key_id", "test_secret_key", "test_publishable_key", "test_webhook_secret", "test_key_id"]) : "stripe_${lower(pair[0])}_${pair[1]}" => "STRIPE_${pair[0]}_${upper(pair[1])}" }
+  issuer               = "https://cognito-idp.${local.region}.amazonaws.com/${aws_cognito_user_pool.access.id}"
   app_config = jsonencode({
     platformDomain      = local.domain
     mobilePoolAllowlist = ["customer", "business", "internal"]

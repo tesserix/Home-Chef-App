@@ -10,6 +10,21 @@ import (
 	"github.com/joho/godotenv"
 )
 
+type StripeCredentials struct{ SecretKey, PublishableKey, WebhookSecret, KeyID string }
+type StripeMarketSlots struct{ Live, Test StripeCredentials }
+
+func stripeMarketSlotsFromEnvironment() map[string]StripeMarketSlots {
+	result := map[string]StripeMarketSlots{}
+	for _, country := range []string{"AU", "NZ"} {
+		read := func(prefix string) StripeCredentials {
+			return StripeCredentials{SecretKey: getEnv(prefix+"SECRET_KEY", ""), PublishableKey: getEnv(prefix+"PUBLISHABLE_KEY", ""), WebhookSecret: getEnv(prefix+"WEBHOOK_SECRET", ""), KeyID: getEnv(prefix+"KEY_ID", "")}
+		}
+		prefix := "STRIPE_" + country + "_"
+		result[country] = StripeMarketSlots{Live: read(prefix), Test: read(prefix + "TEST_")}
+	}
+	return result
+}
+
 type Config struct {
 	// Server
 	Port        string
@@ -47,6 +62,8 @@ type Config struct {
 	// Legacy field names remain the shared bucket references for both backends.
 	GCSPublicBucket  string
 	GCSPrivateBucket string
+
+	StripeMarkets map[string]StripeMarketSlots
 
 	// Stripe credential slots
 	StripeSecretKey          string
@@ -508,6 +525,7 @@ func Load() {
 		GCSPrivateBucket: getEnv("GCS_PRIVATE_BUCKET", "homechef-prod-docs-in"),
 
 		// Stripe credential slots
+		StripeMarkets:            stripeMarketSlotsFromEnvironment(),
 		StripeSecretKey:          getEnv("STRIPE_SECRET_KEY", ""),
 		StripeWebhookSecret:      getEnv("STRIPE_WEBHOOK_SECRET", ""),
 		StripePublishableKey:     getEnv("STRIPE_PUBLISHABLE_KEY", ""),

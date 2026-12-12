@@ -28,8 +28,11 @@ const stripeBaseURL = "https://api.stripe.com/v1"
 const stripeCacheTTL = 5 * time.Minute
 
 // StripeSecretNames is shared by runtime readers and admin writers.
-func StripeSecretNames(mode string) (secretKey, publishableKey, webhookSecret, keyID string) {
+func StripeSecretNames(mode string, countries ...string) (secretKey, publishableKey, webhookSecret, keyID string) {
 	prefix := "prod-homechef-stripe-"
+	if len(countries) > 0 && countries[0] != "" {
+		prefix += strings.ToLower(countries[0]) + "-"
+	}
 	if models.IsTestMode(mode) {
 		prefix += "test-"
 	}
@@ -53,8 +56,8 @@ var (
 	stripeMu      sync.Mutex
 )
 
-func fetchStripeFor(ctx context.Context, mode string) (*StripeClient, error) {
-	skName, pkName, whName, idName := StripeSecretNames(mode)
+func fetchStripeFor(ctx context.Context, mode string, countries ...string) (*StripeClient, error) {
+	skName, pkName, whName, idName := StripeSecretNames(mode, countries...)
 	sk, skErr := GetPlatformSecret(ctx, skName)
 	pk, _ := GetPlatformSecret(ctx, pkName)
 	wh, _ := GetPlatformSecret(ctx, whName)
@@ -64,7 +67,15 @@ func fetchStripeFor(ctx context.Context, mode string) (*StripeClient, error) {
 		if cfg == nil {
 			return nil, fmt.Errorf("Stripe slot is not configured")
 		}
-		if models.IsTestMode(mode) {
+		if len(countries) > 0 && countries[0] != "" {
+			country := strings.ToUpper(countries[0])
+			slots := cfg.StripeMarkets[country]
+			credentials := slots.Live
+			if models.IsTestMode(mode) {
+				credentials = slots.Test
+			}
+			sk, pk, wh, id = credentials.SecretKey, credentials.PublishableKey, credentials.WebhookSecret, credentials.KeyID
+		} else if models.IsTestMode(mode) {
 			sk, pk, wh, id = cfg.StripeTestSecretKey, cfg.StripeTestPublishableKey, cfg.StripeTestWebhookSecret, cfg.StripeTestKeyID
 		} else {
 			sk, pk, wh, id = cfg.StripeSecretKey, cfg.StripePublishableKey, cfg.StripeWebhookSecret, cfg.StripeKeyID
@@ -85,29 +96,44 @@ func fetchStripeFor(ctx context.Context, mode string) (*StripeClient, error) {
 
 func GetStripe() *StripeClient { return GetStripeFor(models.ChefModeLive) }
 
-func GetStripeFor(mode string) *StripeClient {
+func GetStripeFor(mode string, countries ...string) *StripeClient {
 	mode = models.NormalizeMode(mode)
+	country := ""
+	if len(countries) > 0 {
+		country = strings.ToUpper(strings.TrimSpace(countries[0]))
+	}
+	if country != "" && country != "AU" && country != "NZ" {
+		return nil
+	}
+	cacheKey := mode
+	if country != "" {
+		cacheKey = country + ":" + mode
+	}
 	stripeMu.Lock()
 	defer stripeMu.Unlock()
-	cached := stripeClients[mode]
+	cached := stripeClients[cacheKey]
 	if cached != nil && time.Since(cached.fetchedAt) < stripeCacheTTL {
 		return cached
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	fresh, err := fetchStripeFor(ctx, mode)
+	fresh, err := fetchStripeFor(ctx, mode, country)
 	if err != nil {
 		log.Printf("Stripe %s credential refresh unavailable", mode)
 		return nil
 	}
-	stripeClients[mode] = fresh
+	stripeClients[cacheKey] = fresh
 	return fresh
 }
 
-func InvalidateStripeFor(mode string) {
+func InvalidateStripeFor(mode string, countries ...string) {
 	stripeMu.Lock()
 	defer stripeMu.Unlock()
-	delete(stripeClients, models.NormalizeMode(mode))
+	key := models.NormalizeMode(mode)
+	if len(countries) > 0 && countries[0] != "" {
+		key = strings.ToUpper(countries[0]) + ":" + key
+	}
+	delete(stripeClients, key)
 }
 
 func InvalidateStripe() {
@@ -449,8 +475,8 @@ func VerifyStripeWebhookSignature(payload []byte, sigHeader string) bool {
 	return VerifyStripeWebhookSignatureFor(models.ChefModeLive, payload, sigHeader)
 }
 
-func VerifyStripeWebhookSignatureFor(mode string, payload []byte, sigHeader string) bool {
-	client := GetStripeFor(mode)
+func VerifyStripeWebhookSignatureFor(mode string, payload []byte, sigHeader string, countries ...string) bool {
+	client := GetStripeFor(mode, countries...)
 	if client == nil {
 		return false
 	}
@@ -591,4 +617,16 @@ func (c *StripeClient) doFormRequestContext(ctx context.Context, method, path st
 		return nil, fmt.Errorf("stripe API error (HTTP %d)", resp.StatusCode)
 	}
 	return respBody, nil
+}
+
+// StripeMarketForCurrency uses the immutable order currency to select its account.
+func StripeMarketForCurrency(currency string) string {
+	switch strings.ToUpper(currency) {
+	case "AUD":
+		return "AU"
+	case "NZD":
+		return "NZ"
+	default:
+		return ""
+	}
 }

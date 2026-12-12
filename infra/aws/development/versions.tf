@@ -72,3 +72,13 @@ variable "stripe_credentials_ready" {
   type        = bool
   default     = false
 }
+
+variable "stripe_markets_ready" {
+  description = "Markets whose complete live/test Stripe credential fields exist in the runtime secret."
+  type        = set(string)
+  default     = []
+  validation {
+    condition     = alltrue([for country in var.stripe_markets_ready : contains(["AU", "NZ"], country)])
+    error_message = "Stripe markets must be AU or NZ."
+  }
+}

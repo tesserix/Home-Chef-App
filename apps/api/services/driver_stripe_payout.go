@@ -94,7 +94,7 @@ func runDriverStripePayoutScan(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
-		client := GetStripeFor(row.Mode)
+		client := GetStripeFor(row.Mode, StripeMarketForCurrency(row.Currency))
 		if client == nil || (models.IsTestMode(row.Mode) != client.IsTestMode()) {
 			continue
 		}

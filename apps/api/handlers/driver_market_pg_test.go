@@ -206,6 +206,10 @@ func TestRegionalDriverStripeConnectContractAndReadiness(t *testing.T) {
 	t.Cleanup(func() { http.DefaultTransport = previousTransport; services.InvalidateStripe() })
 	config.AppConfig.StripeSecretKey = "sk_test_contract_fixture"
 	config.AppConfig.StripePublishableKey = "pk_test_contract_fixture"
+	config.AppConfig.StripeMarkets = map[string]config.StripeMarketSlots{}
+	for _, country := range []string{"AU", "NZ"} {
+		config.AppConfig.StripeMarkets[country] = config.StripeMarketSlots{Live: config.StripeCredentials{SecretKey: "sk_test_contract_fixture", PublishableKey: "pk_test_contract_fixture"}}
+	}
 	for _, country := range []string{"AU", "NZ"} {
 		t.Run(country, func(t *testing.T) {
 			services.InvalidateStripe()

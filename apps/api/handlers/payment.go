@@ -38,11 +38,11 @@ type PaymentHandler struct {
 	stripe stripePayments
 }
 
-func (h *PaymentHandler) stripePayments(mode string) stripePayments {
+func (h *PaymentHandler) stripePayments(mode string, country string) stripePayments {
 	if h.stripe != nil {
 		return h.stripe
 	}
-	if client := services.GetStripeFor(mode); client != nil {
+	if client := services.GetStripeFor(mode, country); client != nil {
 		return client
 	}
 	return nil
@@ -204,7 +204,7 @@ func (h *PaymentHandler) settleFullWalletOrder(c *gin.Context, order *models.Ord
 
 // createStripePayment prepares or reuses a destination charge in the order's frozen currency.
 func (h *PaymentHandler) createStripePayment(c *gin.Context, order *models.Order, userID uuid.UUID) {
-	st := h.stripePayments(order.Mode)
+	st := h.stripePayments(order.Mode, services.StripeMarketForCurrency(order.Currency))
 	if st == nil {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Stripe gateway not configured"})
 		return
@@ -410,7 +410,7 @@ func (h *PaymentHandler) verifyStripePayment(c *gin.Context, order *models.Order
 		return
 	}
 
-	st := h.stripePayments(order.Mode)
+	st := h.stripePayments(order.Mode, services.StripeMarketForCurrency(order.Currency))
 	if st == nil {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Stripe gateway not configured"})
 		return
@@ -870,7 +870,7 @@ func (h *PaymentHandler) InitiateRefund(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "No Stripe payment found for this order"})
 			return
 		}
-		st := services.GetStripeFor(order.Mode)
+		st := services.GetStripeFor(order.Mode, services.StripeMarketForCurrency(order.Currency))
 		if st == nil {
 			releaseReservation()
 			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Stripe gateway not configured"})
@@ -1079,7 +1079,7 @@ func (h *PaymentHandler) StripeWebhook(c *gin.Context) {
 	}
 
 	signature := c.GetHeader("Stripe-Signature")
-	if !services.VerifyStripeWebhookSignatureFor(slot, body, signature) {
+	if !services.VerifyStripeWebhookSignatureFor(slot, body, signature, c.Query("market")) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid signature"})
 		return
 	}
@@ -1096,6 +1096,33 @@ func (h *PaymentHandler) StripeWebhook(c *gin.Context) {
 		return
 	}
 
+	market := strings.ToUpper(strings.TrimSpace(c.Query("market")))
+	if market != "" {
+		if market != "AU" && market != "NZ" {
+			c.JSON(400, gin.H{"error": "Unsupported Stripe market"})
+			return
+		}
+		var object struct {
+			Currency string `json:"currency"`
+			Country  string `json:"country"`
+		}
+		if err := json.Unmarshal(event.Data.Object, &object); err != nil {
+			c.JSON(400, gin.H{"error": "Invalid event object"})
+			return
+		}
+		switch event.Type {
+		case "account.updated":
+			if object.Country != market {
+				c.JSON(422, gin.H{"error": "Stripe event country mismatch"})
+				return
+			}
+		case "payment_intent.succeeded", "payment_intent.payment_failed", "charge.refunded", "refund.updated":
+			if !strings.EqualFold(object.Currency, services.CurrencyForCountry(market)) {
+				c.JSON(422, gin.H{"error": "Stripe event currency mismatch"})
+				return
+			}
+		}
+	}
 	log.Printf("Stripe webhook received: %s (%s)", event.Type, event.ID)
 
 	switch event.Type {

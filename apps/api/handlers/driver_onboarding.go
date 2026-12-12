@@ -384,7 +384,7 @@ func (h *DriverOnboardingHandler) DriverOnboardingPayout(c *gin.Context) {
 			c.JSON(422, gin.H{"code": "market_provider_mismatch", "error": "AU and NZ payouts require Stripe Connect"})
 			return
 		}
-		st := services.GetStripe()
+		st := services.GetStripeFor(models.ChefModeLive, partner.PayoutCountry)
 		if st == nil {
 			c.JSON(503, gin.H{"code": "gateway_not_configured", "error": "Stripe is awaiting platform configuration. Your progress is saved."})
 			return
