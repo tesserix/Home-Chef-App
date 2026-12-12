@@ -118,3 +118,26 @@ func TestStripeCancellationUsesSameIntentAndStableIdempotency(t *testing.T) {
 		require.Equal(t, "acct_nz_vendor", pi.OnBehalfOf)
 	}
 }
+
+func TestStripeDriverTransferRequiresStableIdempotency(t *testing.T) {
+	calls := 0
+	client := &StripeClient{secretKey: "sk_test_fixture", httpClient: &http.Client{Transport: stripeTransport(func(r *http.Request) (*http.Response, error) {
+		calls++
+		require.Equal(t, "driver-delivery-123", r.Header.Get("Idempotency-Key"))
+		require.NoError(t, r.ParseForm())
+		require.Equal(t, "acct_driver", r.Form.Get("destination"))
+		require.Equal(t, "nzd", r.Form.Get("currency"))
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"id":"tr_test","amount":1000,"currency":"nzd","destination":"acct_driver"}`)), Header: http.Header{}}, nil
+	})}}
+	req := &StripeTransferRequest{Amount: 1000, Currency: "NZD", Destination: "acct_driver"}
+	_, err := client.CreateTransfer(req)
+	require.Error(t, err)
+	require.Zero(t, calls)
+	req.IdempotencyKey = "driver-delivery-123"
+	for i := 0; i < 2; i++ {
+		result, err := client.CreateTransfer(req)
+		require.NoError(t, err)
+		require.Equal(t, "tr_test", result.ID)
+	}
+	require.Equal(t, 2, calls)
+}

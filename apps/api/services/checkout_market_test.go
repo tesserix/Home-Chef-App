@@ -70,3 +70,16 @@ func TestOrderSupplyCountry(t *testing.T) {
 		})
 	}
 }
+
+func TestMarketActivationRequiresPersistedExplicitSetting(t *testing.T) {
+	db := setupPlatformSettingsDB(t)
+	require.False(t, MarketLiveEnabled(db, "AU"))
+	require.False(t, MarketLiveEnabled(db, "NZ"))
+	require.False(t, MarketLiveEnabled(db, "US"))
+	require.True(t, MarketLiveEnabled(db, "IN"))
+	setSetting(t, db, "markets.AU.live_enabled", "true")
+	require.True(t, MarketLiveEnabled(db, "AU"))
+	require.False(t, MarketLiveEnabled(db, "NZ"))
+	setSetting(t, db, "markets.AU.live_enabled", "invalid")
+	require.False(t, MarketLiveEnabled(db, "AU"))
+}
