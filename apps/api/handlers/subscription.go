@@ -729,11 +729,17 @@ func resolveCountryCode(userID uuid.UUID, subType models.SubscriberType) string 
 	if subType == models.SubscriberChef {
 		var chef models.ChefProfile
 		if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err == nil && chef.City != "" {
+			if chef.PayoutCountry != "" {
+				return chef.PayoutCountry
+			}
 			return cityToCountry(chef.City)
 		}
 	} else {
 		var partner models.DeliveryPartner
 		if err := database.DB.Where("user_id = ?", userID).First(&partner).Error; err == nil && partner.City != "" {
+			if partner.PayoutCountry != "" {
+				return partner.PayoutCountry
+			}
 			return cityToCountry(partner.City)
 		}
 	}

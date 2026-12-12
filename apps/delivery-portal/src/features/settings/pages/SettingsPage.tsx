@@ -69,27 +69,11 @@ interface StripeStatus {
 // Connect-supported countries trimmed to the set this platform actually
 // onboards drivers in. Same list as the vendor portal so chefs/drivers
 // can pair across jurisdictions.
-const SUPPORTED_COUNTRIES = [
-  { code: 'US', name: 'United States' },
-  { code: 'GB', name: 'United Kingdom' },
-  { code: 'CA', name: 'Canada' },
-  { code: 'AU', name: 'Australia' },
-  { code: 'NZ', name: 'New Zealand' },
-  { code: 'SG', name: 'Singapore' },
-  { code: 'HK', name: 'Hong Kong' },
-  { code: 'AE', name: 'United Arab Emirates' },
-  { code: 'DE', name: 'Germany' },
-  { code: 'FR', name: 'France' },
-  { code: 'IT', name: 'Italy' },
-  { code: 'ES', name: 'Spain' },
-  { code: 'NL', name: 'Netherlands' },
-  { code: 'IE', name: 'Ireland' },
-  { code: 'IN', name: 'India' },
-];
+const SUPPORTED_COUNTRIES = [{code:'AU',name:'Australia'},{code:'NZ',name:'New Zealand'}];
 
 function StripeConnectCard() {
   const queryClient = useQueryClient();
-  const [country, setCountry] = useState('US');
+  const [country, setCountry] = useState('AU');
 
   const { data, isLoading, refetch } = useQuery({
     queryKey: ['driver-stripe-status'],
@@ -182,7 +166,7 @@ function StripeConnectCard() {
             <label htmlFor="stripe-connect-country" className="block text-xs font-medium text-muted-foreground mb-1">Country</label>
             <select
               id="stripe-connect-country"
-              value={country}
+              value={data?.country || country}
               onChange={(e) => setCountry(e.target.value)}
               className="w-full max-w-sm rounded-lg border border-border bg-background px-3 py-2 text-sm"
             >
@@ -194,7 +178,7 @@ function StripeConnectCard() {
             </select>
           </div>
           <button type="button"
-            onClick={() => connect.mutate(country)}
+            onClick={() => connect.mutate(data?.country || country)}
             disabled={connect.isPending}
             className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
           >

@@ -15,6 +15,7 @@ import { MFAGateProvider } from '@homechef/mobile-shared/mfa';
 import { api as apiClient } from '../lib/api';
 import { DialogProvider } from '@homechef/mobile-shared/ui';
 import { theme } from '@homechef/mobile-shared/theme';
+import { useDriverOnboardingStore } from '../store/onboarding-store';
 import { useAuthStore } from '../store/auth-store';
 import { useBiometricLock } from '@homechef/mobile-shared/hooks';
 import { getRawFCMToken, registerDeviceTokenSafe } from '@homechef/mobile-shared/hooks';
@@ -26,7 +27,7 @@ interface DriverOnboardingStatus {
   status: 'not_started' | 'in_progress' | 'pending_review' | 'approved' | 'rejected';
   onboardingComplete: boolean;
   verificationStatus: string;
-  profile: unknown | null;
+  profile: {country?:'IN'|'AU'|'NZ';state?:string;city?:string;emergencyContact?:string;emergencyPhone?:string} | null;
 }
 
 const queryClient = new QueryClient({
@@ -95,6 +96,7 @@ function AppNavigator() {
   useEffect(() => {
     if (prevUserIdRef.current !== userId) {
       queryClient.clear();
+ useDriverOnboardingStore.getState().reset();
       prevUserIdRef.current = userId;
     }
   }, [userId]);
@@ -112,6 +114,11 @@ function AppNavigator() {
       enabled: isAuthenticated && !isLoading,
       staleTime: 60_000,
     });
+
+  useEffect(()=>{
+    const profile=onboardingStatus?.data.profile;
+    if(profile) useDriverOnboardingStore.getState().updatePersonalInfo({country: profile.country ?? 'IN',state:profile.state ?? '',city:profile.city ?? '',emergencyContact:profile.emergencyContact ?? '',emergencyPhone:profile.emergencyPhone ?? ''});
+  },[onboardingStatus]);
 
   // Register Android channels and FCM token after auth is confirmed.
   useEffect(() => {

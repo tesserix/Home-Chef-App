@@ -13,7 +13,9 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
 
 interface DeliveryHistoryItem {
-  id: string;
+  currency: string;
+ timezone?:string;
+ id: string;
   orderId: string;
   status: string;
   pickupAddress: string;
@@ -60,7 +62,8 @@ function HistoryCard({
   item: DeliveryHistoryItem;
   onPress: () => void;
 }) {
-  const date = new Date(item.completedAt).toLocaleDateString('en-IN', {
+  const date = new Date(item.completedAt).toLocaleDateString(undefined, {
+ timeZone: item.timezone || undefined,
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -93,7 +96,7 @@ function HistoryCard({
       <View className="flex-row justify-between border-t border-mist pt-2">
         <Text className="text-sm text-ink-muted">{item.distance.toFixed(1)} km</Text>
         <Text className="text-sm font-semibold text-herb">
-          &#8377;{item.payout.toFixed(2)}
+          {item.currency} {item.payout.toFixed(2)}
         </Text>
       </View>
     </TouchableOpacity>
@@ -125,7 +128,8 @@ export default function DriverHistoryScreen() {
       const r = await api.get('/delivery/orders', {
         params: { page, limit: PAGE_LIMIT },
       });
-      return r.data as DeliveryHistoryResponse;
+      const result=r.data as {data:Array<{id:string;orderId:string;status:string;pickup:{address:string;city:string};dropoff:{address:string;city:string};totalPayout:number;currency:string;timezone?:string;deliveredAt:string;assignedAt:string;distance:number}>;pagination:{total:number;page:number;limit:number}};
+      return {deliveries:result.data.map(row=>({id:row.id,orderId:row.orderId,status:row.status,pickupAddress:[row.pickup.address,row.pickup.city].filter(Boolean).join(', '),dropoffAddress:[row.dropoff.address,row.dropoff.city].filter(Boolean).join(', '),payout:row.totalPayout,currency:row.currency,timezone:row.timezone,completedAt:row.deliveredAt || row.assignedAt,distance:row.distance})),...result.pagination};
     },
     initialPageParam: 1,
     getNextPageParam: (lastPage) => {

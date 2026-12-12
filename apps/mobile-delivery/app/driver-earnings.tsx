@@ -18,6 +18,9 @@ interface WeeklyHistory {
 }
 
 interface DriverEarnings {
+ currency: string;
+ timezone: string;
+ daily: Array<{date:string;earnings:number;deliveries:number}>;
   today: number;
   week: number;
   month: number;
@@ -42,12 +45,12 @@ function useDriverEarnings() {
   });
 }
 
-function WeekBar({ week, amount, maxAmount }: { week: string; amount: number; maxAmount: number }) {
+function WeekBar({ week, amount, maxAmount, currency }: { week: string; amount: number; maxAmount: number;currency:string }) {
   const barHeight = maxAmount > 0 ? Math.max((amount / maxAmount) * 80, 4) : 4;
   return (
     <View className="flex-1 items-center">
       <Text className="text-xs text-herb mb-1 font-medium">
-        {amount > 0 ? `\u20B9${Math.round(amount)}` : ''}
+        {amount > 0 ? `${currency} ${amount.toFixed(2)}` : ''}
       </Text>
       <View className="w-full items-center justify-end" style={{ height: 80 }}>
         <View
@@ -67,7 +70,8 @@ export default function DriverEarningsScreen() {
   const { data: earnings, isLoading, isError, refetch, isRefetching } = useDriverEarnings();
 
   const periodAmount = earnings?.[period] ?? 0;
-  const history = earnings?.history ?? [];
+  const currency=earnings?.currency ?? 'INR';
+ const history = (earnings?.daily ?? []).map(row=>({week:row.date,amount:row.earnings,deliveries:row.deliveries}));
   const maxAmount = history.reduce((m, h) => Math.max(m, h.amount), 0);
 
   if (isLoading) {
@@ -127,7 +131,7 @@ export default function DriverEarningsScreen() {
         <View className="mx-4 bg-bone rounded-2xl p-6 shadow-sm mb-4 items-center">
           <Text className="text-sm text-ink-muted mb-1">{PERIOD_LABELS[period]} Earnings</Text>
           <Text className="font-display text-5xl font-semibold tabular-nums text-herb">
-            &#8377;{periodAmount.toFixed(2)}
+            {currency} {periodAmount.toFixed(2)}
           </Text>
         </View>
 
@@ -136,13 +140,13 @@ export default function DriverEarningsScreen() {
           <View className="flex-1 bg-bone rounded-2xl p-4 shadow-sm">
             <Text className="text-xs text-ink-muted mb-1">Total Earned</Text>
             <Text className="text-xl font-semibold text-ink">
-              &#8377;{(earnings?.total ?? 0).toFixed(0)}
+              {currency} {(earnings?.total ?? 0).toFixed(0)}
             </Text>
           </View>
           <View className="flex-1 bg-bone rounded-2xl p-4 shadow-sm">
             <Text className="text-xs text-ink-muted mb-1">Pending Payout</Text>
             <Text className="text-xl font-semibold text-amber">
-              &#8377;{(earnings?.pending ?? 0).toFixed(0)}
+              {currency} {earnings?.pending == null ? 'Awaiting settlement' : earnings.pending.toFixed(2)}
             </Text>
           </View>
         </View>
@@ -153,10 +157,11 @@ export default function DriverEarningsScreen() {
             <Text className="text-sm text-ink-muted mb-1">Last Payout</Text>
             <View className="flex-row justify-between items-center">
               <Text className="text-base font-semibold text-ink">
-                &#8377;{earnings.lastPayout.amount.toFixed(2)}
+                {currency} {earnings.lastPayout.amount.toFixed(2)}
               </Text>
               <Text className="text-sm text-ink-muted">
-                {new Date(earnings.lastPayout.date).toLocaleDateString('en-IN', {
+                {new Date(earnings.lastPayout.date).toLocaleDateString(undefined, {
+ timeZone: earnings?.timezone,
                   day: 'numeric',
                   month: 'short',
                   year: 'numeric',
@@ -169,7 +174,7 @@ export default function DriverEarningsScreen() {
         {/* Weekly history bar chart */}
         {history.length > 0 && (
           <View className="mx-4 bg-bone rounded-2xl p-4 shadow-sm">
-            <Text className="text-sm font-semibold text-ink-soft mb-4">Weekly History</Text>
+            <Text className="text-sm font-semibold text-ink-soft mb-4">Recent days</Text>
             <View className="flex-row gap-1 items-end">
               {history.slice(-8).map((h) => (
                 <WeekBar
@@ -177,6 +182,7 @@ export default function DriverEarningsScreen() {
                   week={h.week}
                   amount={h.amount}
                   maxAmount={maxAmount}
+ currency={currency}
                 />
               ))}
             </View>

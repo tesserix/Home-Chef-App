@@ -1,8 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Banknote } from 'lucide-react';
 import { apiClient } from '@/shared/services/api-client';
 import { toast } from 'sonner';
-import { getCachedFormData, setCachedFormData } from '@/shared/utils/form-cache';
+import { getCachedFormData } from '@/shared/utils/form-cache';
 
 // UPI is not an accepted payout method (#767): the Cashfree Easy Split vendor
 // a driver is settled to holds a bank account, not a VPA, so a driver who
@@ -15,12 +15,13 @@ interface PayoutData {
 }
 
 interface StepPayoutDetailsProps {
+ country?: string;
   initialData?: Partial<PayoutData>;
   onComplete: () => void;
   onBack: () => void;
 }
 
-export function StepPayoutDetails({ initialData, onComplete, onBack }: StepPayoutDetailsProps) {
+export function StepPayoutDetails({ country = 'IN', initialData, onComplete, onBack }: StepPayoutDetailsProps) {
   const cached = getCachedFormData('payout');
 
   const [form, setForm] = useState<PayoutData>({
@@ -31,10 +32,7 @@ export function StepPayoutDetails({ initialData, onComplete, onBack }: StepPayou
   });
   const [submitting, setSubmitting] = useState(false);
 
-  // Cache form data on every change
-  useEffect(() => {
-    setCachedFormData('payout', form as unknown as Record<string, string>);
-  }, [form]);
+  const [error,setError] = useState('');
 
   const updateField = (field: keyof PayoutData, value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -69,6 +67,27 @@ export function StepPayoutDetails({ initialData, onComplete, onBack }: StepPayou
   const isValid =
     form.bankAccountName.trim() && form.bankAccountNumber.trim() && form.bankIFSC.trim();
 
+  if(country === 'AU' || country === 'NZ') {
+    const connect=async()=>{
+      setSubmitting(true);setError('');
+      try {const result=await apiClient.post<{onboardingUrl:string}>('/delivery/stripe/connect',{country});window.location.assign(result.onboardingUrl)}
+      catch(err){setError(err instanceof Error?err.message:'Unable to start Stripe onboarding. Please retry.')}
+      finally{setSubmitting(false)}
+    };
+    const verify=async()=>{
+      setSubmitting(true);setError('');
+      try{await apiClient.post('/driver/onboarding/payout',{payoutMethod:'stripe'});onComplete()}
+      catch(err){setError(err instanceof Error?err.message:'Complete Stripe verification and try again.')}
+      finally{setSubmitting(false)}
+    };
+    return <div className="space-y-6"><h2 className="text-xl font-semibold">Stripe payouts</h2>
+      <p>Connect your {country === 'AU' ? 'Australian' : 'New Zealand'} bank account securely with Stripe. Your application is saved while verification is pending.</p>
+      {error && <p role="alert">{error}</p>}
+      <button type="button" disabled={submitting} onClick={connect} className="rounded-lg bg-primary px-4 py-3 text-primary-foreground">Connect or resume Stripe</button>
+      <button type="button" aria-label="Check payout readiness" disabled={submitting} onClick={verify} className="rounded-lg border px-4 py-3">Check payout readiness</button>
+      <button type="button" disabled={submitting} onClick={onBack}>Back</button>
+    </div>;
+  }
   return (
     <div className="space-y-6">
       <div>

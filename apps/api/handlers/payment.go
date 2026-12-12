@@ -1224,17 +1224,18 @@ func (h *PaymentHandler) handleStripeAccountUpdated(obj json.RawMessage) {
 		log.Printf("Failed to parse stripe account.updated: %v", err)
 		return
 	}
-	if acct.ID == "" {
+	if acct.ID == "" || (acct.Country != "AU" && acct.Country != "NZ") {
 		return
 	}
 	log.Printf("Stripe account.updated: %s (charges=%v, payouts=%v)", acct.ID, acct.Charges, acct.Payouts)
 
 	database.DB.Model(&models.ChefProfile{}).
-		Where("stripe_account_id = ?", acct.ID).
+		Where("stripe_account_id = ? AND payout_country = ?", acct.ID, acct.Country).
 		Updates(map[string]interface{}{
 			"stripe_charges_enabled": acct.Charges,
 			"stripe_payouts_enabled": acct.Payouts,
 		})
+	database.DB.Model(&models.DeliveryPartner{}).Where("stripe_account_id=? AND payout_country=?", acct.ID, acct.Country).Updates(map[string]any{"stripe_charges_enabled": acct.Charges, "stripe_payouts_enabled": acct.Payouts})
 }
 
 // handleStripeRefund handles refund.updated where the top-level object IS a

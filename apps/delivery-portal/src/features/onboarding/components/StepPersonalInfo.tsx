@@ -11,6 +11,8 @@ const vehicleTypes = [
 ];
 
 interface PersonalInfoData {
+ country: string;
+ state: string;
   city: string;
   emergencyContact: string;
   emergencyPhone: string;
@@ -28,6 +30,8 @@ export function StepPersonalInfo({ initialData, onComplete }: StepPersonalInfoPr
   const cached = getCachedFormData('personal');
 
   const [form, setForm] = useState<PersonalInfoData>({
+ country: cached?.country ?? initialData?.country ?? 'IN',
+ state: cached?.state ?? initialData?.state ?? '',
     city: cached?.city ?? initialData?.city ?? '',
     emergencyContact: cached?.emergencyContact ?? initialData?.emergencyContact ?? '',
     emergencyPhone: cached?.emergencyPhone ?? initialData?.emergencyPhone ?? '',
@@ -39,6 +43,14 @@ export function StepPersonalInfo({ initialData, onComplete }: StepPersonalInfoPr
   const [referralStatus, setReferralStatus] = useState<'idle' | 'validating' | 'valid' | 'invalid'>('idle');
   const [referrerName, setReferrerName] = useState('');
 
+  const [regions,setRegions]=useState<Array<{code:string;name:string}>>([]);
+  const [regionError,setRegionError]=useState(false);
+  const [attempt,setAttempt]=useState(0);
+  useEffect(()=>{
+    let active=true;setRegions([]);setRegionError(false);
+    apiClient.get<{data:Array<{code:string;name:string}>}>(`/locations/countries/${form.country}/states`).then(result=>{if(active)setRegions(result.data)}).catch(()=>{if(active)setRegionError(true)});
+    return()=>{active=false};
+  },[form.country,attempt]);
   // Cache form data on every change
   useEffect(() => {
     setCachedFormData('personal', form as unknown as Record<string, string>);
@@ -80,7 +92,9 @@ export function StepPersonalInfo({ initialData, onComplete }: StepPersonalInfoPr
     setSubmitting(true);
     try {
       await apiClient.post('/driver/onboarding/personal', {
-        city: form.city,
+        country: form.country,
+ state: form.state,
+ city: form.city,
         emergencyContact: form.emergencyContact,
         emergencyPhone: form.emergencyPhone,
         dateOfBirth: form.dateOfBirth || undefined,
@@ -109,6 +123,8 @@ export function StepPersonalInfo({ initialData, onComplete }: StepPersonalInfoPr
       </div>
 
       <div className="space-y-4">
+        <div><label htmlFor="driver-country">Country</label><select id="driver-country" value={form.country} onChange={e=>setForm(prev=>({...prev,country:e.target.value,state:''}))} className="w-full rounded-lg border px-3 py-3"><option value="IN">India</option><option value="AU">Australia</option><option value="NZ">New Zealand</option></select></div>
+        <div><label htmlFor="driver-region">State or region</label><select id="driver-region" value={form.state} onChange={e=>updateField('state',e.target.value)} className="w-full rounded-lg border px-3 py-3"><option value="">Select state or region</option>{regions.map(region=><option key={region.code} value={region.code}>{region.name}</option>)}</select>{regionError && <button type="button" onClick={()=>setAttempt(v=>v+1)}>Could not load regions. Retry</button>}</div>
         <div>
           <label htmlFor="onboarding-city" className="block text-sm font-medium text-foreground mb-1.5">
             City <span aria-hidden="true" className="text-muted-foreground">*</span>
@@ -121,7 +137,7 @@ export function StepPersonalInfo({ initialData, onComplete }: StepPersonalInfoPr
             aria-required="true"
             value={form.city}
             onChange={(e) => updateField('city', e.target.value)}
-            placeholder="e.g., Bangalore"
+            placeholder="Enter your city"
             className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
           />
         </div>
