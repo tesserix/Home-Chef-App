@@ -115,3 +115,15 @@ func TestRegionalDriverCannotChangeConnectedCountry(t *testing.T) {
 	require.Equal(t, 409, w.Code, w.Body.String())
 	require.True(t, strings.Contains(w.Body.String(), "country"))
 }
+
+func TestRegionalDriverPayoutWaitsForConfiguration(t *testing.T) {
+	db := regionalDriverDB(t)
+	id := regionalDriverUser(t, db)
+	require.Equal(t, 200, postDriverPersonal(t, id, "NZ", "AUK", "211234567").Code)
+	response := postDriverPayout(t, id, map[string]any{"payoutMethod": "stripe"})
+	require.Equal(t, 503, response.Code, response.Body.String())
+	var partner models.DeliveryPartner
+	require.NoError(t, db.Where("user_id=?", id).First(&partner).Error)
+	require.Equal(t, 1, partner.OnboardingStep)
+	require.Empty(t, partner.PayoutMethod)
+}

@@ -1,6 +1,7 @@
 package database
 
 import (
+	"github.com/google/uuid"
 	"github.com/homechef/api/config"
 	"github.com/homechef/api/models"
 	"github.com/stretchr/testify/require"
@@ -52,7 +53,30 @@ func TestInitialSchemaSupportsLoyaltyExpiryPostgres(t *testing.T) {
 	var batches []models.LoyaltyEarnBatch
 	require.NoError(t, db.Where("points_remaining > 0 AND expires_at <= now()").Find(&batches).Error)
 	require.Empty(t, batches)
+	// Simulate populated upgrades and operator overrides before the next deployment.
+	userID, chefID, driverID, orderID := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	require.NoError(t, db.Exec("INSERT INTO users (id,email,first_name,last_name,role,auth_pool) VALUES (?,?,'Upgrade','Fixture','chef','business')", userID, userID.String()+"@example.test").Error)
+	require.NoError(t, db.Exec("INSERT INTO chef_profiles (id,user_id,business_name,payout_country,state,timezone) VALUES (?,?,?,'AU','WA','')", chefID, userID, chefID.String()).Error)
+	require.NoError(t, db.Exec("INSERT INTO delivery_partners (id,user_id,payout_country,state,timezone) VALUES (?,?,'NZ','CIT','')", driverID, userID).Error)
+	require.NoError(t, db.Exec("INSERT INTO orders (id,order_number,customer_id,chef_id,timezone) VALUES (?,?,?,?,'')", orderID, orderID.String(), userID, chefID).Error)
+	t.Cleanup(func() {
+		require.NoError(t, db.Exec("DELETE FROM orders WHERE id=?", orderID).Error)
+		require.NoError(t, db.Exec("DELETE FROM delivery_partners WHERE id=?", driverID).Error)
+		require.NoError(t, db.Exec("DELETE FROM chef_profiles WHERE id=?", chefID).Error)
+		require.NoError(t, db.Exec("DELETE FROM users WHERE id=?", userID).Error)
+	})
 	require.NoError(t, Migrate())
+	require.NoError(t, db.Raw("SELECT timezone FROM chef_profiles WHERE id=?", chefID).Scan(&zone).Error)
+	require.Equal(t, "Australia/Perth", zone)
+	require.NoError(t, db.Raw("SELECT timezone FROM delivery_partners WHERE id=?", driverID).Scan(&zone).Error)
+	require.Equal(t, "Pacific/Chatham", zone)
+	zone = ""
+	require.NoError(t, db.Raw("SELECT timezone FROM orders WHERE id=?", orderID).Scan(&zone).Error)
+	require.Empty(t, zone, "legacy orders keep their original capacity calendar")
+	require.NoError(t, db.Exec("UPDATE chef_profiles SET timezone='Australia/Adelaide' WHERE id=?", chefID).Error)
+	require.NoError(t, Migrate())
+	require.NoError(t, db.Raw("SELECT timezone FROM chef_profiles WHERE id=?", chefID).Scan(&zone).Error)
+	require.Equal(t, "Australia/Adelaide", zone, "preserve operator settings on redeployment")
 	require.NoError(t, db.First(&australia, "code = 'AU'").Error)
 	require.Equal(t, "Operator label", australia.Name)
 }

@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { api } from './api';
 import { useDriverOnboardingStore } from '../store/onboarding-store';
 import PayoutScreen from '../app/(onboarding)/payout';
-jest.mock('react-native', () => ({ View: 'View', Text: 'Text', TextInput: 'TextInput', TouchableOpacity: 'TouchableOpacity', ScrollView: 'ScrollView', ActivityIndicator: 'ActivityIndicator' }));
+jest.mock('react-native', () => ({ Platform: {OS: 'ios'}, StyleSheet: {create: (x: unknown) => x}, View: 'View', Text: 'Text', TextInput: 'TextInput', TouchableOpacity: 'TouchableOpacity', ScrollView: 'ScrollView', ActivityIndicator: 'ActivityIndicator' }));
 jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: 'SafeAreaView' }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn() }));
