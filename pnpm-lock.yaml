@@ -228,6 +228,7 @@ overrides:
 
 patchedDependencies:
   '@expo/plist@0.10.2': dedef7e208afc79205752e8eb8a6e88343f9d22e9e0b44c1cf5e2b86c94b1468
+  '@stripe/stripe-react-native@0.81.0': 60b3949a486989890af734dd9d18697b2831b525692036e00caf3db806579803
   '@tesserix/native': 99f11abb37ee9f3541a339da4effd21a185ac6953858e5c9f38e3e815bd7057a
 
 importers:
@@ -622,7 +623,7 @@ importers:
         version: 17.0.0(16f38d1c680de0ae31552914c553334a)
       '@stripe/stripe-react-native':
         specifier: 0.81.0
-        version: 0.81.0(16f38d1c680de0ae31552914c553334a)
+        version: 0.81.0(patch_hash=60b3949a486989890af734dd9d18697b2831b525692036e00caf3db806579803)(16f38d1c680de0ae31552914c553334a)
       '@tanstack/react-query':
         specifier: ^5.108.7
         version: 5.108.7(@types/react@19.3.3)(react@19.3.0)
@@ -13586,7 +13587,7 @@ snapshots:
 
   '@standard-schema/utils@0.3.0': {}
 
-  '@stripe/stripe-react-native@0.81.0(16f38d1c680de0ae31552914c553334a)':
+  '@stripe/stripe-react-native@0.81.0(patch_hash=60b3949a486989890af734dd9d18697b2831b525692036e00caf3db806579803)(16f38d1c680de0ae31552914c553334a)':
     dependencies:
       react: 19.3.0
       react-native: 0.88.2(@babel/core@7.29.17(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1)
