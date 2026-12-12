@@ -12,6 +12,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { openBrowserAsync } from 'expo-web-browser';
 import { api } from '../../lib/api';
 import { useDriverOnboardingStore } from '../../store/onboarding-store';
 import { useAlert } from '@homechef/mobile-shared/ui';
@@ -51,7 +52,7 @@ type PayoutFormData = z.infer<typeof payoutSchema>;
 export default function PayoutScreen() {
   const { showAlert } = useAlert();
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const { payoutDetails, updatePayoutDetails, setStep } = useDriverOnboardingStore();
+  const { personalInfo, payoutDetails, updatePayoutDetails, setStep } = useDriverOnboardingStore();
 
   const {
     control,
@@ -94,6 +95,37 @@ export default function PayoutScreen() {
       setIsSubmitting(false);
     }
   };
+
+  if (personalInfo?.country === 'AU' || personalInfo?.country === 'NZ') {
+    const connect = async () => {
+      setIsSubmitting(true);
+      try {
+        const {data} = await api.post('/delivery/stripe/connect', { country: personalInfo.country });
+        await openBrowserAsync(data.onboardingUrl);
+      } catch (err) {
+        const message = (err as {response?: {data?: {error?: string}}})?.response?.data?.error;
+        showAlert('Stripe setup', message ?? 'Unable to start Stripe onboarding. Please try again.');
+      } finally { setIsSubmitting(false); }
+    };
+    const verify = async () => {
+      setIsSubmitting(true);
+      try {
+        await api.post('/driver/onboarding/payout', {payoutMethod: 'stripe'});
+        updatePayoutDetails({payoutMethod: 'stripe'});
+        setStep(6); router.push('/(onboarding)/review');
+      } catch (err) {
+        const message = (err as {response?: {data?: {error?: string}}})?.response?.data?.error;
+        showAlert('Payout setup', message ?? 'Complete Stripe verification, then check again.');
+      } finally { setIsSubmitting(false); }
+    };
+    return <SafeAreaView className="flex-1 bg-bone px-6 py-6">
+      <Text className="text-2xl font-semibold mb-4">Stripe payouts</Text>
+      <Text className="mb-6">Connect your {personalInfo.country === 'AU' ? 'Australian' : 'New Zealand'} bank account securely with Stripe. Return here after verification to continue. Your application progress is saved.</Text>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Connect Stripe" disabled={isSubmitting} onPress={connect} className="bg-herb px-4 py-4 rounded-xl mb-4"><Text className="text-paper">Connect or resume Stripe</Text></TouchableOpacity>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Check payout readiness" disabled={isSubmitting} onPress={verify} className="border border-herb px-4 py-4 rounded-xl"><Text>Check payout readiness</Text></TouchableOpacity>
+      {isSubmitting && <ActivityIndicator />}
+    </SafeAreaView>;
+  }
 
   return (
     <SafeAreaView className="flex-1 bg-bone" edges={['bottom']}>

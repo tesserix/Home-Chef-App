@@ -91,7 +91,7 @@ export default function ReviewScreen() {
   const totalDocsRequired = 2;
 
   // UPI is not an accepted payout method (#767) — payouts are bank transfer only.
-  const payoutSummary = `Bank Account: ${maskAccountNumber(payoutDetails.bankAccountNumber)}`;
+  const payoutSummary = personalInfo.country === 'AU' || personalInfo.country === 'NZ' ? 'Stripe Connect' : `Bank Account: ${maskAccountNumber(payoutDetails.bankAccountNumber)}`;
 
   const handleSubmit = async () => {
     if (!termsAccepted) {

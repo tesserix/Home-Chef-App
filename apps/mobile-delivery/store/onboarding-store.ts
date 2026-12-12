@@ -3,6 +3,8 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 interface PersonalInfo {
+  country: 'IN' | 'AU' | 'NZ';
+  state: string;
   city: string;
   emergencyContact: string;
   emergencyPhone: string;
@@ -29,7 +31,7 @@ interface Documents {
 interface PayoutDetails {
   // UPI is not an accepted payout method (#767): Route settles to a bank
   // account only. Bank transfer is the only option.
-  payoutMethod: 'bank';
+  payoutMethod: 'bank' | 'stripe';
   bankAccountNumber: string;
   bankIFSC: string;
   upiId: string;
@@ -57,6 +59,8 @@ interface DriverOnboardingState {
 }
 
 const defaultPersonalInfo: PersonalInfo = {
+ country: 'IN',
+ state: '',
   city: '',
   emergencyContact: '',
   emergencyPhone: '',
@@ -152,7 +156,7 @@ export const useDriverOnboardingStore = create<DriverOnboardingState>()(
         personalInfo: state.personalInfo,
         vehicleDetails: state.vehicleDetails,
         documents: state.documents,
-        payoutDetails: state.payoutDetails,
+        payoutDetails: { ...defaultPayoutDetails, payoutMethod: state.payoutDetails.payoutMethod },
         subscriptionInfo: state.subscriptionInfo,
       }),
     },
