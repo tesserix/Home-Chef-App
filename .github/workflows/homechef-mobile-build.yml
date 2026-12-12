@@ -32,7 +32,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: mobile-eas-${{ inputs.app }}-${{ inputs.platform }}-${{ inputs.profile }}-${{ inputs.submit }}-${{ inputs.builder }}
+  group: mobile-eas-${{ github.sha }}-${{ inputs.app }}-${{ inputs.platform }}-${{ inputs.profile }}-${{ inputs.submit }}-${{ inputs.builder }}
   cancel-in-progress: false
 
 jobs:
