@@ -71,7 +71,7 @@ func (h *MenuHandler) GetChefMenuItems(c *gin.Context) {
 		Order("sort_order ASC, created_at DESC").Find(&items)
 
 	// Ensure nil slices are returned as empty arrays in JSON
-	capDay := services.CapacityDay(time.Now())
+	capDay := services.CapacityDay(time.Now(), services.KitchenLocation(&chef))
 	for i := range items {
 		if items[i].DietaryTags == nil {
 			items[i].DietaryTags = pq.StringArray{}

@@ -29,7 +29,7 @@ import (
 	"github.com/homechef/api/services"
 )
 
-const payoutOrdersDDL = `CREATE TABLE orders (currency TEXT DEFAULT 'INR', tax_inclusive BOOLEAN DEFAULT false, mode text DEFAULT 'live', test_session_id text, cloned_from_id text, delivery_address_line1_enc text DEFAULT '', delivery_address_line2_enc text DEFAULT '', id TEXT PRIMARY KEY, order_number TEXT DEFAULT '',
+const payoutOrdersDDL = `CREATE TABLE orders (timezone text DEFAULT '', currency TEXT DEFAULT 'INR', tax_inclusive BOOLEAN DEFAULT false, mode text DEFAULT 'live', test_session_id text, cloned_from_id text, delivery_address_line1_enc text DEFAULT '', delivery_address_line2_enc text DEFAULT '', id TEXT PRIMARY KEY, order_number TEXT DEFAULT '',
 	customer_id TEXT, chef_id TEXT, status TEXT, payment_status TEXT DEFAULT 'completed', gateway_order_id TEXT DEFAULT '', total REAL DEFAULT 0,
 	subtotal REAL DEFAULT 0, tax REAL DEFAULT 0, tax_food REAL DEFAULT 0, tax_service REAL DEFAULT 0, chef_tip REAL DEFAULT 0,
 	chef_funded_discount REAL DEFAULT 0, commission_rate REAL DEFAULT 0,
@@ -66,7 +66,7 @@ const payoutAuditDDL = `CREATE TABLE audit_logs (id TEXT DEFAULT '00000000-0000-
 // (#747). Only the columns those two handlers and the shared seedChef helper
 // (chef_dpdp_test.go) touch — not the full models.ChefProfile column set,
 // since nothing here does a full-struct gorm Save().
-const payoutChefProfilesDDL = `CREATE TABLE chef_profiles (mode text DEFAULT 'live', first_live_at datetime, active_test_session_id text, 
+const payoutChefProfilesDDL = `CREATE TABLE chef_profiles (timezone text DEFAULT '', mode text DEFAULT 'live', first_live_at datetime, active_test_session_id text,
 	id TEXT PRIMARY KEY, user_id TEXT, business_name TEXT DEFAULT '',
 	description TEXT DEFAULT '', accepting_orders INTEGER DEFAULT 1,
 	cashfree_vendor_id TEXT DEFAULT '', cashfree_vendor_status TEXT DEFAULT '',

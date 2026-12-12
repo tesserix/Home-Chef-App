@@ -28,15 +28,20 @@ var ErrSoldOut = errors.New("sold out for today")
 
 // CapacityDay returns the IST calendar day (midnight) for an instant — the key
 // for the daily-sales counter and for releasing against the order's original day.
-func CapacityDay(t time.Time) time.Time {
-	return BusinessDayStart(t)
+func CapacityDay(t time.Time, locations ...*time.Location) time.Time {
+	if len(locations) == 0 {
+		return BusinessDayStart(t)
+	}
+	loc := schedulingLocation(locations)
+	local := t.In(loc)
+	return time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, loc)
 }
 
 // TodayWeekday returns the current IST weekday (0=Sun..6=Sat), matching the
 // MenuItem.AvailableDays weekly-menu schedule convention. Used to surface only
 // today's scheduled dishes on the menu + at order creation.
-func TodayWeekday() int {
-	return int(CapacityDay(time.Now()).Weekday())
+func TodayWeekday(locations ...*time.Location) int {
+	return int(CapacityDay(time.Now(), locations...).Weekday())
 }
 
 // MenuScheduleClause returns the SQL predicate + arg that limits a menu-item
@@ -135,13 +140,14 @@ func ParseCutoff(s string) (int, int, bool) {
 
 // IsPastCutoff reports whether `now` is at/after today's "HH:MM" cutoff in IST.
 // A blank/invalid cutoff is never past (returns false). Pure for testing.
-func IsPastCutoff(cutoff string, now time.Time) bool {
+func IsPastCutoff(cutoff string, now time.Time, locations ...*time.Location) bool {
+	loc := schedulingLocation(locations)
 	h, m, ok := ParseCutoff(cutoff)
 	if !ok {
 		return false
 	}
-	ist := now.In(istLoc)
-	deadline := time.Date(ist.Year(), ist.Month(), ist.Day(), h, m, 0, 0, istLoc)
+	ist := now.In(loc)
+	deadline := time.Date(ist.Year(), ist.Month(), ist.Day(), h, m, 0, 0, loc)
 	return !ist.Before(deadline)
 }
 
@@ -149,7 +155,7 @@ func IsPastCutoff(cutoff string, now time.Time) bool {
 // cutoffs enabled and `now` is past BOTH the lunch and dinner cutoffs (whichever
 // are set). Used to auto-close à-la-carte ordering. A meal with no cutoff doesn't
 // gate the close. Returns false when cutoffs are disabled or none are set.
-func IsPastDailyClose(s *models.ChefCapacitySettings, now time.Time) bool {
+func IsPastDailyClose(s *models.ChefCapacitySettings, now time.Time, locations ...*time.Location) bool {
 	if s == nil || !s.CutoffEnabled {
 		return false
 	}
@@ -158,10 +164,10 @@ func IsPastDailyClose(s *models.ChefCapacitySettings, now time.Time) bool {
 	if !lunchOK && !dinnerOK {
 		return false
 	}
-	if lunchOK && !IsPastCutoff(s.LunchCutoff, now) {
+	if lunchOK && !IsPastCutoff(s.LunchCutoff, now, locations...) {
 		return false
 	}
-	if dinnerOK && !IsPastCutoff(s.DinnerCutoff, now) {
+	if dinnerOK && !IsPastCutoff(s.DinnerCutoff, now, locations...) {
 		return false
 	}
 	return true
@@ -169,15 +175,15 @@ func IsPastDailyClose(s *models.ChefCapacitySettings, now time.Time) bool {
 
 // IsPastSlotCutoff reports whether a meal slot's cutoff has passed (for meal-plan
 // per-slot enforcement). slot is "lunch" or "dinner".
-func IsPastSlotCutoff(s *models.ChefCapacitySettings, slot string, now time.Time) bool {
+func IsPastSlotCutoff(s *models.ChefCapacitySettings, slot string, now time.Time, locations ...*time.Location) bool {
 	if s == nil || !s.CutoffEnabled {
 		return false
 	}
 	switch slot {
 	case "lunch":
-		return IsPastCutoff(s.LunchCutoff, now)
+		return IsPastCutoff(s.LunchCutoff, now, locations...)
 	case "dinner":
-		return IsPastCutoff(s.DinnerCutoff, now)
+		return IsPastCutoff(s.DinnerCutoff, now, locations...)
 	}
 	return false
 }
@@ -271,33 +277,35 @@ func slotCutoff(s *models.ChefCapacitySettings, slot string) string {
 }
 
 // istDateAt builds the IST instant for an IST calendar day at "HH:MM".
-func istDateAt(day time.Time, hhmm string) time.Time {
+func slotDateAt(day time.Time, hhmm string, loc *time.Location) time.Time {
 	h, m, ok := ParseCutoff(hhmm)
 	if !ok {
 		h, m = 0, 0
 	}
-	ist := day.In(istLoc)
-	return time.Date(ist.Year(), ist.Month(), ist.Day(), h, m, 0, 0, istLoc)
+	ist := day.In(loc)
+	return time.Date(ist.Year(), ist.Month(), ist.Day(), h, m, 0, 0, loc)
 }
 
 // ParseSlotDateIST parses a "YYYY-MM-DD" string into that IST calendar day
 // (midnight). Empty → today IST. ok=false on a malformed string.
-func ParseSlotDateIST(s string, now time.Time) (time.Time, bool) {
+func ParseSlotDateIST(s string, now time.Time, locations ...*time.Location) (time.Time, bool) {
+	loc := schedulingLocation(locations)
 	if s == "" {
-		return CapacityDay(now), true
+		return CapacityDay(now, loc), true
 	}
-	t, err := time.ParseInLocation("2006-01-02", s, istLoc)
+	t, err := time.ParseInLocation("2006-01-02", s, loc)
 	if err != nil {
 		return time.Time{}, false
 	}
-	return CapacityDay(t), true
+	return CapacityDay(t, loc), true
 }
 
 // slotOpenForDay reports whether a slot can still be ordered for the given IST
 // delivery day: future days are always open; today is open only while `now` is
 // before the slot's cutoff (if set) AND before the slot's window end.
-func slotOpenForDay(s *models.ChefCapacitySettings, slot string, day, now time.Time) bool {
-	today := CapacityDay(now)
+func slotOpenForDay(s *models.ChefCapacitySettings, slot string, day, now time.Time, locations ...*time.Location) bool {
+	loc := schedulingLocation(locations)
+	today := CapacityDay(now, loc)
 	if day.After(today) {
 		return true
 	}
@@ -305,12 +313,12 @@ func slotOpenForDay(s *models.ChefCapacitySettings, slot string, day, now time.T
 		return false
 	}
 	// Same IST day — gate on cutoff then on the window end.
-	if IsPastCutoff(slotCutoff(s, slot), now) {
+	if IsPastCutoff(slotCutoff(s, slot), now, loc) {
 		return false
 	}
 	_, end, _ := SlotWindow(s, slot)
 	if _, _, ok := ParseCutoff(end); ok {
-		return now.In(istLoc).Before(istDateAt(day, end))
+		return now.In(loc).Before(slotDateAt(day, end, loc))
 	}
 	return true
 }
@@ -321,7 +329,8 @@ func slotOpenForDay(s *models.ChefCapacitySettings, slot string, day, now time.T
 // "YYYY-MM-DD" (empty = today). Does not touch capacity — the caller reserves
 // inside its transaction. Returns ErrSlotNotOffered / ErrSlotDateInvalid /
 // ErrSlotClosed.
-func ResolveSlotSchedule(s *models.ChefCapacitySettings, slot, dateStr string, now time.Time) (scheduledFor, day time.Time, err error) {
+func ResolveSlotSchedule(s *models.ChefCapacitySettings, slot, dateStr string, now time.Time, locations ...*time.Location) (scheduledFor, day time.Time, err error) {
+	loc := schedulingLocation(locations)
 	if !IsValidSlot(slot) {
 		return time.Time{}, time.Time{}, ErrSlotNotOffered
 	}
@@ -329,19 +338,19 @@ func ResolveSlotSchedule(s *models.ChefCapacitySettings, slot, dateStr string, n
 	if !s.SlotsEnabled || !ok {
 		return time.Time{}, time.Time{}, ErrSlotNotOffered
 	}
-	day, parsed := ParseSlotDateIST(dateStr, now)
+	day, parsed := ParseSlotDateIST(dateStr, now, loc)
 	if !parsed {
 		return time.Time{}, time.Time{}, ErrSlotDateInvalid
 	}
-	today := CapacityDay(now)
+	today := CapacityDay(now, loc)
 	maxDay := today.AddDate(0, 0, slotMaxHorizonDays)
 	if day.Before(today) || day.After(maxDay) {
 		return time.Time{}, time.Time{}, ErrSlotDateInvalid
 	}
-	if !slotOpenForDay(s, slot, day, now) {
+	if !slotOpenForDay(s, slot, day, now, loc) {
 		return time.Time{}, time.Time{}, ErrSlotClosed
 	}
-	return istDateAt(day, start), day, nil
+	return slotDateAt(day, start, loc), day, nil
 }
 
 // ReserveSlot atomically reserves one (or qty) booking for a chef's slot on the
@@ -426,12 +435,13 @@ type SlotAvailability struct {
 // BuildSlotAvailability enumerates a chef's offered slots across today..+horizon
 // with per-day remaining capacity and open/closed state. Empty when the chef
 // hasn't enabled scheduled slots. `now` is injected for testability.
-func BuildSlotAvailability(s *models.ChefCapacitySettings, chefID uuid.UUID, now time.Time) []SlotAvailability {
+func BuildSlotAvailability(s *models.ChefCapacitySettings, chefID uuid.UUID, now time.Time, locations ...*time.Location) []SlotAvailability {
+	loc := schedulingLocation(locations)
 	out := []SlotAvailability{}
 	if s == nil || !s.SlotsEnabled {
 		return out
 	}
-	today := CapacityDay(now)
+	today := CapacityDay(now, loc)
 	labels := map[string]string{SlotLunch: "Lunch", SlotDinner: "Dinner"}
 	for d := 0; d <= slotMaxHorizonDays; d++ {
 		day := today.AddDate(0, 0, d)
@@ -440,7 +450,7 @@ func BuildSlotAvailability(s *models.ChefCapacitySettings, chefID uuid.UUID, now
 			if !ok {
 				continue
 			}
-			open := slotOpenForDay(s, slot, day, now)
+			open := slotOpenForDay(s, slot, day, now, loc)
 			rem, full := SlotRemaining(chefID, slot, SlotCapacity(s, slot), day)
 			window := start
 			if end != "" {
@@ -456,7 +466,7 @@ func BuildSlotAvailability(s *models.ChefCapacitySettings, chefID uuid.UUID, now
 				Cutoff:       slotCutoff(s, slot),
 				Remaining:    rem,
 				Available:    open && !full,
-				ScheduledFor: istDateAt(day, start),
+				ScheduledFor: slotDateAt(day, start, loc),
 			})
 		}
 	}

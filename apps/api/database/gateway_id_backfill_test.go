@@ -18,7 +18,7 @@ func TestMigrateGatewayIDColumns_CopiesThenDropsWhenBothExist(t *testing.T) {
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	require.NoError(t, err)
 	// The shape AutoMigrate actually left in production: both columns, ids in the old one.
-	require.NoError(t, db.Exec(`CREATE TABLE orders (
+	require.NoError(t, db.Exec(`CREATE TABLE orders (timezone text DEFAULT '',
 		id TEXT PRIMARY KEY,
 		razorpay_order_id TEXT DEFAULT '', razorpay_payment_id TEXT DEFAULT '',
 		gateway_order_id TEXT DEFAULT '', gateway_payment_id TEXT DEFAULT '')`).Error)
@@ -60,7 +60,7 @@ func TestMigrateGatewayIDColumns_RenamesWhenTargetAbsent(t *testing.T) {
 func TestMigrateGatewayIDColumns_IsIdempotent(t *testing.T) {
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	require.NoError(t, err)
-	require.NoError(t, db.Exec(`CREATE TABLE orders (id TEXT PRIMARY KEY,
+	require.NoError(t, db.Exec(`CREATE TABLE orders (timezone text DEFAULT '', id TEXT PRIMARY KEY,
 		razorpay_order_id TEXT DEFAULT '', gateway_order_id TEXT DEFAULT '')`).Error)
 	require.NoError(t, db.Exec(`INSERT INTO orders (id, razorpay_order_id) VALUES ('a','cf_1')`).Error)
 
@@ -78,7 +78,7 @@ func TestMigrateGatewayIDColumns_IsIdempotent(t *testing.T) {
 func TestMigrateGatewayIDColumns_NeverOverwritesANewerID(t *testing.T) {
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	require.NoError(t, err)
-	require.NoError(t, db.Exec(`CREATE TABLE orders (id TEXT PRIMARY KEY,
+	require.NoError(t, db.Exec(`CREATE TABLE orders (timezone text DEFAULT '', id TEXT PRIMARY KEY,
 		razorpay_order_id TEXT DEFAULT '', gateway_order_id TEXT DEFAULT '')`).Error)
 	// An order minted AFTER the new image rolled: the new column is authoritative.
 	require.NoError(t, db.Exec(`INSERT INTO orders (id, razorpay_order_id, gateway_order_id)

@@ -44,7 +44,7 @@ func setupPayDB(t *testing.T) *gorm.DB {
 		phone TEXT DEFAULT '', role TEXT DEFAULT 'customer', is_active INTEGER DEFAULT 1,
 		created_at DATETIME, updated_at DATETIME, deleted_at DATETIME
 	)`).Error)
-	require.NoError(t, db.Exec(`CREATE TABLE chef_profiles (mode text DEFAULT 'live', first_live_at datetime, active_test_session_id text, address_line1_enc text DEFAULT '', address_line2_enc text DEFAULT '', 
+	require.NoError(t, db.Exec(`CREATE TABLE chef_profiles (timezone text DEFAULT '', mode text DEFAULT 'live', first_live_at datetime, active_test_session_id text, address_line1_enc text DEFAULT '', address_line2_enc text DEFAULT '',
 		id TEXT PRIMARY KEY, user_id TEXT, business_name TEXT DEFAULT '',
 		payment_provider TEXT DEFAULT 'cashfree', stripe_account_id TEXT DEFAULT '', stripe_charges_enabled INTEGER DEFAULT 0,
 		payout_country TEXT DEFAULT 'IN', payout_method TEXT DEFAULT '',
@@ -52,7 +52,7 @@ func setupPayDB(t *testing.T) *gorm.DB {
 	cashfree_test_vendor_id TEXT DEFAULT '', cashfree_test_vendor_status TEXT DEFAULT '',
 		created_at DATETIME, updated_at DATETIME
 	)`).Error)
-	require.NoError(t, db.Exec(`CREATE TABLE orders (mode text DEFAULT 'live', test_session_id text, cloned_from_id text, delivery_address_line1_enc text DEFAULT '', delivery_address_line2_enc text DEFAULT '', 
+	require.NoError(t, db.Exec(`CREATE TABLE orders (timezone text DEFAULT '', mode text DEFAULT 'live', test_session_id text, cloned_from_id text, delivery_address_line1_enc text DEFAULT '', delivery_address_line2_enc text DEFAULT '',
 		id TEXT PRIMARY KEY, order_number TEXT, customer_id TEXT, chef_id TEXT, delivery_id TEXT,
 		status TEXT DEFAULT 'pending', payment_status TEXT DEFAULT 'pending',
 		payment_method TEXT DEFAULT '', payment_provider TEXT DEFAULT 'cashfree',
@@ -83,7 +83,7 @@ func setupPayDB(t *testing.T) *gorm.DB {
 		id TEXT PRIMARY KEY, order_id TEXT, delivery_partner_id TEXT, status TEXT DEFAULT 'pending',
 		created_at DATETIME, updated_at DATETIME
 	)`).Error)
-	require.NoError(t, db.Exec(`CREATE TABLE delivery_partners (emergency_contact_enc text DEFAULT '', emergency_phone_enc text DEFAULT '', emergency_phone_bidx text DEFAULT '', 
+	require.NoError(t, db.Exec(`CREATE TABLE delivery_partners (state text DEFAULT '', timezone text DEFAULT '', emergency_contact_enc text DEFAULT '', emergency_phone_enc text DEFAULT '', emergency_phone_bidx text DEFAULT '',
 		id TEXT PRIMARY KEY, user_id TEXT, created_at DATETIME, updated_at DATETIME
 	)`).Error)
 	// #394: InitiateRefund now checks whether the order is refund-managed by a typed

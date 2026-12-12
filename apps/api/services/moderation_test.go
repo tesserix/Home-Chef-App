@@ -50,7 +50,7 @@ func setupModerationDB(t *testing.T) *gorm.DB {
 			is_hidden numeric DEFAULT 0, hidden_reason text,
 			mode text DEFAULT 'live', test_session_id text, cloned_from_id text,
 			created_at datetime, updated_at datetime, deleted_at datetime)`,
-		`CREATE TABLE chef_profiles (id text PRIMARY KEY, user_id text)`,
+		`CREATE TABLE chef_profiles (timezone text DEFAULT '', id text PRIMARY KEY, user_id text)`,
 	} {
 		require.NoError(t, db.Exec(stmt).Error)
 	}

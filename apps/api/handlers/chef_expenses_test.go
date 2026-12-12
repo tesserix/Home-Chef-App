@@ -33,7 +33,7 @@ func setupExpenseDB(t *testing.T) *gorm.DB {
 	})
 	require.NoError(t, err)
 	require.NoError(t, db.Exec(`
-		CREATE TABLE chef_profiles (
+		CREATE TABLE chef_profiles (timezone text DEFAULT '',
 			id            TEXT PRIMARY KEY,
 			user_id       TEXT NOT NULL,
 			business_name TEXT,
@@ -62,7 +62,7 @@ func setupExpenseDB(t *testing.T) *gorm.DB {
 		)
 	`).Error)
 	require.NoError(t, db.Exec(`
-		CREATE TABLE orders (
+		CREATE TABLE orders (timezone text DEFAULT '',
 			id                     TEXT PRIMARY KEY,
 			order_number           TEXT,
 			chef_id                TEXT,

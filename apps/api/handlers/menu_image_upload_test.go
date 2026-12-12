@@ -24,7 +24,7 @@ import (
 	"github.com/homechef/api/database"
 )
 
-const menuImgChefDDL = `CREATE TABLE chef_profiles (mode text DEFAULT 'live', first_live_at datetime, active_test_session_id text, 
+const menuImgChefDDL = `CREATE TABLE chef_profiles (timezone text DEFAULT '', mode text DEFAULT 'live', first_live_at datetime, active_test_session_id text,
 	id text PRIMARY KEY, user_id text, business_name text,
 	is_active integer DEFAULT 1, created_at datetime, updated_at datetime,
 	deleted_at datetime

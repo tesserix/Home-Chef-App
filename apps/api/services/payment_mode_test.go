@@ -19,7 +19,7 @@ func setupPaymentModeDB(t *testing.T) *gorm.DB {
 		Logger: gormlogger.Default.LogMode(gormlogger.Silent),
 	})
 	require.NoError(t, err)
-	require.NoError(t, db.Exec(`CREATE TABLE chef_profiles (id TEXT PRIMARY KEY, user_id TEXT,
+	require.NoError(t, db.Exec(`CREATE TABLE chef_profiles (timezone text DEFAULT '', id TEXT PRIMARY KEY, user_id TEXT,
 		mode TEXT DEFAULT 'live', first_live_at DATETIME, active_test_session_id TEXT,
 		is_verified BOOLEAN DEFAULT 0, is_active BOOLEAN DEFAULT 1,
 		created_at DATETIME, updated_at DATETIME)`).Error)

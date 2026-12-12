@@ -18,7 +18,14 @@ type FiscalCalendar struct {
 }
 
 // FiscalCalendarFor returns the kitchen country's tax year, India when unknown.
-func FiscalCalendarFor(country string) FiscalCalendar {
+func FiscalCalendarFor(country string, timezones ...string) FiscalCalendar {
+	if len(timezones) > 0 && timezones[0] != "" {
+		if loc, err := time.LoadLocation(timezones[0]); err == nil {
+			cal := FiscalCalendarFor(country)
+			cal.Loc = loc
+			return cal
+		}
+	}
 	switch strings.ToUpper(strings.TrimSpace(country)) {
 	case "AU":
 		return FiscalCalendar{Loc: mustLoadLocation("Australia/Sydney"), StartMonth: time.July}

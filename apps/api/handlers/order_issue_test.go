@@ -33,7 +33,7 @@ func setupOrderIssueHandlerDB(t *testing.T) *gorm.DB {
 			reason TEXT, description TEXT, photo_urls TEXT, affected_item_ids TEXT,
 			requested_amount REAL DEFAULT 0, refund_amount REAL DEFAULT 0, status TEXT DEFAULT 'pending',
 			resolved_by TEXT, resolved_at DATETIME, refund_txn_id TEXT, created_at DATETIME, updated_at DATETIME)`,
-		`CREATE TABLE orders (mode text DEFAULT 'live', test_session_id text, cloned_from_id text, delivery_address_line1_enc text DEFAULT '', delivery_address_line2_enc text DEFAULT '', id TEXT PRIMARY KEY, customer_id TEXT, chef_id TEXT, payment_status TEXT,
+		`CREATE TABLE orders (timezone text DEFAULT '', mode text DEFAULT 'live', test_session_id text, cloned_from_id text, delivery_address_line1_enc text DEFAULT '', delivery_address_line2_enc text DEFAULT '', id TEXT PRIMARY KEY, customer_id TEXT, chef_id TEXT, payment_status TEXT,
 			status TEXT, subtotal REAL, tax REAL, total REAL, refund_amount REAL DEFAULT 0,
 			refund_reason TEXT, refund_initiated_by TEXT, refunded_at DATETIME, delivered_at DATETIME,
 			payout_hold_status TEXT DEFAULT '', customer_confirmed_at DATETIME, created_at DATETIME,
@@ -41,7 +41,7 @@ func setupOrderIssueHandlerDB(t *testing.T) *gorm.DB {
 		`CREATE TABLE order_items (mode text DEFAULT 'live', test_session_id text, cloned_from_id text, id TEXT PRIMARY KEY, order_id TEXT, name TEXT, price REAL, quantity INTEGER,
 			subtotal REAL, is_cancelled BOOLEAN DEFAULT 0, refund_amount REAL DEFAULT 0,
 			created_at DATETIME, updated_at DATETIME, deleted_at DATETIME)`,
-		`CREATE TABLE chef_profiles (mode text DEFAULT 'live', first_live_at datetime, active_test_session_id text, address_line1_enc text DEFAULT '', address_line2_enc text DEFAULT '', id TEXT PRIMARY KEY, user_id TEXT, issue_count INTEGER DEFAULT 0, deleted_at DATETIME)`,
+		`CREATE TABLE chef_profiles (timezone text DEFAULT '', mode text DEFAULT 'live', first_live_at datetime, active_test_session_id text, address_line1_enc text DEFAULT '', address_line2_enc text DEFAULT '', id TEXT PRIMARY KEY, user_id TEXT, issue_count INTEGER DEFAULT 0, deleted_at DATETIME)`,
 		// #498: AdminRejectIssue now fans the disputed-hold clear out to any meal-plan-day
 		// / group-order linked to the order, so those tables must exist (empty here).
 		`CREATE TABLE meal_plan_days (mode text DEFAULT 'live', test_session_id text, cloned_from_id text, id TEXT PRIMARY KEY, meal_plan_id TEXT, order_id TEXT, status TEXT,

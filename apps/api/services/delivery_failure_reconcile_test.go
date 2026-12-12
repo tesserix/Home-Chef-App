@@ -31,7 +31,7 @@ func setupDeliveryReconcileDB(t *testing.T) *gorm.DB {
 	for _, s := range []string{
 		`CREATE TABLE deliveries (rider_name_enc text DEFAULT '', rider_phone_enc text DEFAULT '', id TEXT PRIMARY KEY, order_id TEXT, status TEXT DEFAULT 'pending',
 			failure_reason TEXT DEFAULT '', attempt_number INTEGER DEFAULT 1, updated_at DATETIME, created_at DATETIME)`,
-		`CREATE TABLE orders (mode text DEFAULT 'live', test_session_id text, cloned_from_id text, delivery_address_line1_enc text DEFAULT '', delivery_address_line2_enc text DEFAULT '', id TEXT PRIMARY KEY, order_number TEXT DEFAULT '', customer_id TEXT,
+		`CREATE TABLE orders (timezone text DEFAULT '', mode text DEFAULT 'live', test_session_id text, cloned_from_id text, delivery_address_line1_enc text DEFAULT '', delivery_address_line2_enc text DEFAULT '', id TEXT PRIMARY KEY, order_number TEXT DEFAULT '', customer_id TEXT,
 			chef_id TEXT, status TEXT, gateway_order_id TEXT DEFAULT '', total REAL DEFAULT 0,
 			payout_hold_status TEXT DEFAULT '', refund_amount REAL DEFAULT 0, delivery_id TEXT,
 			created_at DATETIME, updated_at DATETIME, deleted_at DATETIME)`,

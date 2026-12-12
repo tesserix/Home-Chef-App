@@ -655,7 +655,7 @@ func (h *PaymentHandler) InitiateRefund(c *gin.Context) {
 		order.Status != models.OrderStatusDelivered &&
 		order.Status != models.OrderStatusCancelled &&
 		order.Status != models.OrderStatusRefunded
-	refundCapDay := services.CapacityDay(order.CreatedAt)
+	refundCapDay := services.CapacityDay(order.CreatedAt, services.OrderLocation(&order))
 	releaseRefundCapacity := func(tx *gorm.DB) error {
 		if !releaseCapOnRefund {
 			return nil
@@ -672,7 +672,7 @@ func (h *PaymentHandler) InitiateRefund(c *gin.Context) {
 		// Release the scheduled delivery-slot booking too (#51), keyed to the
 		// order's scheduled delivery day.
 		if order.DeliverySlot != "" && order.ScheduledFor != nil {
-			if err := services.ReleaseSlot(tx, order.ChefID, order.DeliverySlot, 1, services.CapacityDay(*order.ScheduledFor)); err != nil {
+			if err := services.ReleaseSlot(tx, order.ChefID, order.DeliverySlot, 1, services.CapacityDay(*order.ScheduledFor, services.OrderLocation(&order))); err != nil {
 				return err
 			}
 		}

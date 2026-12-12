@@ -124,9 +124,9 @@ func atLocalTime(day time.Time, hhmm string, loc *time.Location) (time.Time, boo
 // to the platform default, because "no deadline" means the customer's money sits
 // captured forever, which is the hole this closes.
 func ResolveAcceptDeadline(db *gorm.DB, order *models.Order) AcceptDeadline {
-	var chef struct{ PayoutCountry string }
-	db.Table("chef_profiles").Select("payout_country").Where("id = ?", order.ChefID).Take(&chef)
-	loc := FiscalCalendarFor(chef.PayoutCountry).Loc
+	var chef models.ChefProfile
+	db.Table("chef_profiles").Select("payout_country", "timezone").Where("id = ?", order.ChefID).Take(&chef)
+	loc := KitchenLocation(&chef)
 	slot := inferSlot(order, loc)
 	day := serviceDay(order, loc)
 

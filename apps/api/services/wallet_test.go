@@ -171,7 +171,7 @@ func TestListWalletTxns_NewestFirst(t *testing.T) {
 
 func TestWallet_RefusesOrdersInAnotherCurrency(t *testing.T) {
 	db := setupWalletDB(t)
-	if err := db.Exec(`CREATE TABLE orders (id text PRIMARY KEY, mode text DEFAULT 'live', currency text DEFAULT 'INR', deleted_at datetime)`).Error; err != nil {
+	if err := db.Exec(`CREATE TABLE orders (timezone text DEFAULT '', id text PRIMARY KEY, mode text DEFAULT 'live', currency text DEFAULT 'INR', deleted_at datetime)`).Error; err != nil {
 		t.Fatal(err)
 	}
 	uid, audOrder, inrOrder := uuid.New(), uuid.New(), uuid.New()

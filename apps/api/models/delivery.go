@@ -88,6 +88,8 @@ type DeliveryPartner struct {
 	RejectionReason    string             `gorm:"" json:"rejectionReason,omitempty"`
 
 	// Personal details
+	State            string `gorm:"type:text" json:"state"`
+	Timezone         string `gorm:"type:varchar(64)" json:"timezone"`
 	City             string `gorm:"" json:"city"`
 	EmergencyContact string `gorm:"" json:"emergencyContact"`
 	EmergencyPhone   string `gorm:"" json:"emergencyPhone"`
@@ -413,6 +415,10 @@ type DeliveryPartnerDetailResponse struct {
 	Documents          []PartnerDocumentResponse `json:"documents,omitempty"`
 
 	// Onboarding fields
+	State               string `json:"state"`
+	Timezone            string `json:"timezone"`
+	PayoutCountry       string `json:"payoutCountry"`
+	PaymentProvider     string `json:"paymentProvider"`
 	City                string `json:"city,omitempty"`
 	EmergencyContact    string `json:"emergencyContact,omitempty"`
 	EmergencyPhone      string `json:"emergencyPhone,omitempty"`
@@ -429,33 +435,34 @@ type DeliveryPartnerDetailResponse struct {
 
 func (p *DeliveryPartner) ToDetailResponse() DeliveryPartnerDetailResponse {
 	resp := DeliveryPartnerDetailResponse{
-		ID:                  p.ID,
-		UserID:              p.UserID,
-		VehicleType:         p.VehicleType,
-		VehicleNumber:       p.VehicleNumber,
-		LicenseNumber:       p.LicenseNumber,
-		IsVerified:          p.IsVerified,
-		VerifiedAt:          p.VerifiedAt,
-		IsActive:            p.IsActive,
-		IsOnline:            p.IsOnline,
-		CurrentLatitude:     p.CurrentLatitude,
-		CurrentLongitude:    p.CurrentLongitude,
-		Rating:              p.Rating,
-		TotalDeliveries:     p.TotalDeliveries,
-		TotalReviews:        p.TotalReviews,
-		CreatedAt:           p.CreatedAt,
-		AgentType:           p.AgentType,
-		EmployeeID:          p.EmployeeID,
-		MaxConcurrent:       p.MaxConcurrent,
-		AcceptanceRate:      p.AcceptanceRate,
-		OnTimeRate:          p.OnTimeRate,
-		CSATScore:           p.CSATScore,
-		OfferedCount:        p.OfferedCount,
-		AcceptedCount:       p.AcceptedCount,
-		CompletedOnTime:     p.CompletedOnTime,
-		VerificationStatus:  p.VerificationStatus,
-		RejectionReason:     p.RejectionReason,
-		City:                p.City,
+		ID:                 p.ID,
+		UserID:             p.UserID,
+		VehicleType:        p.VehicleType,
+		VehicleNumber:      p.VehicleNumber,
+		LicenseNumber:      p.LicenseNumber,
+		IsVerified:         p.IsVerified,
+		VerifiedAt:         p.VerifiedAt,
+		IsActive:           p.IsActive,
+		IsOnline:           p.IsOnline,
+		CurrentLatitude:    p.CurrentLatitude,
+		CurrentLongitude:   p.CurrentLongitude,
+		Rating:             p.Rating,
+		TotalDeliveries:    p.TotalDeliveries,
+		TotalReviews:       p.TotalReviews,
+		CreatedAt:          p.CreatedAt,
+		AgentType:          p.AgentType,
+		EmployeeID:         p.EmployeeID,
+		MaxConcurrent:      p.MaxConcurrent,
+		AcceptanceRate:     p.AcceptanceRate,
+		OnTimeRate:         p.OnTimeRate,
+		CSATScore:          p.CSATScore,
+		OfferedCount:       p.OfferedCount,
+		AcceptedCount:      p.AcceptedCount,
+		CompletedOnTime:    p.CompletedOnTime,
+		VerificationStatus: p.VerificationStatus,
+		RejectionReason:    p.RejectionReason,
+		City:               p.City,
+		State:              p.State, Timezone: p.Timezone, PayoutCountry: p.PayoutCountry, PaymentProvider: p.PaymentProvider,
 		EmergencyContact:    p.EmergencyContact,
 		EmergencyPhone:      p.EmergencyPhone,
 		VehicleMake:         p.VehicleMake,

@@ -118,7 +118,7 @@ func (h *OrderHandler) ReorderOrder(c *gin.Context) {
 		return
 	}
 
-	day := services.CapacityDay(time.Now())
+	day := services.CapacityDay(time.Now(), services.KitchenLocation(&chef))
 	items := make([]ReorderItemResponse, 0, len(order.Items))
 	for _, oi := range order.Items {
 		// Per-line cancellations were never delivered — don't reorder them.

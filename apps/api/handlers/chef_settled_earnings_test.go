@@ -31,7 +31,7 @@ func setupSettledEarningsDB(t *testing.T) (*gorm.DB, models.ChefProfile) {
 	t.Helper()
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	require.NoError(t, err)
-	require.NoError(t, db.Exec(`CREATE TABLE orders (currency TEXT DEFAULT 'INR', tax_inclusive BOOLEAN DEFAULT false, id TEXT PRIMARY KEY, order_number TEXT,
+	require.NoError(t, db.Exec(`CREATE TABLE orders (timezone text DEFAULT '', currency TEXT DEFAULT 'INR', tax_inclusive BOOLEAN DEFAULT false, id TEXT PRIMARY KEY, order_number TEXT,
 		chef_id TEXT, status TEXT, mode TEXT DEFAULT 'live',
 		subtotal REAL DEFAULT 0, tax REAL DEFAULT 0, tax_food REAL DEFAULT 0,
 		tax_service REAL DEFAULT 0, chef_funded_discount REAL DEFAULT 0,
@@ -41,7 +41,7 @@ func setupSettledEarningsDB(t *testing.T) (*gorm.DB, models.ChefProfile) {
 		payout_hold_status TEXT, gateway_split_paise INTEGER DEFAULT 0,
 		created_at DATETIME, delivered_at DATETIME,
 		refunded_at DATETIME, deleted_at DATETIME)`).Error)
-	require.NoError(t, db.Exec(`CREATE TABLE chef_profiles (id TEXT PRIMARY KEY, mode TEXT)`).Error)
+	require.NoError(t, db.Exec(`CREATE TABLE chef_profiles (timezone text DEFAULT '', id TEXT PRIMARY KEY, mode TEXT)`).Error)
 	require.NoError(t, db.Exec(`CREATE TABLE chef_penalties (id TEXT PRIMARY KEY, chef_id TEXT,
 		user_id TEXT, kind TEXT, status TEXT, source_key TEXT, order_id TEXT, reference TEXT,
 		currency TEXT, basis_amount REAL, rate_percent REAL, amount REAL,

@@ -36,7 +36,7 @@ func setupProviderFailureDB(t *testing.T) *gorm.DB {
 			failure_reason TEXT DEFAULT '', external_tracking_url TEXT DEFAULT '', provider_status TEXT DEFAULT '',
 			rider_name TEXT DEFAULT '', rider_phone TEXT DEFAULT '', rider_latitude REAL DEFAULT 0,
 			rider_longitude REAL DEFAULT 0, assigned_at DATETIME, created_at DATETIME, updated_at DATETIME)`,
-		`CREATE TABLE orders (mode text DEFAULT 'live', test_session_id text, cloned_from_id text, delivery_address_line1_enc text DEFAULT '', delivery_address_line2_enc text DEFAULT '', id TEXT PRIMARY KEY, order_number TEXT DEFAULT '', customer_id TEXT,
+		`CREATE TABLE orders (timezone text DEFAULT '', mode text DEFAULT 'live', test_session_id text, cloned_from_id text, delivery_address_line1_enc text DEFAULT '', delivery_address_line2_enc text DEFAULT '', id TEXT PRIMARY KEY, order_number TEXT DEFAULT '', customer_id TEXT,
 			chef_id TEXT, status TEXT, gateway_order_id TEXT DEFAULT '', total REAL DEFAULT 0,
 			payout_hold_status TEXT DEFAULT '', delivery_id TEXT, refund_amount REAL DEFAULT 0,
 			created_at DATETIME, updated_at DATETIME, deleted_at DATETIME)`,

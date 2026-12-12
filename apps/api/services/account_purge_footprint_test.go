@@ -74,7 +74,7 @@ func TestPurge_ScrubsOrderAddressButKeepsTheRecord(t *testing.T) {
 	// Replace the fixture's minimal orders table with one that carries the PII
 	// columns the scrub targets — the whole point of this test.
 	require.NoError(t, db.Exec(`DROP TABLE IF EXISTS orders`).Error)
-	require.NoError(t, db.Exec(`CREATE TABLE orders (id TEXT PRIMARY KEY, customer_id TEXT,
+	require.NoError(t, db.Exec(`CREATE TABLE orders (timezone text DEFAULT '', id TEXT PRIMARY KEY, customer_id TEXT,
 		chef_id TEXT, status TEXT DEFAULT 'delivered', mode TEXT DEFAULT 'live',
 		deleted_at DATETIME,
 		total REAL DEFAULT 0, delivery_address_line1 TEXT, delivery_address_line2 TEXT,

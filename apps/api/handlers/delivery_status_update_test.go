@@ -40,7 +40,7 @@ func setupDeliveryStatusDB(t *testing.T) *gorm.DB {
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{Logger: gormlogger.Default.LogMode(gormlogger.Silent)})
 	require.NoError(t, err)
 
-	require.NoError(t, db.Exec(`CREATE TABLE delivery_partners (emergency_contact_enc text DEFAULT '', emergency_phone_enc text DEFAULT '', emergency_phone_bidx text DEFAULT '', 
+	require.NoError(t, db.Exec(`CREATE TABLE delivery_partners (state text DEFAULT '', timezone text DEFAULT '', emergency_contact_enc text DEFAULT '', emergency_phone_enc text DEFAULT '', emergency_phone_bidx text DEFAULT '',
 		id TEXT PRIMARY KEY, user_id TEXT, total_deliveries INTEGER DEFAULT 0,
 		current_latitude REAL DEFAULT 0, current_longitude REAL DEFAULT 0,
 		stripe_account_id TEXT DEFAULT '', stripe_payouts_enabled INTEGER DEFAULT 0,
@@ -64,7 +64,7 @@ func setupDeliveryStatusDB(t *testing.T) *gorm.DB {
 		cancelled_at DATETIME, cancel_reason TEXT DEFAULT '',
 		created_at DATETIME, updated_at DATETIME
 	)`).Error)
-	require.NoError(t, db.Exec(`CREATE TABLE orders (mode text DEFAULT 'live', test_session_id text, cloned_from_id text, delivery_address_line1_enc text DEFAULT '', delivery_address_line2_enc text DEFAULT '', 
+	require.NoError(t, db.Exec(`CREATE TABLE orders (timezone text DEFAULT '', mode text DEFAULT 'live', test_session_id text, cloned_from_id text, delivery_address_line1_enc text DEFAULT '', delivery_address_line2_enc text DEFAULT '',
 		id TEXT PRIMARY KEY, order_number TEXT, customer_id TEXT, chef_id TEXT, delivery_id TEXT,
 		status TEXT DEFAULT 'pending', payment_status TEXT DEFAULT 'pending',
 		subtotal REAL DEFAULT 0, tax REAL DEFAULT 0, total REAL DEFAULT 0,

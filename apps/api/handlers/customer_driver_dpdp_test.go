@@ -180,7 +180,7 @@ func setupDriverDPDPDB(t *testing.T) *gorm.DB {
 	t.Helper()
 	db := setupDPDPDB(t)
 	require.NoError(t, db.Exec(`
-		CREATE TABLE delivery_partners (emergency_contact_enc text DEFAULT '', emergency_phone_enc text DEFAULT '', emergency_phone_bidx text DEFAULT '', 
+		CREATE TABLE delivery_partners (state text DEFAULT '', timezone text DEFAULT '', emergency_contact_enc text DEFAULT '', emergency_phone_enc text DEFAULT '', emergency_phone_bidx text DEFAULT '',
 			id          TEXT PRIMARY KEY,
 			user_id     TEXT NOT NULL,
 			is_online   INTEGER NOT NULL DEFAULT 1,

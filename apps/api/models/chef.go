@@ -157,6 +157,7 @@ type ChefProfile struct {
 	PaymentProvider string `gorm:"type:varchar(20);default:'cashfree'" json:"paymentProvider"`
 	// PayoutCountry is the ISO-3166 alpha-2 country for Stripe Connect
 	// onboarding (US, GB, AE, …). Unused for INR chefs.
+	Timezone      string `gorm:"type:varchar(64)" json:"timezone"`
 	PayoutCountry string `gorm:"type:varchar(2);default:'IN'" json:"payoutCountry"`
 	// StripeChargesEnabled / StripePayoutsEnabled mirror the Connect
 	// account flags — we cache them here so the UI doesn't have to round-
@@ -491,6 +492,7 @@ type ChefProfileResponse struct {
 	SellsBakery         bool                   `json:"sellsBakery"`
 	City                string                 `json:"city"`
 	State               string                 `json:"state"`
+	Timezone            string                 `json:"timezone"`
 	Country             string                 `json:"country"`  // chef's PayoutCountry (ISO alpha-2)
 	Currency            string                 `json:"currency"` // ISO-4217, derived from country
 	Latitude            float64                `json:"latitude"`
@@ -624,6 +626,7 @@ func (c *ChefProfile) ToResponse() ChefProfileResponse {
 		State:                     c.State,
 		Country:                   country,
 		Currency:                  currency,
+		Timezone:                  c.Timezone,
 		Latitude:                  c.Latitude,
 		Longitude:                 c.Longitude,
 		CreatedAt:                 c.CreatedAt,

@@ -18,7 +18,7 @@ import (
 	"github.com/homechef/api/models"
 )
 
-const partitionChefDDL = `CREATE TABLE chef_profiles (
+const partitionChefDDL = `CREATE TABLE chef_profiles (timezone text DEFAULT '',
 	id TEXT PRIMARY KEY, user_id TEXT, business_name TEXT DEFAULT '', mode TEXT DEFAULT 'live',
 	payout_method TEXT DEFAULT '', pan_number TEXT DEFAULT '',
 	cashfree_vendor_id TEXT DEFAULT '', cashfree_vendor_status TEXT DEFAULT '',

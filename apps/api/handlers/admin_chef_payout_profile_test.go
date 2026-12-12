@@ -27,7 +27,7 @@ import (
 	"github.com/homechef/api/services"
 )
 
-const profileChefDDL = `CREATE TABLE chef_profiles (mode text DEFAULT 'live', first_live_at datetime, active_test_session_id text,
+const profileChefDDL = `CREATE TABLE chef_profiles (timezone text DEFAULT '', mode text DEFAULT 'live', first_live_at datetime, active_test_session_id text,
 	address_line1_enc text DEFAULT '', address_line2_enc text DEFAULT '', id TEXT PRIMARY KEY,
 	business_name TEXT DEFAULT '', payout_method TEXT DEFAULT '', payout_auto_release TEXT DEFAULT '', payout_auto_disburse TEXT DEFAULT '',
 	easy_split_mode TEXT DEFAULT '', cashfree_vendor_id TEXT DEFAULT '', cashfree_vendor_status TEXT DEFAULT '',

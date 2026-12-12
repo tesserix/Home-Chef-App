@@ -246,7 +246,7 @@ func TestDeadlineUsesKitchenCountryCalendar(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			db, chefID := setupDeadlineDB(t)
-			require.NoError(t, db.Exec(`CREATE TABLE chef_profiles (id text PRIMARY KEY,payout_country text)`).Error)
+			require.NoError(t, db.Exec(`CREATE TABLE chef_profiles (timezone text DEFAULT '', id text PRIMARY KEY,payout_country text)`).Error)
 			require.NoError(t, db.Exec(`INSERT INTO chef_profiles (id,payout_country) VALUES (?,?)`, chefID, tc.country).Error)
 			loc, err := time.LoadLocation(tc.zone)
 			require.NoError(t, err)

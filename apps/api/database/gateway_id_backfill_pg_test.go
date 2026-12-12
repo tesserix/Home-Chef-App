@@ -24,7 +24,7 @@ func TestMigrateGatewayIDColumns_Postgres(t *testing.T) {
 	require.NoError(t, err)
 
 	require.NoError(t, db.Exec(`DROP TABLE IF EXISTS orders`).Error)
-	require.NoError(t, db.Exec(`CREATE TABLE orders (
+	require.NoError(t, db.Exec(`CREATE TABLE orders (timezone text DEFAULT '',
 		id text PRIMARY KEY,
 		razorpay_order_id text DEFAULT '', razorpay_payment_id text DEFAULT '',
 		gateway_order_id text DEFAULT '', gateway_payment_id text DEFAULT '')`).Error)

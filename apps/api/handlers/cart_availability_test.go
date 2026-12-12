@@ -22,7 +22,7 @@ func TestCartAvailabilityScopesAddressAndRadius(t *testing.T) {
 	database.DB = db
 	t.Cleanup(func() { database.DB = previous })
 	require.NoError(t, db.Exec(`CREATE TABLE addresses (id text, user_id text, country text, latitude real, longitude real)`).Error)
-	require.NoError(t, db.Exec(`CREATE TABLE chef_profiles (id text, mode text, is_active boolean, is_verified boolean, payout_country text, latitude real, longitude real, service_radius real)`).Error)
+	require.NoError(t, db.Exec(`CREATE TABLE chef_profiles (timezone text DEFAULT '', id text, mode text, is_active boolean, is_verified boolean, payout_country text, latitude real, longitude real, service_radius real)`).Error)
 	user, other, address, near, far, overseas := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	require.NoError(t, db.Exec(`INSERT INTO addresses VALUES (?, ?, 'NZ', -36.844, 174.767)`, address, user).Error)
 	for _, row := range []struct {

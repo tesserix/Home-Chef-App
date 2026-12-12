@@ -71,9 +71,6 @@ func runKitchenScheduleScan(ctx context.Context) {
 	}()
 
 	now := time.Now()
-	ist := now.In(scheduleIST)
-	weekday := int(ist.Weekday()) // 0=Sunday .. 6=Saturday (matches ChefSchedule.DayOfWeek)
-	nowMin := ist.Hour()*60 + ist.Minute()
 
 	// Only opted-in, approved, live kitchens are managed.
 	//
@@ -98,16 +95,21 @@ func runKitchenScheduleScan(ctx context.Context) {
 
 	// Today's schedule row per chef.
 	var scheds []models.ChefSchedule
-	database.DB.Where("chef_id IN ? AND day_of_week = ?", ids, weekday).Find(&scheds)
-	byChef := make(map[uuid.UUID]models.ChefSchedule, len(scheds))
+	database.DB.Where("chef_id IN ?", ids).Find(&scheds)
+	byChef := make(map[uuid.UUID]map[int]models.ChefSchedule, len(scheds))
 	for _, s := range scheds {
-		byChef[s.ChefID] = s
+		if byChef[s.ChefID] == nil {
+			byChef[s.ChefID] = map[int]models.ChefSchedule{}
+		}
+		byChef[s.ChefID][s.DayOfWeek] = s
 	}
 
 	var toOpen, toClose []uuid.UUID
 	for _, ch := range chefs {
+		local := now.In(KitchenLocation(&ch))
+		nowMin := local.Hour()*60 + local.Minute()
 		desiredOpen := false
-		if s, ok := byChef[ch.ID]; ok && !s.IsClosed {
+		if s, ok := byChef[ch.ID][int(local.Weekday())]; ok && !s.IsClosed {
 			openMin := scheduleMinutes(s.OpenTime)
 			closeMin := scheduleMinutes(s.CloseTime)
 			if openMin >= 0 && closeMin > openMin && nowMin >= openMin && nowMin < closeMin {

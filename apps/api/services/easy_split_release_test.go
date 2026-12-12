@@ -19,7 +19,7 @@ import (
 	"github.com/homechef/api/models"
 )
 
-const releaseOrderDDL = `CREATE TABLE orders (
+const releaseOrderDDL = `CREATE TABLE orders (timezone text DEFAULT '',
 	id TEXT PRIMARY KEY, order_number TEXT, chef_id TEXT, mode TEXT DEFAULT 'live',
 	payment_provider TEXT DEFAULT '', gateway_order_id TEXT DEFAULT '',
 	subtotal REAL DEFAULT 0, tax REAL DEFAULT 0, chef_tip REAL DEFAULT 0,
@@ -28,7 +28,7 @@ const releaseOrderDDL = `CREATE TABLE orders (
 	gateway_split_paise INTEGER DEFAULT 0,
 	created_at DATETIME, updated_at DATETIME, deleted_at DATETIME)`
 
-const releaseChefDDL = `CREATE TABLE chef_profiles (
+const releaseChefDDL = `CREATE TABLE chef_profiles (timezone text DEFAULT '',
 	id TEXT PRIMARY KEY, user_id TEXT, business_name TEXT DEFAULT '', mode TEXT DEFAULT 'live',
 	payout_method TEXT DEFAULT '', payout_country TEXT DEFAULT 'IN',
 	easy_split_mode TEXT DEFAULT '',

@@ -21,7 +21,7 @@ import (
 
 // The chef row as the sweep sees it: hand DDL, because the model carries
 // postgres-only column defaults that sqlite cannot parse.
-const transitionChefDDL = `CREATE TABLE chef_profiles (
+const transitionChefDDL = `CREATE TABLE chef_profiles (timezone text DEFAULT '',
 	id TEXT PRIMARY KEY, user_id TEXT, business_name TEXT DEFAULT '', mode TEXT DEFAULT 'live',
 	payout_method TEXT DEFAULT '', pan_number TEXT DEFAULT '',
 	cashfree_vendor_id TEXT DEFAULT '', cashfree_vendor_status TEXT DEFAULT '',

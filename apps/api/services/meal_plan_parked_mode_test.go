@@ -75,7 +75,7 @@ func seedParkedPlan(t *testing.T, db *gorm.DB, chefMode string) (chefID, dayID u
 func seedLiveChefRow(t *testing.T, db *gorm.DB, chefID string) {
 	t.Helper()
 	require.NoError(t, db.Exec(
-		`CREATE TABLE IF NOT EXISTS chef_profiles (id TEXT PRIMARY KEY, mode TEXT DEFAULT 'live')`).Error)
+		`CREATE TABLE IF NOT EXISTS chef_profiles (timezone text DEFAULT '', id TEXT PRIMARY KEY, mode TEXT DEFAULT 'live')`).Error)
 	require.NoError(t, db.Exec(
 		`INSERT INTO chef_profiles (id, mode) VALUES (?, 'live')`, chefID).Error)
 }

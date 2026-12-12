@@ -27,7 +27,7 @@ func setupGeoDB(t *testing.T) *gorm.DB {
 		Logger: glogger.Default.LogMode(glogger.Silent),
 	})
 	require.NoError(t, err)
-	require.NoError(t, db.Exec(`CREATE TABLE chef_profiles (id TEXT PRIMARY KEY, latitude REAL, longitude REAL)`).Error)
+	require.NoError(t, db.Exec(`CREATE TABLE chef_profiles (timezone text DEFAULT '', id TEXT PRIMARY KEY, latitude REAL, longitude REAL)`).Error)
 	place := func(id string, northKm, eastKm float64) {
 		lat, lng := offsetKm(northKm, eastKm)
 		require.NoError(t, db.Exec(`INSERT INTO chef_profiles VALUES (?, ?, ?)`, id, lat, lng).Error)

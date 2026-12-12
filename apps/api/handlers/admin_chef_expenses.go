@@ -31,7 +31,7 @@ func (h *AdminChefExpensesHandler) GetChefExpenses(c *gin.Context) {
 		return
 	}
 
-	fyStartYear, msg := parseFYStartYear(c.Query("year"), services.FiscalCalendarFor(chef.PayoutCountry))
+	fyStartYear, msg := parseFYStartYear(c.Query("year"), services.FiscalCalendarFor(chef.PayoutCountry, chef.Timezone))
 	if msg != "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": msg})
 		return
@@ -44,7 +44,7 @@ func (h *AdminChefExpensesHandler) GetChefExpenses(c *gin.Context) {
 		}
 	}
 
-	start, end := services.FiscalCalendarFor(chef.PayoutCountry).Window(fyStartYear)
+	start, end := services.FiscalCalendarFor(chef.PayoutCountry, chef.Timezone).Window(fyStartYear)
 	var expenses []models.ChefExpense
 	if err := database.DB.
 		Where("chef_id = ? AND expense_date >= ? AND expense_date < ?", chefID, start, end).
@@ -55,7 +55,7 @@ func (h *AdminChefExpensesHandler) GetChefExpenses(c *gin.Context) {
 		return
 	}
 
-	summary, err := services.ComputeExpenseSummary(chefID, chef.PayoutCountry, fyStartYear)
+	summary, err := services.ComputeExpenseSummary(chefID, chef.PayoutCountry, fyStartYear, chef.Timezone)
 	if err != nil {
 		services.CaptureSentryError(c, err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to compute summary"})

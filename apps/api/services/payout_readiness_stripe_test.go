@@ -13,7 +13,7 @@ func TestChefHasPayoutMethodUsesMarketDestination(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Exec("CREATE TABLE chef_profiles (payout_country TEXT, payout_method TEXT, stripe_account_id TEXT, stripe_charges_enabled BOOLEAN, stripe_payouts_enabled BOOLEAN)").Error; err != nil {
+	if err := db.Exec("CREATE TABLE chef_profiles (timezone text DEFAULT '', payout_country TEXT, payout_method TEXT, stripe_account_id TEXT, stripe_charges_enabled BOOLEAN, stripe_payouts_enabled BOOLEAN)").Error; err != nil {
 		t.Fatal(err)
 	}
 

@@ -32,7 +32,7 @@ func setupOrderDateDB(t *testing.T) *gorm.DB {
 	t.Helper()
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{Logger: gormlogger.Default.LogMode(gormlogger.Silent)})
 	require.NoError(t, err)
-	require.NoError(t, db.Exec(`CREATE TABLE orders (mode text DEFAULT 'live', test_session_id text, cloned_from_id text, delivery_address_line1_enc text DEFAULT '', delivery_address_line2_enc text DEFAULT '',
+	require.NoError(t, db.Exec(`CREATE TABLE orders (timezone text DEFAULT '', mode text DEFAULT 'live', test_session_id text, cloned_from_id text, delivery_address_line1_enc text DEFAULT '', delivery_address_line2_enc text DEFAULT '',
 		id TEXT PRIMARY KEY, order_number TEXT, customer_id TEXT, chef_id TEXT,
 		status TEXT DEFAULT 'delivered', payment_status TEXT DEFAULT 'completed',
 		payment_method TEXT DEFAULT '', fulfillment_type TEXT DEFAULT '',
@@ -45,7 +45,7 @@ func setupOrderDateDB(t *testing.T) *gorm.DB {
 		quantity INTEGER DEFAULT 1, price REAL DEFAULT 0,
 		created_at DATETIME, updated_at DATETIME
 	)`).Error)
-	require.NoError(t, db.Exec(`CREATE TABLE chef_profiles (mode text DEFAULT 'live',
+	require.NoError(t, db.Exec(`CREATE TABLE chef_profiles (timezone text DEFAULT '', mode text DEFAULT 'live',
 		id TEXT PRIMARY KEY, user_id TEXT, business_name TEXT DEFAULT '',
 		created_at DATETIME, updated_at DATETIME
 	)`).Error)

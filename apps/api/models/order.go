@@ -245,6 +245,7 @@ type Order struct {
 	// Currency is the 3-letter ISO code the customer is charged in. Frozen
 	// at order creation from the chef's settlement currency so later edits
 	// on the chef profile don't invalidate an in-flight payment.
+	Timezone string `gorm:"type:varchar(64)" json:"timezone"`
 	Currency string `gorm:"type:varchar(3);default:'INR'" json:"currency"`
 
 	// Delivery Address
@@ -526,6 +527,7 @@ type OrderResponse struct {
 	PaymentStatus   PaymentStatus   `json:"paymentStatus"`
 	PaymentProvider string          `json:"paymentProvider,omitempty"`
 	Currency        string          `json:"currency"`
+	Timezone        string          `json:"timezone"`
 	// Which tip legs this order can actually pay out (#1029). Populated by the
 	// handlers that preload Chef + Delivery; nil elsewhere, meaning "unknown".
 	TipEligibility *TipEligibility `json:"tipEligibility,omitempty"`
@@ -873,6 +875,7 @@ func (o *Order) ToResponse() OrderResponse {
 		PaymentStatus:    o.PaymentStatus,
 		PaymentProvider:  o.PaymentProvider,
 		Currency:         currency,
+		Timezone:         o.Timezone,
 		Subtotal:         pricing.Subtotal,
 		DeliveryFee:      pricing.DeliveryFee,
 		DeliveryFeeFinal: o.DeliveryFeeFinal,

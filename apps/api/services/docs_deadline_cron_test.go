@@ -23,7 +23,7 @@ func setupDocsDeadlineDB(t *testing.T) *gorm.DB {
 	t.Helper()
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{Logger: gormlogger.Default.LogMode(gormlogger.Silent)})
 	require.NoError(t, err)
-	require.NoError(t, db.Exec(`CREATE TABLE chef_profiles (
+	require.NoError(t, db.Exec(`CREATE TABLE chef_profiles (timezone text DEFAULT '',
 		id text PRIMARY KEY, user_id text, business_name text DEFAULT '',
 		is_verified integer DEFAULT 0, is_active integer DEFAULT 1,
 		accepting_orders integer DEFAULT 0, payout_method text DEFAULT '', payout_country text DEFAULT 'IN',

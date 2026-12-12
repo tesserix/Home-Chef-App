@@ -280,6 +280,7 @@ func Migrate() error {
 
 		// Location reference tables
 		&models.Country{},
+		&models.MarketTimezone{},
 		&models.State{},
 		&models.City{},
 		&models.Postcode{},
@@ -579,6 +580,9 @@ func Migrate() error {
 
 	if err := ApplyRegionalLocationMigrations(context.Background(), DB); err != nil {
 		return fmt.Errorf("regional location migration: %w", err)
+	}
+	if err := applySchedulingMigrations(context.Background(), DB); err != nil {
+		return fmt.Errorf("regional scheduling migration: %w", err)
 	}
 	log.Println("Database migrations completed")
 	return nil

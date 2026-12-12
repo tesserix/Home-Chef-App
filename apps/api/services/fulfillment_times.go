@@ -93,7 +93,7 @@ func chefConfiguredWindows(cap *models.ChefCapacitySettings) []mealWindow {
 // mealLabelFor names a slot by time of day. The bands are contiguous so every
 // time inside a kitchen's open hours gets a label and the UI groups cleanly.
 func mealLabelFor(t time.Time) string {
-	switch h := t.In(istLoc).Hour(); {
+	switch h := t.Hour(); {
 	case h < 11:
 		return "Breakfast"
 	case h < 16:
@@ -136,7 +136,9 @@ func BuildSuggestedFulfillmentTimes(
 	prepMinutes int,
 	now time.Time,
 	limit int,
+	locations ...*time.Location,
 ) []SuggestedFulfillmentTime {
+	loc := schedulingLocation(locations)
 	if limit <= 0 {
 		limit = 12
 	}
@@ -150,13 +152,13 @@ func BuildSuggestedFulfillmentTimes(
 		byWeekday[s.DayOfWeek] = s
 	}
 
-	earliest := now.In(istLoc).Add(time.Duration(prepMinutes) * time.Minute)
+	earliest := now.In(loc).Add(time.Duration(prepMinutes) * time.Minute)
 	seen := make(map[int64]bool)
 	out := make([]SuggestedFulfillmentTime, 0, limit)
 
 	for dayOffset := 0; dayOffset < fulfillmentHorizonDays && len(out) < limit; dayOffset++ {
-		day := CapacityDay(now).AddDate(0, 0, dayOffset)
-		weekday := int(day.In(istLoc).Weekday())
+		day := CapacityDay(now, loc).AddDate(0, 0, dayOffset)
+		weekday := int(day.In(loc).Weekday())
 
 		// Kitchen open-hours bound for the weekday, when the chef configured one.
 		var openT, closeT time.Time
@@ -165,8 +167,8 @@ func BuildSuggestedFulfillmentTimes(
 			if s.IsClosed {
 				continue // kitchen shut this weekday — no times.
 			}
-			o, ok1 := atIST(day, s.OpenTime)
-			cl, ok2 := atIST(day, s.CloseTime)
+			o, ok1 := atLocalTime(day, s.OpenTime, loc)
+			cl, ok2 := atLocalTime(day, s.CloseTime, loc)
 			if ok1 && ok2 && cl.After(o) {
 				openT, closeT, haveSchedule = o, cl, true
 			}
@@ -182,8 +184,8 @@ func BuildSuggestedFulfillmentTimes(
 		switch {
 		case len(configured) > 0:
 			for _, w := range configured {
-				ws, ok1 := atIST(day, w.start)
-				we, ok2 := atIST(day, w.end)
+				ws, ok1 := atLocalTime(day, w.start, loc)
+				we, ok2 := atLocalTime(day, w.end, loc)
 				if ok1 && ok2 && we.After(ws) {
 					dayWindows = append(dayWindows, slotWindow{w.meal, ws, we})
 				}
@@ -192,8 +194,8 @@ func BuildSuggestedFulfillmentTimes(
 			dayWindows = []slotWindow{{"", openT, closeT}}
 		default:
 			for _, w := range defaultMealWindows() {
-				ws, ok1 := atIST(day, w.start)
-				we, ok2 := atIST(day, w.end)
+				ws, ok1 := atLocalTime(day, w.start, loc)
+				we, ok2 := atLocalTime(day, w.end, loc)
 				if ok1 && ok2 && we.After(ws) {
 					dayWindows = append(dayWindows, slotWindow{w.meal, ws, we})
 				}
@@ -227,8 +229,8 @@ func BuildSuggestedFulfillmentTimes(
 				}
 				out = append(out, SuggestedFulfillmentTime{
 					At:    t,
-					Label: t.In(istLoc).Format("3:04 pm"),
-					Day:   fulfillmentDayLabel(day, now),
+					Label: t.In(loc).Format("3:04 pm"),
+					Day:   fulfillmentDayLabel(day, now, loc),
 					Meal:  meal,
 				})
 			}
@@ -241,9 +243,10 @@ func BuildSuggestedFulfillmentTimes(
 // IST weekday. A chef with no usable schedule row for the day is treated as open,
 // mirroring BuildSuggestedFulfillmentTimes — an unconfigured schedule must not
 // silently block every reservation.
-func ChefOpenAt(schedules []models.ChefSchedule, at time.Time) bool {
-	t := at.In(istLoc)
-	day := CapacityDay(at)
+func ChefOpenAt(schedules []models.ChefSchedule, at time.Time, locations ...*time.Location) bool {
+	loc := schedulingLocation(locations)
+	t := at.In(loc)
+	day := CapacityDay(at, loc)
 	for _, s := range schedules {
 		if s.DayOfWeek != int(t.Weekday()) {
 			continue
@@ -251,8 +254,8 @@ func ChefOpenAt(schedules []models.ChefSchedule, at time.Time) bool {
 		if s.IsClosed {
 			return false
 		}
-		o, ok1 := atIST(day, s.OpenTime)
-		cl, ok2 := atIST(day, s.CloseTime)
+		o, ok1 := atLocalTime(day, s.OpenTime, loc)
+		cl, ok2 := atLocalTime(day, s.CloseTime, loc)
 		if !ok1 || !ok2 || !cl.After(o) {
 			return true
 		}
@@ -263,7 +266,7 @@ func ChefOpenAt(schedules []models.ChefSchedule, at time.Time) bool {
 
 // ceilToHalfHour rounds a time UP to the next :00 or :30 (in IST).
 func ceilToHalfHour(t time.Time) time.Time {
-	t = t.In(istLoc).Truncate(time.Minute)
+	t = t.Truncate(time.Minute)
 	switch m := t.Minute(); {
 	case m == 0 || m == 30:
 		return t
@@ -275,15 +278,16 @@ func ceilToHalfHour(t time.Time) time.Time {
 }
 
 // fulfillmentDayLabel is "Today" / "Tomorrow" / a short weekday name.
-func fulfillmentDayLabel(day, now time.Time) string {
-	d := CapacityDay(day)
-	today := CapacityDay(now)
+func fulfillmentDayLabel(day, now time.Time, locations ...*time.Location) string {
+	loc := schedulingLocation(locations)
+	d := CapacityDay(day, loc)
+	today := CapacityDay(now, loc)
 	switch {
 	case d.Equal(today):
 		return "Today"
 	case d.Equal(today.AddDate(0, 0, 1)):
 		return "Tomorrow"
 	default:
-		return day.In(istLoc).Format("Mon")
+		return day.In(loc).Format("Mon")
 	}
 }

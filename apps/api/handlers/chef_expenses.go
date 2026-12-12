@@ -120,7 +120,7 @@ func (h *ChefExpensesHandler) CreateExpense(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request body"})
 		return
 	}
-	day, msg := req.parseAndValidate(services.FiscalCalendarFor(chef.PayoutCountry))
+	day, msg := req.parseAndValidate(services.FiscalCalendarFor(chef.PayoutCountry, chef.Timezone))
 	if msg != "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": msg})
 		return
@@ -165,12 +165,12 @@ func (h *ChefExpensesHandler) ListExpenses(c *gin.Context) {
 
 	q := database.DB.Model(&models.ChefExpense{}).Where("chef_id = ?", chef.ID)
 	if raw := c.Query("from"); raw != "" {
-		if day, perr := services.FiscalCalendarFor(chef.PayoutCountry).ParseDate(raw); perr == nil {
+		if day, perr := services.FiscalCalendarFor(chef.PayoutCountry, chef.Timezone).ParseDate(raw); perr == nil {
 			q = q.Where("expense_date >= ?", day)
 		}
 	}
 	if raw := c.Query("to"); raw != "" {
-		if day, perr := services.FiscalCalendarFor(chef.PayoutCountry).ParseDate(raw); perr == nil {
+		if day, perr := services.FiscalCalendarFor(chef.PayoutCountry, chef.Timezone).ParseDate(raw); perr == nil {
 			// Inclusive end-of-day: strictly before the next IST midnight.
 			q = q.Where("expense_date < ?", day.AddDate(0, 0, 1))
 		}
@@ -331,7 +331,7 @@ func (h *ChefExpensesHandler) UpdateExpense(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request body"})
 		return
 	}
-	day, msg := req.parseAndValidate(services.FiscalCalendarFor(chef.PayoutCountry))
+	day, msg := req.parseAndValidate(services.FiscalCalendarFor(chef.PayoutCountry, chef.Timezone))
 	if msg != "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": msg})
 		return
@@ -408,13 +408,13 @@ func (h *ChefExpensesHandler) GetExpenseSummary(c *gin.Context) {
 		return
 	}
 
-	fyStartYear, msg := parseFYStartYear(c.Query("year"), services.FiscalCalendarFor(chef.PayoutCountry))
+	fyStartYear, msg := parseFYStartYear(c.Query("year"), services.FiscalCalendarFor(chef.PayoutCountry, chef.Timezone))
 	if msg != "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": msg})
 		return
 	}
 
-	summary, err := services.ComputeExpenseSummary(chef.ID, chef.PayoutCountry, fyStartYear)
+	summary, err := services.ComputeExpenseSummary(chef.ID, chef.PayoutCountry, fyStartYear, chef.Timezone)
 	if err != nil {
 		services.CaptureSentryError(c, err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to compute summary"})

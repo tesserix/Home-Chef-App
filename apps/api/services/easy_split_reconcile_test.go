@@ -23,7 +23,7 @@ func setupEasySplitReconcileDB(t *testing.T) *gorm.DB {
 	t.Helper()
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	require.NoError(t, err)
-	require.NoError(t, db.Exec(`CREATE TABLE chef_profiles (
+	require.NoError(t, db.Exec(`CREATE TABLE chef_profiles (timezone text DEFAULT '',
 		id text PRIMARY KEY, user_id text, mode text DEFAULT 'live',
 		business_name text DEFAULT '', pan_number text DEFAULT '',
 		payout_method text DEFAULT '',

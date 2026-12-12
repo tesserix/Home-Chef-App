@@ -25,7 +25,7 @@ func setupSessionDB(t *testing.T) *gorm.DB {
 	require.NoError(t, err)
 
 	stmts := []string{
-		`CREATE TABLE chef_profiles (id TEXT PRIMARY KEY, user_id TEXT, business_name TEXT DEFAULT '',
+		`CREATE TABLE chef_profiles (timezone text DEFAULT '', id TEXT PRIMARY KEY, user_id TEXT, business_name TEXT DEFAULT '',
 			mode TEXT DEFAULT 'live', first_live_at DATETIME, active_test_session_id TEXT,
 			is_verified BOOLEAN DEFAULT 0, is_active BOOLEAN DEFAULT 1,
 			rating REAL DEFAULT 0, total_reviews INTEGER DEFAULT 0,
@@ -35,7 +35,7 @@ func setupSessionDB(t *testing.T) *gorm.DB {
 			cloned_at DATETIME, clone_summary TEXT DEFAULT '{}', forced_blockers TEXT DEFAULT '',
 			opened_by_id TEXT, opened_at DATETIME, closed_by_id TEXT, closed_at DATETIME,
 			purged_at DATETIME, created_at DATETIME, updated_at DATETIME)`,
-		`CREATE TABLE orders (id TEXT PRIMARY KEY, chef_id TEXT, customer_id TEXT,
+		`CREATE TABLE orders (timezone text DEFAULT '', id TEXT PRIMARY KEY, chef_id TEXT, customer_id TEXT,
 			order_number TEXT DEFAULT '', status TEXT DEFAULT 'pending',
 			total REAL DEFAULT 0, payout_settled_at DATETIME, payout_hold_status TEXT DEFAULT '',
 			gateway_order_id TEXT DEFAULT '', gateway_payment_id TEXT DEFAULT '',

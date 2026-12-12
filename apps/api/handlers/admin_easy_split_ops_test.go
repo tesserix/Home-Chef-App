@@ -26,7 +26,7 @@ import (
 	"github.com/homechef/api/services"
 )
 
-const opsChefDDL = `CREATE TABLE chef_profiles (id TEXT PRIMARY KEY, user_id TEXT, mode text DEFAULT 'live',
+const opsChefDDL = `CREATE TABLE chef_profiles (timezone text DEFAULT '', id TEXT PRIMARY KEY, user_id TEXT, mode text DEFAULT 'live',
 	business_name TEXT DEFAULT '', state TEXT DEFAULT '', payout_country TEXT DEFAULT 'IN',
 	payout_method TEXT DEFAULT '', easy_split_mode TEXT DEFAULT '',
 	cashfree_vendor_id TEXT DEFAULT '', cashfree_vendor_status TEXT DEFAULT '',
@@ -34,7 +34,7 @@ const opsChefDDL = `CREATE TABLE chef_profiles (id TEXT PRIMARY KEY, user_id TEX
 	fssai_override_until DATETIME, is_active INTEGER DEFAULT 1,
 	created_at DATETIME, updated_at DATETIME, deleted_at DATETIME)`
 
-const opsOrderDDL = `CREATE TABLE orders (id TEXT PRIMARY KEY, order_number TEXT, chef_id TEXT, mode text DEFAULT 'live',
+const opsOrderDDL = `CREATE TABLE orders (timezone text DEFAULT '', id TEXT PRIMARY KEY, order_number TEXT, chef_id TEXT, mode text DEFAULT 'live',
 	status TEXT DEFAULT 'delivered', payment_status TEXT DEFAULT 'paid',
 	payment_provider TEXT DEFAULT 'cashfree', gateway_order_id TEXT DEFAULT '',
 	subtotal REAL DEFAULT 0, tax REAL DEFAULT 0, total REAL DEFAULT 0,

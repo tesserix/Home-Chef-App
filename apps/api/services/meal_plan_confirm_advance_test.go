@@ -33,7 +33,7 @@ func setupConfirmAdvanceDB(t *testing.T) *gorm.DB {
 		`CREATE TABLE meal_plan_days (mode text DEFAULT 'live', test_session_id text, cloned_from_id text, id TEXT PRIMARY KEY, meal_plan_id TEXT, status TEXT,
 			payout_transfer_id TEXT DEFAULT '', commission_rate REAL DEFAULT 0, price REAL,
 			created_at DATETIME, updated_at DATETIME)`,
-		`CREATE TABLE chef_profiles (mode text DEFAULT 'live', first_live_at datetime, active_test_session_id text, id TEXT PRIMARY KEY, user_id TEXT, created_at DATETIME, updated_at DATETIME)`,
+		`CREATE TABLE chef_profiles (timezone text DEFAULT '', mode text DEFAULT 'live', first_live_at datetime, active_test_session_id text, id TEXT PRIMARY KEY, user_id TEXT, created_at DATETIME, updated_at DATETIME)`,
 		`CREATE TABLE platform_settings (key TEXT PRIMARY KEY, value TEXT)`,
 		`CREATE TABLE audit_logs (id TEXT PRIMARY KEY, user_id TEXT, action TEXT, entity_type TEXT,
 			entity_id TEXT, old_value TEXT, new_value TEXT, ip_address TEXT, user_agent TEXT,

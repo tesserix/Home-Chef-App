@@ -176,14 +176,14 @@ func ExpireUnpaidOrder(_ context.Context, orderID uuid.UUID) error {
 		if res.RowsAffected == 0 {
 			return nil // someone else expired it between the read and the write
 		}
-		capDay := CapacityDay(order.CreatedAt)
+		capDay := CapacityDay(order.CreatedAt, OrderLocation(&order))
 		for _, it := range order.Items {
 			if err := ReleaseCapacity(tx, it.MenuItemID, it.Quantity, capDay); err != nil {
 				return err
 			}
 		}
 		if order.DeliverySlot != "" && order.ScheduledFor != nil {
-			if err := ReleaseSlot(tx, order.ChefID, order.DeliverySlot, 1, CapacityDay(*order.ScheduledFor)); err != nil {
+			if err := ReleaseSlot(tx, order.ChefID, order.DeliverySlot, 1, CapacityDay(*order.ScheduledFor, OrderLocation(&order))); err != nil {
 				return err
 			}
 		}

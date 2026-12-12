@@ -17,7 +17,7 @@ func newChefProfilesForDrop(t *testing.T) *gorm.DB {
 	t.Helper()
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	require.NoError(t, err)
-	require.NoError(t, db.Exec(`CREATE TABLE chef_profiles (
+	require.NoError(t, db.Exec(`CREATE TABLE chef_profiles (timezone text DEFAULT '',
 		id TEXT PRIMARY KEY,
 		business_name TEXT DEFAULT '',
 		razorpay_account_id TEXT,

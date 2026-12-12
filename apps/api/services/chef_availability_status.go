@@ -157,20 +157,21 @@ func hhmmLabel(min int) string {
 }
 
 // istMinutes reduces a wall-clock time to IST minutes-since-midnight.
-func istMinutes(now time.Time) int {
-	t := now.In(istLoc)
+func istMinutes(now time.Time, locations ...*time.Location) int {
+	t := now.In(schedulingLocation(locations))
 	return t.Hour()*60 + t.Minute()
 }
 
 // pausedUntilMinutes maps a chef's PausedUntil to IST minutes-since-midnight, or -1 when it's unset
 // or already elapsed. A pause that spills past midnight (rare — max 60 min) is clamped to end-of-day
 // so it still reads as "later today".
-func pausedUntilMinutes(pausedUntil *time.Time, now time.Time) int {
+func pausedUntilMinutes(pausedUntil *time.Time, now time.Time, locations ...*time.Location) int {
+	loc := schedulingLocation(locations)
 	if pausedUntil == nil || !pausedUntil.After(now) {
 		return -1
 	}
-	pu := pausedUntil.In(istLoc)
-	nowIST := now.In(istLoc)
+	pu := pausedUntil.In(loc)
+	nowIST := now.In(loc)
 	if pu.YearDay() != nowIST.YearDay() || pu.Year() != nowIST.Year() {
 		return 24*60 - 1
 	}
@@ -201,10 +202,11 @@ func laterCutoffMinutes(cap *models.ChefCapacitySettings) int {
 // capacity/cutoff settings (nil = none), and now is the reference time. Platform hours are read from
 // the cached policy. The list + detail handlers batch-load todaySched/cap and call this per chef.
 func ComputeChefAvailability(chef *models.ChefProfile, todaySched *models.ChefSchedule, cap *models.ChefCapacitySettings, now time.Time) ChefAvailability {
+	loc := KitchenLocation(chef)
 	in := availInputs{
-		nowMin:          istMinutes(now),
+		nowMin:          istMinutes(now, loc),
 		acceptingOrders: chef.AcceptingOrders,
-		pausedUntilMin:  pausedUntilMinutes(chef.PausedUntil, now),
+		pausedUntilMin:  pausedUntilMinutes(chef.PausedUntil, now, loc),
 		// NOTE: IsActive's Go zero value is false but its DB default is true, so a
 		// ChefProfile that was never loaded from the database reads as paused
 		// here. Every caller passes a DB-loaded row; in-memory fixtures must set
@@ -213,7 +215,7 @@ func ComputeChefAvailability(chef *models.ChefProfile, todaySched *models.ChefSc
 		schedOpenMin:   -1,
 		schedCloseMin:  -1,
 		dailyCloseMin:  laterCutoffMinutes(cap),
-		pastDailyClose: IsPastDailyClose(cap, now),
+		pastDailyClose: IsPastDailyClose(cap, now, loc),
 	}
 	if chef.AutoScheduleEnabled && todaySched != nil && !todaySched.IsClosed {
 		in.scheduleGates = true
@@ -237,13 +239,15 @@ func ChefAvailabilityBatch(chefs []models.ChefProfile, now time.Time) map[uuid.U
 	for i := range chefs {
 		ids[i] = chefs[i].ID
 	}
-	weekday := int(now.In(istLoc).Weekday()) // 0=Sun..6=Sat, matches ChefSchedule.DayOfWeek
 
-	schedByChef := make(map[uuid.UUID]models.ChefSchedule)
+	schedByChef := make(map[uuid.UUID]map[int]models.ChefSchedule)
 	var scheds []models.ChefSchedule
-	database.DB.Where("chef_id IN ? AND day_of_week = ?", ids, weekday).Find(&scheds)
+	database.DB.Where("chef_id IN ?", ids).Find(&scheds)
 	for i := range scheds {
-		schedByChef[scheds[i].ChefID] = scheds[i]
+		if schedByChef[scheds[i].ChefID] == nil {
+			schedByChef[scheds[i].ChefID] = map[int]models.ChefSchedule{}
+		}
+		schedByChef[scheds[i].ChefID][scheds[i].DayOfWeek] = scheds[i]
 	}
 	capByChef := make(map[uuid.UUID]models.ChefCapacitySettings)
 	var caps []models.ChefCapacitySettings
@@ -255,7 +259,7 @@ func ChefAvailabilityBatch(chefs []models.ChefProfile, now time.Time) map[uuid.U
 	for i := range chefs {
 		ch := &chefs[i]
 		var sched *models.ChefSchedule
-		if s, ok := schedByChef[ch.ID]; ok {
+		if s, ok := schedByChef[ch.ID][int(now.In(KitchenLocation(ch)).Weekday())]; ok {
 			sched = &s
 		}
 		var capSet *models.ChefCapacitySettings
@@ -271,7 +275,7 @@ func ChefAvailabilityBatch(chefs []models.ChefProfile, now time.Time) map[uuid.U
 // detail handler already loads the full week). Picks today's IST row and loads the chef's capacity
 // settings, then defers to ComputeChefAvailability.
 func ChefAvailabilityOne(chef *models.ChefProfile, schedules []models.ChefSchedule, now time.Time) models.ChefAvailability {
-	weekday := int(now.In(istLoc).Weekday())
+	weekday := int(now.In(KitchenLocation(chef)).Weekday())
 	var today *models.ChefSchedule
 	for i := range schedules {
 		if schedules[i].DayOfWeek == weekday {

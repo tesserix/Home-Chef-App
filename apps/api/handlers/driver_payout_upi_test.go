@@ -32,7 +32,7 @@ func setupDriverPayoutDB(t *testing.T) (uuid.UUID, uuid.UUID) {
 	// before the handler ever reads a row. Seeding a real partner proves the
 	// rejection is not just "profile not found" masquerading as success.
 	require.NoError(t, db.Exec(
-		`CREATE TABLE delivery_partners (id TEXT PRIMARY KEY, user_id TEXT, payout_method TEXT DEFAULT '', onboarding_step INTEGER DEFAULT 0)`).Error)
+		`CREATE TABLE delivery_partners (state text DEFAULT '', timezone text DEFAULT '', id TEXT PRIMARY KEY, user_id TEXT, payout_method TEXT DEFAULT '', onboarding_step INTEGER DEFAULT 0)`).Error)
 
 	userID, driverID := uuid.New(), uuid.New()
 	require.NoError(t, db.Exec(

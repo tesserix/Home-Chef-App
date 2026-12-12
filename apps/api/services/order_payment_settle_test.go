@@ -51,7 +51,7 @@ func setupCompleteTxDB(t *testing.T) *gorm.DB {
 	t.Helper()
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{Logger: gormlogger.Default.LogMode(gormlogger.Silent)})
 	require.NoError(t, err)
-	require.NoError(t, db.Exec(`CREATE TABLE orders (
+	require.NoError(t, db.Exec(`CREATE TABLE orders (timezone text DEFAULT '',
 		id TEXT PRIMARY KEY, order_number TEXT, payment_status TEXT DEFAULT 'pending',
 		payment_method TEXT DEFAULT '', payment_provider TEXT DEFAULT 'cashfree',
 		gateway_payment_id TEXT DEFAULT '', wallet_applied REAL DEFAULT 0, total REAL DEFAULT 0,

@@ -57,8 +57,8 @@ type ExpenseSummary struct {
 }
 
 // ComputeExpenseSummary aggregates one chef's expenses across a financial year.
-func ComputeExpenseSummary(chefID uuid.UUID, country string, fyStartYear int) (*ExpenseSummary, error) {
-	cal := FiscalCalendarFor(country)
+func ComputeExpenseSummary(chefID uuid.UUID, country string, fyStartYear int, timezones ...string) (*ExpenseSummary, error) {
+	cal := FiscalCalendarFor(country, timezones...)
 	start, end := cal.Window(fyStartYear)
 
 	var expenses []models.ChefExpense
@@ -164,7 +164,7 @@ func ComputeFYStatement(chefID uuid.UUID, fyStartYear int) (*FYStatement, error)
 		return nil, fmt.Errorf("chef not found: %w", err)
 	}
 
-	cal := FiscalCalendarFor(chef.PayoutCountry)
+	cal := FiscalCalendarFor(chef.PayoutCountry, chef.Timezone)
 	start, end := cal.Window(fyStartYear)
 
 	// Same income basis as the TDS certificate: every delivered order in the
@@ -223,7 +223,7 @@ func ComputeFYStatement(chefID uuid.UUID, fyStartYear int) (*FYStatement, error)
 		q.NetPayout += e.NetPayout
 	}
 
-	expenses, err := ComputeExpenseSummary(chefID, chef.PayoutCountry, fyStartYear)
+	expenses, err := ComputeExpenseSummary(chefID, chef.PayoutCountry, fyStartYear, chef.Timezone)
 	if err != nil {
 		return nil, err
 	}

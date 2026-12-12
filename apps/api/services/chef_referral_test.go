@@ -79,12 +79,12 @@ func setupChefReferralDB(t *testing.T) *gorm.DB {
 			status TEXT DEFAULT 'pending', paid_at DATETIME, payout_ref TEXT, created_at DATETIME
 		)`).Error)
 	require.NoError(t, db.Exec(`
-		CREATE TABLE chef_profiles (
+		CREATE TABLE chef_profiles (timezone text DEFAULT '',
 			id TEXT PRIMARY KEY, user_id TEXT NOT NULL, business_name TEXT,
 			is_verified INTEGER DEFAULT 0, is_active INTEGER DEFAULT 1
 		)`).Error)
 	require.NoError(t, db.Exec(`
-		CREATE TABLE orders (
+		CREATE TABLE orders (timezone text DEFAULT '',
 			id TEXT PRIMARY KEY, chef_id TEXT, customer_id TEXT, status TEXT,
 			subtotal REAL DEFAULT 0, payment_status TEXT, deleted_at DATETIME
 		)`).Error)

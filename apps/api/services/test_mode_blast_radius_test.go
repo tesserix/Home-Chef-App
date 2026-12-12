@@ -64,7 +64,7 @@ func setupBlastRadiusDB(t *testing.T) *gorm.DB {
 	// deleted_at is required: Order is soft-deletable, so GORM appends
 	// "deleted_at IS NULL" to every query and the fixture must carry the column
 	// or the read errors out (and OrderIsTestMode then fails safe to live).
-	require.NoError(t, db.Exec(`CREATE TABLE orders (id TEXT PRIMARY KEY, mode TEXT DEFAULT 'live',
+	require.NoError(t, db.Exec(`CREATE TABLE orders (timezone text DEFAULT '', id TEXT PRIMARY KEY, mode TEXT DEFAULT 'live',
 		test_session_id TEXT, cloned_from_id TEXT,
 		created_at DATETIME, updated_at DATETIME, deleted_at DATETIME)`).Error)
 	return db
@@ -133,7 +133,7 @@ func setupMenuModeDB(t *testing.T) *gorm.DB {
 		Logger: gormlogger.Default.LogMode(gormlogger.Silent),
 	})
 	require.NoError(t, err)
-	require.NoError(t, db.Exec(`CREATE TABLE chef_profiles (id TEXT PRIMARY KEY, mode TEXT DEFAULT 'live')`).Error)
+	require.NoError(t, db.Exec(`CREATE TABLE chef_profiles (timezone text DEFAULT '', id TEXT PRIMARY KEY, mode TEXT DEFAULT 'live')`).Error)
 	require.NoError(t, db.Exec(`CREATE TABLE menu_items (id TEXT PRIMARY KEY, chef_id TEXT,
 		name TEXT, mode TEXT DEFAULT 'live', test_session_id TEXT, cloned_from_id TEXT,
 		created_at DATETIME, updated_at DATETIME, deleted_at DATETIME)`).Error)

@@ -739,7 +739,13 @@ func (h *UploadHandler) Onboarding(c *gin.Context) {
 		return
 	}
 
+	timezone, zoneErr := services.ResolveMarketTimezone(database.DB, country, req.KitchenAddress.State)
+	if zoneErr != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": zoneErr.Error(), "field": "state"})
+		return
+	}
 	chef := models.ChefProfile{
+		Timezone:           timezone,
 		UserID:             userID,
 		PaymentProvider:    services.ChefPaymentProviderForCountry(country),
 		PayoutCountry:      country,
@@ -954,6 +960,12 @@ func (h *UploadHandler) updateOnboarding(c *gin.Context, chef *models.ChefProfil
 	chef.AddressLine1 = req.KitchenAddress.Line1
 	chef.AddressLine2 = req.KitchenAddress.Line2
 	chef.City = req.KitchenAddress.City
+	timezone, zoneErr := services.ResolveMarketTimezone(database.DB, country, req.KitchenAddress.State)
+	if zoneErr != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": zoneErr.Error(), "field": "state"})
+		return
+	}
+	chef.Timezone = timezone
 	chef.State = req.KitchenAddress.State
 	chef.PostalCode = req.KitchenAddress.PostalCode
 	if chef.PayoutCountry != country {

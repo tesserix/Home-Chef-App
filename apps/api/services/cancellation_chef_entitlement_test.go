@@ -35,7 +35,7 @@ func setupEntitlementDB(t *testing.T) *gorm.DB {
 	// columns the code reads — a fixture missing refund_amount/refunded_at would
 	// silently confirm the bug instead of catching it.
 	require.NoError(t, db.Exec(`
-		CREATE TABLE orders (
+		CREATE TABLE orders (timezone text DEFAULT '',
 			id TEXT PRIMARY KEY, order_number TEXT, chef_id TEXT, customer_id TEXT,
 			status TEXT, payment_status TEXT,
 			total REAL DEFAULT 0, subtotal REAL DEFAULT 0, tax REAL DEFAULT 0,
@@ -64,7 +64,7 @@ func setupEntitlementDB(t *testing.T) *gorm.DB {
 			created_at DATETIME, updated_at DATETIME
 		)`).Error)
 	require.NoError(t, db.Exec(`
-		CREATE TABLE chef_profiles (
+		CREATE TABLE chef_profiles (timezone text DEFAULT '',
 			id TEXT PRIMARY KEY, user_id TEXT, kitchen_name TEXT, state TEXT,
 			created_at DATETIME, updated_at DATETIME, deleted_at DATETIME
 		)`).Error)

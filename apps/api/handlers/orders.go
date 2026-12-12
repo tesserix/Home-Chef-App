@@ -271,6 +271,8 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 		return
 	}
 
+	chefLoc := services.KitchenLocation(&chef)
+
 	// A closed kitchen still takes reservations for a future slot inside its own
 	// open hours — that is the tiffin model, and refusing them stranded customers
 	// at the end of a completed checkout. Only an immediate order is refused. (#969)
@@ -288,7 +290,7 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 		case !reservedFor.After(time.Now()):
 			c.JSON(http.StatusBadRequest, gin.H{"error": "This kitchen is closed right now. Pick a later delivery time."})
 			return
-		case !services.ChefOpenAt(chefSchedules, *reservedFor):
+		case !services.ChefOpenAt(chefSchedules, *reservedFor, chefLoc):
 			c.JSON(http.StatusBadRequest, gin.H{"error": "This kitchen is closed at that time. Please pick another slot."})
 			return
 		}
@@ -315,8 +317,8 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 	// Today's cutoff says nothing about a slot reserved for a later day. (#969)
 	capSettings := services.GetChefCapacitySettings(req.ChefID)
 	reservedForToday := reservedFor == nil ||
-		services.CapacityDay(*reservedFor).Equal(services.CapacityDay(time.Now()))
-	if reservedForToday && services.IsPastDailyClose(capSettings, time.Now()) {
+		services.CapacityDay(*reservedFor, chefLoc).Equal(services.CapacityDay(time.Now(), chefLoc))
+	if reservedForToday && services.IsPastDailyClose(capSettings, time.Now(), chefLoc) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "This kitchen has closed ordering for today."})
 		return
 	}
@@ -338,7 +340,7 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 	var slotBookingDay time.Time
 	slotToReserve, slotCap := "", 0
 	if req.DeliverySlot != "" {
-		sf, day, err := services.ResolveSlotSchedule(capSettings, req.DeliverySlot, req.DeliveryDate, time.Now())
+		sf, day, err := services.ResolveSlotSchedule(capSettings, req.DeliverySlot, req.DeliveryDate, time.Now(), chefLoc)
 		if err != nil {
 			switch {
 			case errors.Is(err, services.ErrSlotClosed):
@@ -375,7 +377,7 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 
 	// Only today's scheduled dishes are orderable — a dish not on the chef's
 	// weekly menu for today (per AvailableDays) can't be ordered even by id.
-	schedClause, schedArg := services.MenuScheduleClause(services.TodayWeekday())
+	schedClause, schedArg := services.MenuScheduleClause(services.TodayWeekday(chefLoc))
 	for i, item := range req.Items {
 		var menuItem models.MenuItem
 		// is_approved gate: an unapproved dish is never orderable, even via a direct
@@ -672,6 +674,7 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 		ChefID:            chef.ID,
 		PaymentProvider:   orderProvider,
 		Currency:          orderCurrency,
+		Timezone:          chefLoc.String(),
 		Status:            models.OrderStatusPending,
 		PaymentStatus:     models.PaymentPending,
 		Subtotal:          subtotal,
@@ -763,7 +766,7 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 	}
 
 	// Atomically reserve daily capacity for capped dishes (#48) — oversell-safe.
-	capDay := services.CapacityDay(time.Now())
+	capDay := services.CapacityDay(time.Now(), chefLoc)
 	for _, cr := range capReservations {
 		if err := services.ReserveCapacity(tx, req.ChefID, cr.itemID, cr.qty, cr.cap, capDay); err != nil {
 			tx.Rollback()
@@ -1047,7 +1050,7 @@ func (h *OrderHandler) CancelOrder(c *gin.Context) {
 		}
 		// Release the reserved daily capacity back to the chef (#48), keyed to the
 		// order's original IST day so a next-day cancel doesn't touch today's count.
-		capDay := services.CapacityDay(order.CreatedAt)
+		capDay := services.CapacityDay(order.CreatedAt, services.OrderLocation(&order))
 		for _, it := range order.Items {
 			if err := services.ReleaseCapacity(tx, it.MenuItemID, it.Quantity, capDay); err != nil {
 				return err
@@ -1056,7 +1059,7 @@ func (h *OrderHandler) CancelOrder(c *gin.Context) {
 		// Release the scheduled delivery-slot booking (#51), keyed to the order's
 		// scheduled delivery day (not CreatedAt — the slot may be for a future day).
 		if order.DeliverySlot != "" && order.ScheduledFor != nil {
-			if err := services.ReleaseSlot(tx, order.ChefID, order.DeliverySlot, 1, services.CapacityDay(*order.ScheduledFor)); err != nil {
+			if err := services.ReleaseSlot(tx, order.ChefID, order.DeliverySlot, 1, services.CapacityDay(*order.ScheduledFor, services.OrderLocation(&order))); err != nil {
 				return err
 			}
 		}

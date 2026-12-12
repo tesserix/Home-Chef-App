@@ -29,14 +29,14 @@ func setupCountedOrdersDB(t *testing.T) (*gorm.DB, uuid.UUID) {
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	require.NoError(t, err)
 	for _, s := range []string{
-		`CREATE TABLE orders (id TEXT PRIMARY KEY, chef_id TEXT, customer_id TEXT,
+		`CREATE TABLE orders (timezone text DEFAULT '', id TEXT PRIMARY KEY, chef_id TEXT, customer_id TEXT,
 			payment_status TEXT, status TEXT, mode TEXT DEFAULT 'live', total REAL,
 			subtotal REAL DEFAULT 0, delivery_fee REAL DEFAULT 0, tax REAL DEFAULT 0,
 			tax_food REAL DEFAULT 0, tax_service REAL DEFAULT 0, tax_inclusive BOOLEAN DEFAULT FALSE,
 			currency TEXT DEFAULT 'INR',
 			chef_funded_discount REAL DEFAULT 0, chef_tip REAL DEFAULT 0,
 			refund_amount REAL DEFAULT 0, created_at DATETIME, deleted_at DATETIME)`,
-		`CREATE TABLE chef_profiles (id TEXT PRIMARY KEY, mode TEXT)`,
+		`CREATE TABLE chef_profiles (timezone text DEFAULT '', id TEXT PRIMARY KEY, mode TEXT)`,
 		`CREATE TABLE meal_plan_days (id TEXT PRIMARY KEY, order_id TEXT)`,
 		`CREATE TABLE cancellation_requests (id TEXT PRIMARY KEY, order_id TEXT, vendor_kept_paise INTEGER)`,
 	} {

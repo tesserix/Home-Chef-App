@@ -610,7 +610,8 @@ func (h *ChefHandler) GetChefMenu(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Chef not found"})
 		return
 	}
-	if _, ok := guardChefRoute(c, chefID, false); !ok {
+	chef, ok := guardChefRoute(c, chefID, false)
+	if !ok {
 		return
 	}
 
@@ -627,7 +628,7 @@ func (h *ChefHandler) GetChefMenu(c *gin.Context) {
 	// whole menu into a test session, so an unscoped read returns the live menu
 	// AND the sandbox copy — every dish twice. Without it Saffron Home Kitchen
 	// served customers 32 items where the chef's own app showed 16.
-	schedClause, schedArg := services.MenuScheduleClause(services.TodayWeekday())
+	schedClause, schedArg := services.MenuScheduleClause(services.TodayWeekday(services.KitchenLocation(chef)))
 	query := database.DB.Where("chef_id = ? AND is_available = ? AND is_approved = ?", chefID, true, true).
 		Scopes(services.ChefOwnModeScope(chefID)).
 		Where(schedClause, schedArg).
@@ -658,7 +659,7 @@ func (h *ChefHandler) GetChefMenu(c *gin.Context) {
 	database.DB.Where("chef_id = ? AND is_active = ?", chefID, true).
 		Order("sort_order, name").Find(&categories)
 
-	capDay := services.CapacityDay(time.Now())
+	capDay := services.CapacityDay(time.Now(), services.KitchenLocation(chef))
 	responses := make([]models.MenuItemResponse, len(items))
 	for i := range items {
 		// Surface today's remaining count + sold-out for capped dishes (#48).
@@ -974,7 +975,7 @@ func (h *ChefHandler) GetChefDashboard(c *gin.Context) {
 	// reconciling against their weekly payout must see one window. The rolling
 	// window silently included last Sunday's orders and dropped them a day later,
 	// so the same week's revenue fell without an order being cancelled (#937).
-	todayStart := services.CapacityDay(time.Now())
+	todayStart := services.CapacityDay(time.Now(), services.KitchenLocation(&chef))
 	weekStart := services.BusinessWeekStart(time.Now())
 
 	// Today's stats. Count AND revenue both go through chefVisibleOrders so the header can
@@ -1829,7 +1830,7 @@ func (h *ChefHandler) UpdateOrderStatus(c *gin.Context) {
 			}
 		}
 		if releaseCap {
-			capDay := services.CapacityDay(order.CreatedAt)
+			capDay := services.CapacityDay(order.CreatedAt, services.OrderLocation(&order))
 			for _, it := range order.Items {
 				if err := services.ReleaseCapacity(tx, it.MenuItemID, it.Quantity, capDay); err != nil {
 					return err
@@ -1838,7 +1839,7 @@ func (h *ChefHandler) UpdateOrderStatus(c *gin.Context) {
 			// Release the scheduled delivery-slot booking too (#51), keyed to the
 			// order's scheduled delivery day.
 			if order.DeliverySlot != "" && order.ScheduledFor != nil {
-				if err := services.ReleaseSlot(tx, order.ChefID, order.DeliverySlot, 1, services.CapacityDay(*order.ScheduledFor)); err != nil {
+				if err := services.ReleaseSlot(tx, order.ChefID, order.DeliverySlot, 1, services.CapacityDay(*order.ScheduledFor, services.OrderLocation(&order))); err != nil {
 					return err
 				}
 			}
@@ -2172,11 +2173,12 @@ func (h *ChefHandler) GetChefDeliverySlots(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid chef id"})
 		return
 	}
-	if _, ok := guardChefRoute(c, chefID, false); !ok {
+	chef, ok := guardChefRoute(c, chefID, false)
+	if !ok {
 		return
 	}
 	s := services.GetChefCapacitySettings(chefID)
-	slots := services.BuildSlotAvailability(s, chefID, time.Now())
+	slots := services.BuildSlotAvailability(s, chefID, time.Now(), services.KitchenLocation(chef))
 	c.JSON(http.StatusOK, gin.H{
 		"slotsEnabled": s.SlotsEnabled,
 		"slots":        slots,
@@ -2199,7 +2201,7 @@ func (h *ChefHandler) GetChefFulfillmentTimes(c *gin.Context) {
 		return
 	}
 	var chef models.ChefProfile
-	if err := database.DB.Select("id", "prep_time").First(&chef, "id = ?", chefID).Error; err != nil {
+	if err := database.DB.Select("id", "prep_time", "payout_country", "timezone").First(&chef, "id = ?", chefID).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Chef not found"})
 		return
 	}
@@ -2209,7 +2211,7 @@ func (h *ChefHandler) GetChefFulfillmentTimes(c *gin.Context) {
 
 	times := services.BuildSuggestedFulfillmentTimes(
 		cap, schedules, services.ParsePrepMinutes(chef.PrepTime), time.Now(),
-		services.FulfillmentTimesPageSize,
+		services.FulfillmentTimesPageSize, services.KitchenLocation(&chef),
 	)
 	c.JSON(http.StatusOK, gin.H{"times": times})
 }
@@ -2881,7 +2883,7 @@ func (h *ChefHandler) GetChefAnalytics(c *gin.Context) {
 		WHERE `+chefCountedOrdersSQL("o")+` AND o.created_at >= ?
 		GROUP BY 1
 		ORDER BY 1
-	`, services.BusinessTZName(), chef.ID, chef.ID, since).Scan(&dailyStats)
+	`, services.KitchenLocation(&chef).String(), chef.ID, chef.ID, since).Scan(&dailyStats)
 
 	// Money is settled earnings, NOT paid-order value: the same rows, rates and
 	// rounding the Earnings screen and the weekly statement use, bucketed here by
@@ -2982,7 +2984,7 @@ func (h *ChefHandler) GetChefAnalytics(c *gin.Context) {
 		WHERE `+chefCountedOrdersSQL("o")+` AND o.created_at >= ?
 		GROUP BY 1
 		ORDER BY 1
-	`, services.BusinessTZName(), chef.ID, chef.ID, since).Scan(&hourStats)
+	`, services.KitchenLocation(&chef).String(), chef.ID, chef.ID, since).Scan(&hourStats)
 
 	hourMap := make(map[int]int)
 	for _, hs := range hourStats {

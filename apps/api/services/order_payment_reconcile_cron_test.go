@@ -40,7 +40,7 @@ func setupReconcileDB(t *testing.T) *gorm.DB {
 	// has no payment_method column — CompleteCashfreeOrderTx
 	// stamp it alongside payment_status=completed.
 	require.NoError(t, db.Exec(`ALTER TABLE orders ADD COLUMN payment_method TEXT DEFAULT ''`).Error)
-	require.NoError(t, db.Exec(`CREATE TABLE chef_profiles (
+	require.NoError(t, db.Exec(`CREATE TABLE chef_profiles (timezone text DEFAULT '',
 		id TEXT PRIMARY KEY, user_id TEXT, business_name TEXT DEFAULT '',
 		payment_provider TEXT DEFAULT 'cashfree', payout_country TEXT DEFAULT '', created_at DATETIME, updated_at DATETIME
 	)`).Error)
@@ -48,7 +48,7 @@ func setupReconcileDB(t *testing.T) *gorm.DB {
 		id TEXT PRIMARY KEY, order_id TEXT, delivery_partner_id TEXT, status TEXT DEFAULT 'pending',
 		created_at DATETIME, updated_at DATETIME
 	)`).Error)
-	require.NoError(t, db.Exec(`CREATE TABLE delivery_partners (
+	require.NoError(t, db.Exec(`CREATE TABLE delivery_partners (state text DEFAULT '', timezone text DEFAULT '',
 		id TEXT PRIMARY KEY, user_id TEXT, created_at DATETIME, updated_at DATETIME
 	)`).Error)
 	return db

@@ -49,7 +49,7 @@ func setupRiskDB(t *testing.T) *gorm.DB {
 			last_error TEXT, next_retry_at DATETIME, created_at DATETIME, updated_at DATETIME,
 			published_at DATETIME)`,
 		// Only the columns the confounder guard reads.
-		`CREATE TABLE chef_profiles (id TEXT PRIMARY KEY, total_orders INTEGER, issue_count INTEGER)`,
+		`CREATE TABLE chef_profiles (timezone text DEFAULT '', id TEXT PRIMARY KEY, total_orders INTEGER, issue_count INTEGER)`,
 	} {
 		require.NoError(t, db.Exec(s).Error)
 	}
