@@ -49,7 +49,7 @@ export default function DeliveryHistoryPage() {
                     {d.deliveredAt ? format(new Date(d.deliveredAt as string), 'MMM d, yyyy h:mm a') :
                      format(new Date(d.assignedAt as string), 'MMM d, yyyy h:mm a')}
                   </span>
-                  <span className="font-medium text-foreground">${(d.totalPayout as number)?.toFixed(2)}</span>
+                  <span className="font-medium text-foreground">{d.currency as string} {(d.totalPayout as number)?.toFixed(2)}</span>
                 </div>
               </div>
             );

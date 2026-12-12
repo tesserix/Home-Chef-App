@@ -63,6 +63,7 @@ export interface DeliveryPartner {
 }
 
 export interface Delivery {
+ currency:string;
   id: string;
   orderId: string;
   deliveryPartnerId: string;
@@ -114,6 +115,7 @@ export interface OrderItem {
 }
 
 export interface AvailableDelivery {
+ currency:string;
   orderId: string;
   orderNumber: string;
   chefName: string;
@@ -126,6 +128,8 @@ export interface AvailableDelivery {
 }
 
 export interface EarningsData {
+ currency:string;
+ timezone:string;
   period: string;
   totalDeliveries: number;
   totalEarnings: number;

@@ -16,13 +16,13 @@ async function updateDriverLocationAPI(
   if (!token) return; // Driver not logged in — skip silently
 
   const apiBase =
-    process.env.EXPO_PUBLIC_API_URL ?? 'https://api.homechef.app';
+    process.env.EXPO_PUBLIC_API_URL ?? 'https://delivery.dev.fe3dr.com/api/v1';
   try {
-    const response = await fetch(`${apiBase}/api/v1/delivery/location`, {
+    const response = await fetch(`${apiBase.replace(/\/$/,'')}/delivery/location`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
-        'X-Auth-Token': token,
+        Authorization: `Bearer ${token}`,
       },
       body: JSON.stringify({ latitude, longitude }),
     });

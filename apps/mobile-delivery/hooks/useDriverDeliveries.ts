@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
 
 export interface AvailableDelivery {
+ currency: string;
   id: string;
   orderId: string;
   pickupAddress: string;
@@ -14,6 +15,7 @@ export interface AvailableDelivery {
 }
 
 export interface ActiveDelivery {
+ currency: string;
   id: string;
   orderId: string;
   status: 'assigned' | 'at_pickup' | 'picked_up' | 'in_transit' | 'at_dropoff' | 'delivered' | 'cancelled';
@@ -51,7 +53,10 @@ interface AvailableDeliveriesResponse {
 export function useAvailableDeliveries() {
   return useQuery<AvailableDeliveriesResponse>({
     queryKey: ['driver', 'available'],
-    queryFn: () => api.get('/delivery/available').then((r) => r.data),
+    queryFn: async () => {
+      const {data}=await api.get<{data:Array<{orderId:string;currency:string;pickupAddress:string;dropoffAddress:string;distance:number;estimatedPayout:number;chefName:string;itemCount:number}>;message?:string}>('/delivery/available');
+      return {deliveries:data.data.map(row=>({...row,id:row.orderId,payout:row.estimatedPayout,estimatedTime:Math.max(10,Math.ceil(row.distance/0.5))})),message:data.message};
+    },
     refetchInterval: 30_000,
     refetchIntervalInBackground: false,
   });
@@ -63,7 +68,11 @@ export function useCurrentDelivery() {
     queryFn: async () => {
       try {
         const r = await api.get('/delivery/current');
-        return r.data ?? null;
+        const row=r.data?.delivery;
+        if(!row)return null;
+        return {...row,currency:row.currency,payout:row.totalPayout,acceptedAt:row.assignedAt,
+          pickup:{...row.pickup,lat:row.pickup.latitude,lng:row.pickup.longitude,chefName:row.chef?.name ?? '',chefPhone:''},
+          dropoff:{...row.dropoff,lat:row.dropoff.latitude,lng:row.dropoff.longitude,customerName:'',customerPhone:''}} as ActiveDelivery;
       } catch (e: unknown) {
         if (
           e !== null &&

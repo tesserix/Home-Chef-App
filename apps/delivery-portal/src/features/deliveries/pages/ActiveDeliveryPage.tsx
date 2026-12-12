@@ -75,7 +75,7 @@ export default function ActiveDeliveryPage() {
       <div className="rounded-xl border border-border bg-card p-5">
         <div className="flex items-center justify-between mb-4">
           <h3 className="font-semibold text-foreground">Order #{delivery.order?.orderNumber}</h3>
-          <span className="text-sm font-medium text-primary">${delivery.totalPayout.toFixed(2)}</span>
+          <span className="text-sm font-medium text-primary">{delivery.currency} {delivery.totalPayout.toFixed(2)}</span>
         </div>
         {delivery.order?.items?.map((item, i) => (
           <div key={i} className="flex justify-between py-1 text-sm">
@@ -132,7 +132,7 @@ export default function ActiveDeliveryPage() {
           <p className="text-xs text-muted-foreground">Est. Time</p>
         </div>
         <div className="flex-1 rounded-xl border border-border bg-card p-4 text-center">
-          <p className="text-lg font-medium text-foreground">${delivery.totalPayout.toFixed(2)}</p>
+          <p className="text-lg font-medium text-foreground">{delivery.currency} {delivery.totalPayout.toFixed(2)}</p>
           <p className="text-xs text-muted-foreground">Payout</p>
         </div>
       </div>

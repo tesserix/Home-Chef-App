@@ -115,12 +115,12 @@ func (h *DeliveryHandler) GetStats(c *gin.Context) {
 	var todayEarnings float64
 
 	database.DB.Model(&models.Delivery{}).Joins("JOIN orders ON orders.id=deliveries.order_id").Where("orders.currency=?", strings.ToUpper(services.CurrencyForCountry(partner.PayoutCountry))).
-		Where("delivery_partner_id = ? AND deliveries.status = ? AND delivered_at >= ?",
+		Where("delivery_partner_id = ? AND deliveries.status = ? AND deliveries.delivered_at >= ?",
 			partner.ID, models.DeliveryDelivered, today).
 		Count(&todayDeliveries)
 
 	database.DB.Model(&models.Delivery{}).Joins("JOIN orders ON orders.id=deliveries.order_id").Where("orders.currency=?", strings.ToUpper(services.CurrencyForCountry(partner.PayoutCountry))).
-		Where("delivery_partner_id = ? AND deliveries.status = ? AND delivered_at >= ?",
+		Where("delivery_partner_id = ? AND deliveries.status = ? AND deliveries.delivered_at >= ?",
 			partner.ID, models.DeliveryDelivered, today).
 		Select("COALESCE(SUM(total_payout), 0)").
 		Scan(&todayEarnings)
@@ -131,12 +131,12 @@ func (h *DeliveryHandler) GetStats(c *gin.Context) {
 	var weekEarnings float64
 
 	database.DB.Model(&models.Delivery{}).Joins("JOIN orders ON orders.id=deliveries.order_id").Where("orders.currency=?", strings.ToUpper(services.CurrencyForCountry(partner.PayoutCountry))).
-		Where("delivery_partner_id = ? AND deliveries.status = ? AND delivered_at >= ?",
+		Where("delivery_partner_id = ? AND deliveries.status = ? AND deliveries.delivered_at >= ?",
 			partner.ID, models.DeliveryDelivered, weekStart).
 		Count(&weekDeliveries)
 
 	database.DB.Model(&models.Delivery{}).Joins("JOIN orders ON orders.id=deliveries.order_id").Where("orders.currency=?", strings.ToUpper(services.CurrencyForCountry(partner.PayoutCountry))).
-		Where("delivery_partner_id = ? AND deliveries.status = ? AND delivered_at >= ?",
+		Where("delivery_partner_id = ? AND deliveries.status = ? AND deliveries.delivered_at >= ?",
 			partner.ID, models.DeliveryDelivered, weekStart).
 		Select("COALESCE(SUM(total_payout), 0)").
 		Scan(&weekEarnings)
@@ -147,12 +147,12 @@ func (h *DeliveryHandler) GetStats(c *gin.Context) {
 	var monthEarnings float64
 
 	database.DB.Model(&models.Delivery{}).Joins("JOIN orders ON orders.id=deliveries.order_id").Where("orders.currency=?", strings.ToUpper(services.CurrencyForCountry(partner.PayoutCountry))).
-		Where("delivery_partner_id = ? AND deliveries.status = ? AND delivered_at >= ?",
+		Where("delivery_partner_id = ? AND deliveries.status = ? AND deliveries.delivered_at >= ?",
 			partner.ID, models.DeliveryDelivered, monthStart).
 		Count(&monthDeliveries)
 
 	database.DB.Model(&models.Delivery{}).Joins("JOIN orders ON orders.id=deliveries.order_id").Where("orders.currency=?", strings.ToUpper(services.CurrencyForCountry(partner.PayoutCountry))).
-		Where("delivery_partner_id = ? AND deliveries.status = ? AND delivered_at >= ?",
+		Where("delivery_partner_id = ? AND deliveries.status = ? AND deliveries.delivered_at >= ?",
 			partner.ID, models.DeliveryDelivered, monthStart).
 		Select("COALESCE(SUM(total_payout), 0)").
 		Scan(&monthEarnings)
@@ -312,8 +312,10 @@ func (h *DeliveryHandler) GetCurrentDelivery(c *gin.Context) {
 		Where("delivery_partner_id = ? AND status IN ?",
 			partner.ID, []models.DeliveryStatus{
 				models.DeliveryAssigned,
+				models.DeliveryAtPickup,
 				models.DeliveryPickedUp,
 				models.DeliveryInTransit,
+				models.DeliveryAtDropoff,
 			}).
 		Order("assigned_at DESC").
 		First(&delivery).Error
@@ -800,6 +802,12 @@ func (h *DeliveryHandler) GetDeliveryHistory(c *gin.Context) {
 
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "20"))
+	if page < 1 {
+		page = 1
+	}
+	if limit < 1 || limit > 100 {
+		limit = 20
+	}
 	offset := (page - 1) * limit
 	status := c.Query("status")
 
@@ -1004,6 +1012,12 @@ func (h *DeliveryHandler) GetOnboardingStatus(c *gin.Context) {
 func (h *DeliveryHandler) AdminGetDeliveryPartners(c *gin.Context) {
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "20"))
+	if page < 1 {
+		page = 1
+	}
+	if limit < 1 || limit > 100 {
+		limit = 20
+	}
 	offset := (page - 1) * limit
 	status := c.Query("status")
 	search := c.Query("search")
@@ -1136,10 +1150,10 @@ func (h *DeliveryHandler) AdminGetDeliveryStats(c *gin.Context) {
 	var todayDeliveries int64
 	var todayEarnings float64
 	database.DB.Model(&models.Delivery{}).
-		Where("status = ? AND delivered_at >= ?", models.DeliveryDelivered, today).
+		Where("status = ? AND deliveries.delivered_at >= ?", models.DeliveryDelivered, today).
 		Count(&todayDeliveries)
 	database.DB.Model(&models.Delivery{}).
-		Where("status = ? AND delivered_at >= ?", models.DeliveryDelivered, today).
+		Where("status = ? AND deliveries.delivered_at >= ?", models.DeliveryDelivered, today).
 		Select("COALESCE(SUM(total_payout), 0)").Scan(&todayEarnings)
 
 	c.JSON(http.StatusOK, gin.H{
@@ -1341,10 +1355,10 @@ func (h *DeliveryHandler) FleetOverview(c *gin.Context) {
 	var todayCompleted int64
 	var todayEarnings float64
 	database.DB.Model(&models.Delivery{}).
-		Where("status = ? AND delivered_at >= ?", models.DeliveryDelivered, today).
+		Where("status = ? AND deliveries.delivered_at >= ?", models.DeliveryDelivered, today).
 		Count(&todayCompleted)
 	database.DB.Model(&models.Delivery{}).
-		Where("status = ? AND delivered_at >= ?", models.DeliveryDelivered, today).
+		Where("status = ? AND deliveries.delivered_at >= ?", models.DeliveryDelivered, today).
 		Select("COALESCE(SUM(total_payout), 0)").Scan(&todayEarnings)
 
 	c.JSON(http.StatusOK, gin.H{

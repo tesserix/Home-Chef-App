@@ -53,7 +53,7 @@ export default function EarningsPage() {
             <span className="text-xs font-medium">Total Earnings</span>
           </div>
           <p className="font-display text-2xl font-semibold text-foreground">
-            ${(earnings?.totalEarnings ?? 0).toFixed(2)}
+            {earnings?.currency ?? 'INR'} {(earnings?.totalEarnings ?? 0).toFixed(2)}
           </p>
         </div>
         <div className="rounded-xl border border-border bg-card p-5">
@@ -69,7 +69,7 @@ export default function EarningsPage() {
             <span className="text-xs font-medium">Tips</span>
           </div>
           <p className="font-display text-2xl font-semibold text-foreground">
-            ${(earnings?.totalTips ?? 0).toFixed(2)}
+            {earnings?.currency ?? 'INR'} {(earnings?.totalTips ?? 0).toFixed(2)}
           </p>
         </div>
         <div className="rounded-xl border border-border bg-card p-5">
@@ -78,7 +78,7 @@ export default function EarningsPage() {
             <span className="text-xs font-medium">Avg/Delivery</span>
           </div>
           <p className="font-display text-2xl font-semibold text-foreground">
-            ${(earnings?.avgPerDelivery ?? 0).toFixed(2)}
+            {earnings?.currency ?? 'INR'} {(earnings?.avgPerDelivery ?? 0).toFixed(2)}
           </p>
         </div>
       </div>
@@ -94,7 +94,7 @@ export default function EarningsPage() {
                   <p className="text-sm font-medium text-foreground">{day.date}</p>
                   <p className="text-xs text-muted-foreground">{day.deliveries} deliveries</p>
                 </div>
-                <p className="text-sm font-semibold text-foreground">${day.earnings.toFixed(2)}</p>
+                <p className="text-sm font-semibold text-foreground">{earnings?.currency ?? 'INR'} {day.earnings.toFixed(2)}</p>
               </div>
             ))}
           </div>

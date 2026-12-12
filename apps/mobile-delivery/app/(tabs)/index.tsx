@@ -147,7 +147,7 @@ export default function DashboardScreen() {
           <View className="flex-1 bg-bone rounded-2xl p-4 shadow-sm">
             <Text className="text-sm text-ink-muted mb-1">Earnings</Text>
             <Text className="font-display text-3xl font-semibold tabular-nums text-herb">
-              &#8377;{periodData?.earnings ?? 0}
+              {stats?.currency ?? 'INR'} {periodData?.earnings ?? 0}
             </Text>
           </View>
         </View>

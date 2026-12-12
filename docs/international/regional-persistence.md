@@ -42,12 +42,17 @@ branch and the four development ECR repositories. Image creation does not grant
 production promotion. Development-only commits retain the existing
 `[development-only]` guard on the legacy production Kargo workflow.
 
-AU/NZ remain planned markets. Stripe credentials and supported Connect settlement
-corridors, actual sandbox payment/refund acceptance, and release approval are
-still required before activation. Persisting reference data does not activate
-payments or prove legal/regulatory readiness. Existing courier onboarding,
-regional scheduling and recurring/group payment parity require further launch
-work; the current change establishes country-safe address entry and checkout.
+AU/NZ kitchen and courier scheduling uses persisted IANA timezones, including
+all Australian offsets and Chatham Islands. New orders freeze their calendar;
+legacy orders retain the calendar used when their capacity was reserved.
+Repeated migrations preserve nonblank operator timezone choices.
+
+Courier onboarding, Connect routing and earnings support all served markets.
+AU/NZ live activation is controlled by independent SQL settings, initially off.
+Stripe credentials can be added later without code changes; see
+[stripe-activation.md](stripe-activation.md) for the exact secret fields,
+webhooks, deployment flags and provider/device acceptance steps. Recurring meal
+plans and group ordering remain India-only by existing product policy.
 
 ## Development acceptance — 12 December 2026
 

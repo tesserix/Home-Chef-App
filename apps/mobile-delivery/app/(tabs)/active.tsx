@@ -249,7 +249,7 @@ export default function ActiveScreen() {
               <View className="border-t border-mist mt-2 pt-2 flex-row justify-between">
                 <Text className="text-sm font-semibold text-ink-soft">Total</Text>
                 <Text className="text-sm font-medium text-herb">
-                  &#8377;{delivery.order.total}
+                  {delivery.currency} {delivery.order.total}
                 </Text>
               </View>
               {delivery.order.specialInstructions ? (
@@ -285,7 +285,7 @@ export default function ActiveScreen() {
                 Delivery Complete
               </Text>
               <Text className="text-sm text-herb">
-                You earned &#8377;{delivery.payout} for this delivery
+                You earned {delivery.currency} {delivery.payout} for this delivery
               </Text>
             </View>
           )}

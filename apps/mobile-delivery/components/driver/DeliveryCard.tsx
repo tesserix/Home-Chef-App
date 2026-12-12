@@ -43,7 +43,7 @@ export function DeliveryCard({ delivery, onAccept, isLoading = false }: Delivery
           <Clock size={14} color="#7a7a76" />
           <Text className="text-sm text-ink-muted">~{delivery.estimatedTime} min</Text>
         </View>
-        <Text className="text-base font-medium text-herb">₹{delivery.payout}</Text>
+        <Text className="text-base font-medium text-herb">{delivery.currency} {delivery.payout}</Text>
       </View>
 
       {/* Accept button */}
