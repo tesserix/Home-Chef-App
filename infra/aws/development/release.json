@@ -2,33 +2,54 @@
   "account": "737498657979",
   "region": "ap-south-1",
   "domain": "dev.fe3dr.com",
-  "sourceCommit": "11c863ec70a8ab4a2666d80ddba3e4a48e4526de",
+  "sourceCommit": "921dfc5ca0bb473e04e6f1c79a8a8f3a779c0934",
   "status": "deployed",
   "images": {
     "api": {
-      "tag": "11c863ec70a8ab4a2666d80ddba3e4a48e4526de",
-      "digest": "sha256:6d5b242639bc67af205bd68e968b47adcb231cc17b552feadb7a9992837455b6",
-      "uri": "737498657979.dkr.ecr.ap-south-1.amazonaws.com/homechef-development/api@sha256:6d5b242639bc67af205bd68e968b47adcb231cc17b552feadb7a9992837455b6"
+      "tag": "921dfc5ca0bb473e04e6f1c79a8a8f3a779c0934",
+      "digest": "sha256:a3a8d7b430b723d5902c48e4dc8a65033817a2d04fe5fb7a8b70173ff6192404",
+      "uri": "737498657979.dkr.ecr.ap-south-1.amazonaws.com/homechef-development/api@sha256:a3a8d7b430b723d5902c48e4dc8a65033817a2d04fe5fb7a8b70173ff6192404"
     },
     "auth-bff": {
-      "tag": "11c863ec70a8ab4a2666d80ddba3e4a48e4526de",
-      "digest": "sha256:bc81d48a3349af36c64968f8e95997b0b6ed15f934a27571a95f34a8f0421fdb",
-      "uri": "737498657979.dkr.ecr.ap-south-1.amazonaws.com/homechef-development/auth-bff@sha256:bc81d48a3349af36c64968f8e95997b0b6ed15f934a27571a95f34a8f0421fdb"
-    },
-    "database-bootstrap": {
-      "tag": "11c863ec70a8ab4a2666d80ddba3e4a48e4526de",
-      "digest": "sha256:15530c38f9291840003ae7907b114a9506324abd00f96b47bb07b4810cfa0c46",
-      "uri": "737498657979.dkr.ecr.ap-south-1.amazonaws.com/homechef-development/database-bootstrap@sha256:15530c38f9291840003ae7907b114a9506324abd00f96b47bb07b4810cfa0c46"
+      "tag": "921dfc5ca0bb473e04e6f1c79a8a8f3a779c0934",
+      "digest": "sha256:52361259ac51df25d078c11f41e0d32fd466f5ec888d4fbb63268d2b8eb689df",
+      "uri": "737498657979.dkr.ecr.ap-south-1.amazonaws.com/homechef-development/auth-bff@sha256:52361259ac51df25d078c11f41e0d32fd466f5ec888d4fbb63268d2b8eb689df"
     },
     "edge": {
-      "tag": "11c863ec70a8ab4a2666d80ddba3e4a48e4526de",
-      "digest": "sha256:434a8cdfdbc6a9438017ce5ba95699072d75c3b33ec6c6236dc8d5c5e8ddb29a",
-      "uri": "737498657979.dkr.ecr.ap-south-1.amazonaws.com/homechef-development/edge@sha256:434a8cdfdbc6a9438017ce5ba95699072d75c3b33ec6c6236dc8d5c5e8ddb29a"
+      "tag": "921dfc5ca0bb473e04e6f1c79a8a8f3a779c0934",
+      "digest": "sha256:1940751a18c885bb3675f80bb4474fe56de5cf5740396b061fe3535875b9317e",
+      "uri": "737498657979.dkr.ecr.ap-south-1.amazonaws.com/homechef-development/edge@sha256:1940751a18c885bb3675f80bb4474fe56de5cf5740396b061fe3535875b9317e"
+    },
+    "database-bootstrap": {
+      "tag": "921dfc5ca0bb473e04e6f1c79a8a8f3a779c0934",
+      "digest": "sha256:61dba946f291e3b3777cf8f65170826ec10ed0be761a1b2af3aa0ae63c480a60",
+      "uri": "737498657979.dkr.ecr.ap-south-1.amazonaws.com/homechef-development/database-bootstrap@sha256:61dba946f291e3b3777cf8f65170826ec10ed0be761a1b2af3aa0ae63c480a60"
     }
   },
-  "taskDefinition": "arn:aws:ecs:ap-south-1:737498657979:task-definition/homechef-development:5",
-  "taskArn": "arn:aws:ecs:ap-south-1:737498657979:task/homechef-development/f6151b98a3434bc49e7a61124b263dfa",
-  "verifiedAt": "2026-12-11T22:53:52.789204+00:00",
+  "taskDefinition": "arn:aws:ecs:ap-south-1:737498657979:task-definition/homechef-development:6",
+  "taskArn": "arn:aws:ecs:ap-south-1:737498657979:task/homechef-development/eea26f0bf7e24a5ba98f2e7d17325cd6",
+  "verifiedAt": "2026-12-12T00:04:10.574739+00:00",
   "documentationAccess": "Verified Google identities: samyak.rout@gmail.com, mahesh.sangawar@gmail.com",
-  "applicationAccess": "Verified Google users; no development email allowlist; normal role checks apply"
+  "applicationAccess": "Verified Google users; no development email allowlist; normal role checks apply",
+  "buildWorkflow": "https://github.com/tesserix/Home-Chef-App/actions/runs/48900519037",
+  "regionalVerification": {
+    "liveAssertions": 127,
+    "countries": [
+      "IN",
+      "AU",
+      "NZ"
+    ],
+    "australianSubdivisions": 8,
+    "newZealandSubdivisions": 17,
+    "newRegionalCityReferences": 25,
+    "postgresFreshAndRepeatMigration": "passed",
+    "goRaceAndVet": "passed",
+    "webTests": 106,
+    "webBuildAndLint": "passed",
+    "mobileTestAndTypecheckJobs": 8,
+    "ecrManifestDigestsMatchRunningContainers": true,
+    "ecsServiceStable": true,
+    "albTarget": "healthy",
+    "stripePaymentAcceptance": "blocked: development Stripe credentials are not configured"
+  }
 }

@@ -48,3 +48,54 @@ still required before activation. Persisting reference data does not activate
 payments or prove legal/regulatory readiness. Existing courier onboarding,
 regional scheduling and recurring/group payment parity require further launch
 work; the current change establishes country-safe address entry and checkout.
+
+## Development acceptance — 12 December 2026
+
+Application source `921dfc5ca0bb473e04e6f1c79a8a8f3a779c0934` is deployed as
+`homechef-development:6`. The service-stable waiter passed; the ALB target is
+healthy and all five containers run. API/BFF/edge image digests match the
+immutable ECR manifests in `infra/aws/development/release.json`.
+
+GitHub evidence:
+
+- [ARM64 image builds and vulnerability gates; Go race/vet, PostgreSQL and web checks](https://github.com/tesserix/Home-Chef-App/actions/runs/48900519037)
+- [Regional checks on main](https://github.com/tesserix/Home-Chef-App/actions/runs/48900516253)
+- [Mobile tests and typechecks on main: eight passing jobs](https://github.com/tesserix/Home-Chef-App/actions/runs/48899700551)
+- [Standard API image build and complete test suite](https://github.com/tesserix/Home-Chef-App/actions/runs/48899699247)
+- [Web image build](https://github.com/tesserix/Home-Chef-App/actions/runs/48900516187)
+- [Production promotion intentionally skipped](https://github.com/tesserix/Home-Chef-App/actions/runs/48900516150)
+
+Commands actually run: `go test -race ./...`, `go vet ./...`, fresh/repeated
+PostgreSQL schema test, web `vitest run` (106 passing tests), changed-file
+ESLint, web build, and all four mobile Jest/typecheck jobs ran in GitHub.
+No local application/container build was performed. Locally, `actionlint`,
+`terraform validate`, saved-plan policy validation, `git diff --check`,
+Gitleaks, and SQL syntax/reapplication checks passed.
+
+`node tests/international/deployed-markets.mjs` passed 127 assertions against
+the deployed development API. The live database-backed endpoints return all
+three countries/currencies, eight Australian subdivisions, seventeen New Zealand
+subdivisions including Chatham Islands, and a city reference in each new
+subdivision. India GST remains 5% exclusive, Australia 10% inclusive, and New
+Zealand 15% inclusive. Unsupported countries fail closed; unauthenticated
+business APIs remain protected. All five public application hosts return 200;
+private docs and OpenAPI retain their Google authentication redirects.
+
+The full infrastructure plan could not authenticate to Cloudflare. A scoped
+runtime plan passed the repository policy verifier: two new task definitions,
+zero actual deletions, prior revisions retained. Terraform registered those
+revisions, then ECS updated only the existing development service. DNS,
+identity and shared infrastructure were outside that runtime update. The
+committed image tag matches the running release, so a future normal Terraform
+refresh/apply converges to the same desired task definition.
+
+Before-state captures are private local files:
+`/tmp/homechef-au-nz-runtime-before.json` and
+`/tmp/homechef-au-nz-predeploy-public.json`. Plans and captures are not committed.
+
+Browser inspection reached the existing account's incomplete profile onboarding;
+that real profile was not changed to manufacture checkout acceptance. Rendered
+AU/NZ onboarding and checkout behavior is covered by component tests. Actual
+signed-in browser checkout, native-device journeys and Stripe sandbox
+payment/refund acceptance remain unverified; the development provider credentials
+are not configured. These checks do not approve production activation.
