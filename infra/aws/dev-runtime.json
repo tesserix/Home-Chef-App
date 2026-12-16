@@ -1,0 +1,14 @@
+{
+  "product": "homechef",
+  "account": "737498657979",
+  "region": "ap-south-1",
+  "lambdaPrefixes": [
+    "homechef-development-access"
+  ],
+  "services": [
+    {
+      "cluster": "homechef-development",
+      "service": "homechef-development"
+    }
+  ]
+}
