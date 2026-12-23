@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { deviceMarket, locateAddress, nationalPhone } from '@homechef/mobile-shared/onboarding';
+import { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -24,20 +25,26 @@ const VEHICLE_TYPES = [
   { label: 'Van', value: 'van' },
 ] as const;
 
-
-
-const personalSchema = z.object({
- country: z.enum(['IN','AU','NZ']),
- state: z.string(),
-  city: z.string().min(2, 'City must be at least 2 characters'),
-  vehicleType: z.enum(['bike', 'scooter', 'car', 'van']),
-  emergencyContact: z.string().min(2, 'Emergency contact name is required'),
-  emergencyPhone: z.string(),
-  dateOfBirth: z.string().optional(),
-}).superRefine((data, ctx) => {
- if (!isValidPhone(data.emergencyPhone, data.country)) ctx.addIssue({code: 'custom', path: ['emergencyPhone'], message: `Enter a valid ${data.country} mobile number without the leading 0`});
- if (data.country !== 'IN' && !data.state) ctx.addIssue({code: 'custom', path: ['state'], message: 'Select your state or region'});
-});
+const personalSchema = z
+  .object({
+    country: z.enum(['IN', 'AU', 'NZ']),
+    state: z.string(),
+    city: z.string().min(2, 'City must be at least 2 characters'),
+    vehicleType: z.enum(['bike', 'scooter', 'car', 'van']),
+    emergencyContact: z.string().min(2, 'Emergency contact name is required'),
+    emergencyPhone: z.string(),
+    dateOfBirth: z.string().optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (!isValidPhone(data.emergencyPhone, data.country))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['emergencyPhone'],
+        message: `Enter a valid ${data.country} mobile number without the leading 0`,
+      });
+    if (data.country !== 'IN' && !data.state)
+      ctx.addIssue({ code: 'custom', path: ['state'], message: 'Select your state or region' });
+  });
 
 type PersonalFormData = z.infer<typeof personalSchema>;
 
@@ -48,6 +55,7 @@ export default function PersonalScreen() {
 
   const {
     control,
+    getValues,
     watch,
     setValue,
     handleSubmit,
@@ -55,8 +63,11 @@ export default function PersonalScreen() {
   } = useForm<PersonalFormData>({
     resolver: zodResolver(personalSchema),
     defaultValues: {
- country: personalInfo.country ?? 'IN',
- state: personalInfo.state ?? '',
+      country:
+        personalInfo.city || personalInfo.state || personalInfo.emergencyPhone
+          ? personalInfo.country
+          : deviceMarket(),
+      state: personalInfo.state ?? '',
       city: personalInfo.city,
       vehicleType: personalInfo.vehicleType,
       emergencyContact: personalInfo.emergencyContact,
@@ -65,26 +76,58 @@ export default function PersonalScreen() {
     },
   });
 
+  const manualCountry = useRef(false);
+  useEffect(() => {
+    if (personalInfo.city || personalInfo.state || personalInfo.emergencyPhone) return;
+    let active = true;
+    void import('expo-location')
+      .then((location) => locateAddress(location))
+      .then((place) => {
+        if (
+          !active ||
+          !place ||
+          manualCountry.current ||
+          getValues('city') ||
+          getValues('state') ||
+          getValues('emergencyPhone')
+        )
+          return;
+        setValue('country', place.country);
+        setValue('city', place.city);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
   const country = watch('country');
   const phoneRule = getPhoneRule(country);
-  const [regions, setRegions] = useState<Array<{code: string; name: string}>>([]);
+  const [regions, setRegions] = useState<Array<{ code: string; name: string }>>([]);
   const [regionError, setRegionError] = useState(false);
   const [regionAttempt, setRegionAttempt] = useState(0);
   useEffect(() => {
     let active = true;
-    setRegions([]); setRegionError(false);
-    api.get(`/locations/countries/${country}/states`).then(({data}) => {
-      if (active) setRegions(data.data ?? data);
-    }).catch(() => { if (active) setRegionError(true); });
-    return () => { active = false; };
+    setRegions([]);
+    setRegionError(false);
+    api
+      .get(`/locations/countries/${country}/states`)
+      .then(({ data }) => {
+        if (active) setRegions(data.data ?? data);
+      })
+      .catch(() => {
+        if (active) setRegionError(true);
+      });
+    return () => {
+      active = false;
+    };
   }, [country, regionAttempt]);
   const onSubmit = async (data: PersonalFormData) => {
     setIsSubmitting(true);
     try {
       await api.post('/driver/onboarding/personal', {
         country: data.country,
- state: data.state,
- city: data.city,
+        state: data.state,
+        city: data.city,
         emergencyContact: data.emergencyContact,
         emergencyPhone: data.emergencyPhone,
         vehicleType: data.vehicleType,
@@ -110,15 +153,65 @@ export default function PersonalScreen() {
           <View className="h-1 bg-herb rounded-full" style={{ width: '16.67%' }} />
         </View>
 
-        <Text className="font-display text-2xl font-semibold text-ink mb-2">Personal Information</Text>
+        <Text className="font-display text-2xl font-semibold text-ink mb-2">
+          Personal Information
+        </Text>
         <Text className="text-ink-muted mb-6">Tell us about yourself to get started</Text>
 
         <Text className="text-sm font-medium text-ink-soft mb-2">Country</Text>
         <View className="flex-row gap-2 mb-4">
-          {(['IN', 'AU', 'NZ'] as const).map((code) => <TouchableOpacity key={code} accessibilityRole="radio" accessibilityState={{selected: country === code}} accessibilityLabel={{IN:'India', AU:'Australia', NZ:'New Zealand'}[code]} onPress={() => {setValue('country', code); setValue('state', '');}} className="border border-mist rounded-lg px-3 py-3"><Text>{code === country ? '✓ ' : ''}{{IN:'India', AU:'Australia', NZ:'New Zealand'}[code]}</Text></TouchableOpacity>)}
+          {(['IN', 'AU', 'NZ'] as const).map((code) => (
+            <TouchableOpacity
+              key={code}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: country === code }}
+              accessibilityLabel={{ IN: 'India', AU: 'Australia', NZ: 'New Zealand' }[code]}
+              onPress={() => {
+                manualCountry.current = true;
+                setValue('country', code);
+                setValue('state', '');
+              }}
+              className="border border-mist rounded-lg px-3 py-3"
+            >
+              <Text>
+                {code === country ? '✓ ' : ''}
+                {{ IN: 'India', AU: 'Australia', NZ: 'New Zealand' }[code]}
+              </Text>
+            </TouchableOpacity>
+          ))}
         </View>
         <Text className="text-sm font-medium text-ink-soft mb-2">State or region</Text>
-        {regionError ? <TouchableOpacity accessibilityRole="button" onPress={() => setRegionAttempt(v => v+1)}><Text>Could not load regions. Tap to retry.</Text></TouchableOpacity> : <Controller control={control} name="state" render={({field:{value,onChange}}) => <View className="flex-row flex-wrap gap-2 mb-4">{regions.map(region => <TouchableOpacity key={region.code} accessibilityRole="radio" accessibilityState={{selected: value === region.code}} onPress={() => onChange(region.code)} className="border border-mist rounded-lg px-3 py-3"><Text>{value === region.code ? '✓ ' : ''}{region.name}</Text></TouchableOpacity>)}</View>} />}
+        {regionError ? (
+          <TouchableOpacity
+            accessibilityRole="button"
+            onPress={() => setRegionAttempt((v) => v + 1)}
+          >
+            <Text>Could not load regions. Tap to retry.</Text>
+          </TouchableOpacity>
+        ) : (
+          <Controller
+            control={control}
+            name="state"
+            render={({ field: { value, onChange } }) => (
+              <View className="flex-row flex-wrap gap-2 mb-4">
+                {regions.map((region) => (
+                  <TouchableOpacity
+                    key={region.code}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: value === region.code }}
+                    onPress={() => onChange(region.code)}
+                    className="border border-mist rounded-lg px-3 py-3"
+                  >
+                    <Text>
+                      {value === region.code ? '✓ ' : ''}
+                      {region.name}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+          />
+        )}
         {errors.state && <Text className="text-paprika">{errors.state.message}</Text>}
         {/* City */}
         <View className="mb-4">
@@ -138,9 +231,7 @@ export default function PersonalScreen() {
               />
             )}
           />
-          {errors.city && (
-            <Text className="text-paprika text-sm mt-1">{errors.city.message}</Text>
-          )}
+          {errors.city && <Text className="text-paprika text-sm mt-1">{errors.city.message}</Text>}
         </View>
 
         {/* Vehicle Type */}
@@ -158,9 +249,7 @@ export default function PersonalScreen() {
                     key={type.value}
                     onPress={() => onChange(type.value)}
                     className={`px-4 py-2 rounded-full border ${
-                      value === type.value
-                        ? 'bg-herb border-herb'
-                        : 'bg-bone border-mist-strong'
+                      value === type.value ? 'bg-herb border-herb' : 'bg-bone border-mist-strong'
                     }`}
                   >
                     <Text
@@ -216,9 +305,9 @@ export default function PersonalScreen() {
                 className={`border rounded-lg px-4 py-3 text-ink ${errors.emergencyPhone ? 'border-paprika' : 'border-mist-strong'}`}
                 placeholder={`${phoneRule.dialCode} · ${phoneRule.example}`}
                 keyboardType="phone-pad"
-                maxLength={phoneRule.length}
+                maxLength={20}
                 onBlur={onBlur}
-                onChangeText={onChange}
+                onChangeText={(v) => onChange(nationalPhone(v, country))}
                 value={value}
               />
             )}

@@ -11,11 +11,11 @@ interface PersonalInfo {
   fullName: string;
   phone: string;
   email: string;
-  emailVerified?: boolean;
 }
 
 interface KitchenDetails {
   country: MarketCode;
+  countryChosen?: boolean;
   businessName: string;
   // What this kitchen sells (#1065). A bakery gets the cake configurator on its
   // menu and its own customer-facing section; everything else is a kitchen.
