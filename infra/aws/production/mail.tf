@@ -1,5 +1,7 @@
 resource "aws_sesv2_configuration_set" "transactional" {
   configuration_set_name = local.name
+  # SES returns the default shared pool as an empty delivery options block.
+  delivery_options {}
   reputation_options { reputation_metrics_enabled = true }
   suppression_options { suppressed_reasons = ["BOUNCE", "COMPLAINT"] }
 }
