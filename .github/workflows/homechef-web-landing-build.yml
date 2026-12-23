@@ -1,10 +1,5 @@
 name: HomeChef Web Landing - CI Build
 
-# Builds the fe3dr.com marketing landing (apps/web-landing, Next.js static
-# export) and deploys it to the EXISTING `homechef-web` slot — same GHCR image
-# name, same ArgoCD app, same fe3dr.com routing. The landing thus REPLACES the
-# sunset Vite SPA at fe3dr.com with no routing/DNS change (port 80 matches).
-# The old apps/web build/release workflows were removed (see apps/web/SUNSET.md).
 
 on:
   push:
@@ -67,7 +62,6 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          # main-<sha7> on main; no :latest (ArgoCD pins the exact tag).
           tags: |
             type=ref,event=branch
             type=ref,event=pr

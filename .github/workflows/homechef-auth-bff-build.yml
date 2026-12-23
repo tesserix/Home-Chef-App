@@ -55,10 +55,6 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          # Only emit `main-<sha7>` on main. No `:latest`. Deployment is
-          # driven by Kargo, which derives image.tag = main-<sha7> from the
-          # promoted commit (see homechef-ensure-image-tags). The branch tag
-          # is kept so feature branches still produce a referenceable artifact.
           tags: |
             type=ref,event=branch
             type=ref,event=pr
@@ -136,7 +132,7 @@ jobs:
 
           if [[ "${{ github.event_name }}" != "pull_request" ]]; then
             echo "**Docker Image:** Pushed to ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}" >> $GITHUB_STEP_SUMMARY
-            echo "**Deploy:** Kargo promotes via the deploy branch (homechef-ensure-image-tags)" >> $GITHUB_STEP_SUMMARY
+            echo "Image published to GHCR. AWS releases are managed separately." >> $GITHUB_STEP_SUMMARY
             echo "" >> $GITHUB_STEP_SUMMARY
             echo "**Tags:**" >> $GITHUB_STEP_SUMMARY
             echo '```' >> $GITHUB_STEP_SUMMARY
