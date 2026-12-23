@@ -9,6 +9,7 @@ require (
 	firebase.google.com/go/v4 v4.23.0
 	github.com/GoogleCloudPlatform/opentelemetry-operations-go/exporter/trace v1.39.0
 	github.com/alicebob/miniredis/v2 v2.38.0
+	github.com/aws/aws-lambda-go v1.55.1
 	github.com/aws/aws-sdk-go-v2 v1.49.1
 	github.com/aws/aws-sdk-go-v2/config v1.33.30
 	github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager v0.6.6

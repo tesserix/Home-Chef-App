@@ -2,10 +2,10 @@
 from urllib.parse import urlsplit,parse_qs
 import re,sys,subprocess,json
 origin=sys.argv[1] if len(sys.argv)>1 else None
-if origin and not re.fullmatch(r'fe3dr-production-\d+\.ap-south-1\.elb\.amazonaws\.com',origin): raise SystemExit('Unexpected origin')
+if origin and origin!="d1rptvmfjf9to0.cloudfront.net" and not re.fullmatch(r'fe3dr-production-\d+\.ap-south-1\.elb\.amazonaws\.com',origin): raise SystemExit('Unexpected origin')
 def request(host,path,code):
  args=['curl','-sS','--max-time','20','-w','\n%{http_code}\n%{redirect_url}']
- if origin and host!='login.fe3dr.com':args+=['--connect-to',f'{host}:443:{origin}:443']
+ if origin and host not in ("login.fe3dr.com","www.fe3dr.com"):args+=['--connect-to',f'{host}:443:{origin}:443']
  body,status,redirect=subprocess.check_output([*args,'https://'+host+path]).rsplit(b'\n',2)
  assert status.decode()==str(code),(host,path.split('?')[0],status)
  return body.decode(),urlsplit(redirect.decode())

@@ -13,6 +13,8 @@ if origin and not re.fullmatch(
 for host in ["fe3dr.com", "api.fe3dr.com"]:
     for path, expected in [
         ("/health/ready", 200),
+        ("/api/v1/mobile/min-version?platform=ios&app=vendor", 200),
+        ("/api/v1/mobile/min-version?platform=bad&app=vendor", 400),
         ("/api/v1/locations/countries", 200),
         ("/api/v1/chefs", 200),
         ("/auth/session", 401),
@@ -33,6 +35,9 @@ for host in ["fe3dr.com", "api.fe3dr.com"]:
             raise SystemExit("Unexpected HTTP status")
         if expected != 404:
             payload = json.loads(body)
+            if path.startswith("/api/v1/mobile/") and expected == 200:
+                if payload.get("app") != "vendor" or payload.get("platform") != "ios" or not payload.get("minVersion"):
+                    raise SystemExit("Incorrect mobile version result")
             if path == "/health/ready" and payload.get("ready") is not True:
                 raise SystemExit("API unavailable")
             if path.startswith("/bff/") and payload.get("error") != "missing_session":

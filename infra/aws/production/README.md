@@ -21,7 +21,7 @@ Admin and Vendor start authorization at `admin-login.fe3dr.com` and `vendor-logi
 CloudFront checks the native callback and client before redirecting to Cognito.
 Exchange codes at `login.fe3dr.com`. Run `terraform output -json clients | python3 check-login.py` to test the redirects without signing in.
 
-The API queues first-time customer and internal user notices in the same database transaction as account creation. The outbox relay delivers to #fe3dr-support using the encrypted SSM parameter `/fe3dr/production/slack/signup-webhook`. Verify NATS connectivity and relay startup after deployment. Keep webhook values out of logs and Terraform variables.
+The API queues first-time customer, vendor, delivery and internal user notices in the same database transaction as account creation. The outbox relay delivers to #fe3dr-support using the encrypted SSM parameter `/fe3dr/production/slack/signup-webhook`. Verify NATS connectivity and relay startup after deployment. Keep webhook values out of logs and Terraform variables.
 
 Configure a Fe3dr Google web OAuth client and a Fe3dr Apple Services ID for team `2CRHRRYBPL`. Store provider configuration as SecureString parameters under `/fe3dr/production/auth/` using the six suffixes in `mobile.tf`. Protect Terraform state and plan access because federation configuration contains sensitive values. Set federation_ready only after verifying both registrations. The customer callback is `homechef-customer:/auth/callback`.
 
@@ -42,3 +42,11 @@ docker run --rm --entrypoint /bin/sh fe3dr-auth:release -c 'test -x /app/auth-bf
 ```
 
 The AWS entrypoint writes the ECS product registry to /tmp/products.json. The generic service Dockerfile does not load that registry. Check the new revision reaches steady state and both target groups are healthy before considering the rollout complete.
+
+## Production portal release
+
+Run SST from `infra/aws/sst` in account 838547582458. Review `npm run diff:production` before `./node_modules/.bin/sst deploy --stage production`. The stack builds the ARM64 public version Lambda from the API module. Only the exact public mobile version endpoint uses it. Session, authenticated API, WebSocket and event processing still depend on the private backend.
+
+Run `bash sites/publish.sh` to publish Customer, Vendor and Delivery. Each portal has its own prefix in the private, versioned S3 bucket. Upload new chunks before HTML and retain older chunks for open tabs. CloudFront excludes API, session and health responses from caching. The viewer function maps SPA navigation to the correct index using the requested host. Use `node --test sites/edge.test.mjs` and `python3 ../production/check-web.py`. A distribution change needs a direct check with the approved distribution hostname before the Terraform DNS rollout.
+
+For recovery, retain the previous web revision and its original routing until verification. A rollback requires approval. Restore the desired web count to one through SST and confirm all portal routes directly against the load balancer before changing DNS back through Terraform. An ECS task count of one on the backend still leaves a failure window while ECS replaces an unhealthy task.

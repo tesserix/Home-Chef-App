@@ -3,7 +3,7 @@ resource "cloudflare_dns_record" "origin" {
   zone_id    = local.zone_id
   name       = each.key
   type       = "CNAME"
-  content    = aws_lb.edge.dns_name
+  content    = contains(keys(local.sites), each.key) ? "d1rptvmfjf9to0.cloudfront.net" : aws_lb.edge.dns_name
   proxied    = true
   ttl        = 1
   depends_on = [aws_ecs_service.application]

@@ -1,25 +1,14 @@
 package handlers
 
 import (
-	"net/http"
-	"os"
-	"strings"
-	"sync"
-
 	"github.com/gin-gonic/gin"
+	"github.com/homechef/api/internal/mobileversion"
+	"sync"
 )
 
 // MobileHandler serves mobile-app-only endpoints that don't fit any
 // domain (chef / orders / etc) — currently just the min-version gate.
 type MobileHandler struct{}
-
-type minVersionResponse struct {
-	MinVersion    string `json:"minVersion"`
-	LatestVersion string `json:"latestVersion"`
-	StoreURL      string `json:"storeUrl"`
-	Platform      string `json:"platform"`
-	App           string `json:"app"`
-}
 
 var (
 	mobileHandler     *MobileHandler
@@ -44,49 +33,5 @@ func NewMobileHandler() *MobileHandler {
 //
 // GET /api/v1/mobile/min-version?platform=ios|android&app=vendor
 func (h *MobileHandler) GetMinVersion(c *gin.Context) {
-	platform := c.Query("platform")
-	app := c.Query("app")
-
-	if platform != "ios" && platform != "android" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "platform must be ios or android"})
-		return
-	}
-	if app == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "app is required"})
-		return
-	}
-
-	resp := minVersionResponse{
-		MinVersion:    versionEnv("MIN_VERSION", app, platform, "1.0.0"),
-		LatestVersion: versionEnv("LATEST_VERSION", app, platform, "1.0.0"),
-		StoreURL:      versionEnv("STORE_URL", app, platform, defaultStoreURL(platform)),
-		Platform:      platform,
-		App:           app,
-	}
-
-	c.JSON(http.StatusOK, resp)
-}
-
-// versionEnv resolves an env key of the shape PREFIX_<APP>_<PLATFORM>
-// (uppercased), falling back to a default when unset.
-func versionEnv(prefix, app, platform, fallback string) string {
-	key := prefix + "_" + strings.ToUpper(app) + "_" + strings.ToUpper(platform)
-	if v := os.Getenv(key); v != "" {
-		return v
-	}
-	return fallback
-}
-
-// defaultStoreURL returns a safe public landing URL by platform when no
-// explicit STORE_URL_* env is set. Stops the upgrade gate from showing
-// an empty CTA in case of misconfigured prod env.
-func defaultStoreURL(platform string) string {
-	switch platform {
-	case "ios":
-		return "https://apps.apple.com/in/"
-	case "android":
-		return "https://play.google.com/store/"
-	default:
-		return ""
-	}
+	c.JSON(mobileversion.Resolve(c.Query("platform"), c.Query("app")))
 }

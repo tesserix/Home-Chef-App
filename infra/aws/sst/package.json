@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test config.test.mjs",
+    "test": "node --test config.test.mjs sites/edge.test.mjs",
     "diff:production": "sst diff --stage production"
   },
   "devDependencies": { "sst": "4.17.2" }
