@@ -80,3 +80,13 @@ test('federated accounts have no password reset routes or account actions', () =
     assert.equal(/forgot-password|hasPasswordProvider|handleChangePassword/.test(source), false, screen);
   }
 });
+
+test('Admin does not request an update runtime without expo-updates', () => {
+  const app = JSON.parse(readFileSync(new URL('../../../apps/mobile-admin/app.json', import.meta.url))).expo;
+  const pkg = JSON.parse(readFileSync(new URL('../../../apps/mobile-admin/package.json', import.meta.url)));
+  if (!pkg.dependencies['expo-updates']) {
+    assert.equal(app.runtimeVersion, undefined);
+    const profiles = JSON.parse(readFileSync(new URL('../../../apps/mobile-admin/eas.json', import.meta.url))).build;
+    for (const profile of Object.values(profiles)) assert.equal(profile.channel, undefined);
+  }
+});
