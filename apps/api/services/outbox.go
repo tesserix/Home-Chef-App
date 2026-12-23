@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"os"
 	"time"
 
 	"github.com/google/uuid"
@@ -152,7 +153,13 @@ func (r *OutboxRelay) dispatchBatch(ctx context.Context) {
 	}
 	for i := range batch {
 		e := &batch[i]
-		if perr := r.nats.PublishJSRaw(ctx, e.Subject, e.MsgID, []byte(e.Payload)); perr != nil {
+		var perr error
+		if e.Subject == signupSubject {
+			perr = postSignup(ctx, os.Getenv("SLACK_SIGNUP_WEBHOOK"), []byte(e.Payload), nil)
+		} else {
+			perr = r.nats.PublishJSRaw(ctx, e.Subject, e.MsgID, []byte(e.Payload))
+		}
+		if perr != nil {
 			r.markRetry(e, perr)
 			continue
 		}

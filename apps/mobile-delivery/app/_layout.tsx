@@ -257,7 +257,7 @@ export default function RootLayout() {
   return (
     <AuthProvider
       bffUrl={process.env.EXPO_PUBLIC_BFF_URL ?? ''}
-      pool={process.env.EXPO_PUBLIC_AUTH_POOL ?? 'business'}
+      pool={process.env.EXPO_PUBLIC_AUTH_POOL ?? 'delivery'}
     >
       <GestureHandlerRootView style={{ flex: 1 }}>
         <QueryClientProvider client={queryClient}>

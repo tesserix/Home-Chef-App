@@ -41,7 +41,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   /**
    * Bootstrap auth state from the BFF session cookie — the single source
-   * of truth now that login happens on Zitadel's hosted pages.
+   * of truth now that login happens on Cognito's hosted pages.
    */
   initialize: async () => {
     try {

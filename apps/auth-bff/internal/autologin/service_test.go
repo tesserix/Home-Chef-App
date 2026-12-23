@@ -13,17 +13,17 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/homechef/auth-bff/internal/apiclient"
+	"github.com/homechef/auth-bff/internal/cognito"
 	"github.com/homechef/auth-bff/internal/productregistry"
 	"github.com/homechef/auth-bff/internal/session"
-	"github.com/homechef/auth-bff/internal/zitadel"
 )
 
 type fakeVerifier struct {
-	tok *zitadel.VerifiedToken
+	tok *cognito.VerifiedToken
 	err error
 }
 
-func (f *fakeVerifier) Verify(ctx context.Context, raw string) (*zitadel.VerifiedToken, error) {
+func (f *fakeVerifier) Verify(ctx context.Context, raw string) (*cognito.VerifiedToken, error) {
 	return f.tok, f.err
 }
 
@@ -53,7 +53,7 @@ func newDeps(t *testing.T, ver *fakeVerifier, apiResult *fakeAPI, sessResult *fa
 	reg, err := productregistry.Load("../../homechef-products.yaml")
 	require.NoError(t, err)
 	return &Deps{
-		Verifier: ver,
+		Verifier: ver, AdminVerifier: ver, VendorVerifier: ver,
 		API:      apiResult,
 		Sessions: sessResult,
 		Registry: reg,
@@ -74,7 +74,7 @@ func postBody(t *testing.T, deps *Deps, body string) *httptest.ResponseRecorder 
 func TestAutoLogin_Happy(t *testing.T) {
 	api := &fakeAPI{resp: &apiclient.UpsertUserResponse{UserID: "u1"}}
 	deps := newDeps(t,
-		&fakeVerifier{tok: &zitadel.VerifiedToken{Subject: "z1", Email: "x@y.com", Claims: map[string]any{}}},
+		&fakeVerifier{tok: &cognito.VerifiedToken{Subject: "z1", Email: "x@y.com", EmailVerified: true, Claims: map[string]any{}}},
 		api,
 		&fakeSessions{encoded: "sess-abc"},
 	)
@@ -84,7 +84,7 @@ func TestAutoLogin_Happy(t *testing.T) {
 	require.Equal(t, 200, w.Code, w.Body.String())
 	assert.Contains(t, w.Body.String(), `"session_token":"sess-abc"`)
 	assert.Contains(t, w.Body.String(), `"id":"u1"`)
-	assert.Equal(t, "zitadel", api.lastReq.Provider)
+	assert.Equal(t, "cognito:customer", api.lastReq.Provider)
 	assert.Equal(t, "z1", api.lastReq.Subject)
 	assert.Equal(t, "customer", api.lastReq.AuthPool)
 }
@@ -92,7 +92,7 @@ func TestAutoLogin_Happy(t *testing.T) {
 func TestAutoLogin_ForwardsNameAvatarEmailVerified(t *testing.T) {
 	api := &fakeAPI{resp: &apiclient.UpsertUserResponse{UserID: "u1"}}
 	deps := newDeps(t,
-		&fakeVerifier{tok: &zitadel.VerifiedToken{
+		&fakeVerifier{tok: &cognito.VerifiedToken{
 			Subject: "z1", Email: "x@y.com",
 			Name: "Ada Lovelace", Picture: "https://example.com/ada.png", EmailVerified: true,
 			Claims: map[string]any{},
@@ -111,7 +111,7 @@ func TestAutoLogin_ForwardsNameAvatarEmailVerified(t *testing.T) {
 }
 
 func TestAutoLogin_PoolNotAllowedForMobile_403(t *testing.T) {
-	deps := newDeps(t, &fakeVerifier{tok: &zitadel.VerifiedToken{}}, &fakeAPI{}, &fakeSessions{})
+	deps := newDeps(t, &fakeVerifier{tok: &cognito.VerifiedToken{}}, &fakeAPI{}, &fakeSessions{})
 
 	w := postBody(t, deps, `{"id_token":"t","pool":"unknown"}`)
 
@@ -132,8 +132,8 @@ func TestAutoLogin_RoleClaim_Overrides(t *testing.T) {
 	// The Go API's UserRole enum has no "driver" — drivers map to "delivery".
 	// Assert the claim override flows through with a value the API accepts.
 	deps := newDeps(t,
-		&fakeVerifier{tok: &zitadel.VerifiedToken{
-			Subject: "z1", Email: "x@y.com",
+		&fakeVerifier{tok: &cognito.VerifiedToken{
+			Subject: "z1", Email: "x@y.com", EmailVerified: true,
 			Claims: map[string]any{"role": "delivery"},
 		}},
 		&fakeAPI{resp: &apiclient.UpsertUserResponse{UserID: "u1"}},
@@ -150,7 +150,7 @@ func TestAutoLogin_AdminEmailNotInAllowlist_403(t *testing.T) {
 	t.Setenv("HOMECHEF_ADMIN_ALLOWED_EMAILS", "allowed@fe3dr.com")
 	api := &fakeAPI{resp: &apiclient.UpsertUserResponse{UserID: "u1"}}
 	deps := newDeps(t,
-		&fakeVerifier{tok: &zitadel.VerifiedToken{Subject: "z1", Email: "intruder@evil.com", Claims: map[string]any{}}},
+		&fakeVerifier{tok: &cognito.VerifiedToken{Subject: "z1", Email: "intruder@evil.com", EmailVerified: true, Claims: map[string]any{}}},
 		api,
 		&fakeSessions{encoded: "sess"},
 	)
@@ -170,7 +170,7 @@ func TestAutoLogin_AdminAllowlistUnset_Denied(t *testing.T) {
 	t.Setenv("HOMECHEF_ADMIN_ALLOWED_EMAILS", "")
 	api := &fakeAPI{resp: &apiclient.UpsertUserResponse{UserID: "u1"}}
 	deps := newDeps(t,
-		&fakeVerifier{tok: &zitadel.VerifiedToken{Subject: "z1", Email: "admin@fe3dr.com", Claims: map[string]any{}}},
+		&fakeVerifier{tok: &cognito.VerifiedToken{Subject: "z1", Email: "admin@fe3dr.com", EmailVerified: true, Claims: map[string]any{}}},
 		api,
 		&fakeSessions{encoded: "sess"},
 	)
@@ -186,7 +186,7 @@ func TestAutoLogin_AdminUnverifiedEmail_Denied(t *testing.T) {
 	t.Setenv("HOMECHEF_ADMIN_ALLOWED_EMAILS", "admin@fe3dr.com")
 	api := &fakeAPI{resp: &apiclient.UpsertUserResponse{UserID: "u1"}}
 	deps := newDeps(t,
-		&fakeVerifier{tok: &zitadel.VerifiedToken{
+		&fakeVerifier{tok: &cognito.VerifiedToken{
 			Subject: "z1", Email: "admin@fe3dr.com", EmailVerified: false, Claims: map[string]any{},
 		}},
 		api,
@@ -204,7 +204,7 @@ func TestAutoLogin_AdminUnverifiedEmail_Denied(t *testing.T) {
 func TestAutoLogin_NonAdminUnaffectedByAllowlist(t *testing.T) {
 	t.Setenv("HOMECHEF_ADMIN_ALLOWED_EMAILS", "")
 	deps := newDeps(t,
-		&fakeVerifier{tok: &zitadel.VerifiedToken{Subject: "z1", Email: "cust@fe3dr.com", Claims: map[string]any{}}},
+		&fakeVerifier{tok: &cognito.VerifiedToken{Subject: "z1", Email: "cust@fe3dr.com", EmailVerified: true, Claims: map[string]any{}}},
 		&fakeAPI{resp: &apiclient.UpsertUserResponse{UserID: "u1"}},
 		&fakeSessions{encoded: "sess"},
 	)
@@ -221,22 +221,29 @@ func TestAutoLogin_InvalidBody_400(t *testing.T) {
 }
 
 func TestCognitoAutoLoginUsesPoolScopedIdentityAndRejectsUnlistedEmails(t *testing.T) {
- for _, email := range []string{"samyak.rout@gmail.com", "other@gmail.com"} {
-  t.Run(email, func(t *testing.T) {
-   t.Setenv("HOMECHEF_DEVELOPMENT_ALLOWED_EMAILS", "samyak.rout@gmail.com,mahesh.sangawar@gmail.com")
-   api := &fakeAPI{resp: &apiclient.UpsertUserResponse{UserID:"u1"}}
-   deps := newDeps(t,&fakeVerifier{tok:&zitadel.VerifiedToken{Subject:"google-user",Email:email,EmailVerified:true,Claims:map[string]any{}}},api,&fakeSessions{encoded:"session"})
-   deps.ProviderName = "cognito"
-   app := deps.Registry.ResolveByPool("customer"); require.NotNil(t,app)
-   app.AllowedEmailsEnv = "HOMECHEF_DEVELOPMENT_ALLOWED_EMAILS"
-   response := postBody(t,deps,`{"id_token":"test-token","pool":"customer"}`)
-   if email == "samyak.rout@gmail.com" {
-    require.Equal(t,200,response.Code,response.Body.String())
-    assert.Equal(t,"cognito:customer",api.lastReq.Provider)
-   } else {
-    assert.Equal(t,403,response.Code)
-    assert.False(t,api.captured)
-   }
-  })
- }
+	for _, email := range []string{"samyak.rout@gmail.com", "other@gmail.com"} {
+		t.Run(email, func(t *testing.T) {
+			t.Setenv("HOMECHEF_DEVELOPMENT_ALLOWED_EMAILS", "samyak.rout@gmail.com,mahesh.sangawar@gmail.com")
+			api := &fakeAPI{resp: &apiclient.UpsertUserResponse{UserID: "u1"}}
+			deps := newDeps(t, &fakeVerifier{tok: &cognito.VerifiedToken{Subject: "google-user", Email: email, EmailVerified: true, Claims: map[string]any{}}}, api, &fakeSessions{encoded: "session"})
+			app := deps.Registry.ResolveByPool("customer")
+			require.NotNil(t, app)
+			app.AllowedEmailsEnv = "HOMECHEF_DEVELOPMENT_ALLOWED_EMAILS"
+			response := postBody(t, deps, `{"id_token":"test-token","pool":"customer"}`)
+			if email == "samyak.rout@gmail.com" {
+				require.Equal(t, 200, response.Code, response.Body.String())
+				assert.Equal(t, "cognito:customer", api.lastReq.Provider)
+			} else {
+				assert.Equal(t, 403, response.Code)
+				assert.False(t, api.captured)
+			}
+		})
+	}
+}
+
+func TestRejectUnverifiedCustomerByDefault(t *testing.T) {
+	api := &fakeAPI{resp: &apiclient.UpsertUserResponse{UserID: "u1"}}
+	deps := newDeps(t, &fakeVerifier{tok: &cognito.VerifiedToken{Subject: "test", Email: "user@example.com", EmailVerified: false}}, api, &fakeSessions{})
+	w := postBody(t, deps, `{"id_token":"t","pool":"customer"}`)
+	require.Equal(t, 403, w.Code)
 }

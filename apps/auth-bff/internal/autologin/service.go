@@ -7,16 +7,16 @@ import (
 	"time"
 
 	"github.com/homechef/auth-bff/internal/apiclient"
+	"github.com/homechef/auth-bff/internal/cognito"
 	"github.com/homechef/auth-bff/internal/identity"
 	"github.com/homechef/auth-bff/internal/productregistry"
 	"github.com/homechef/auth-bff/internal/session"
-	"github.com/homechef/auth-bff/internal/zitadel"
 )
 
-// TokenVerifier is the surface of *zitadel.Verifier we need. Defined as an
+// TokenVerifier is the surface of *cognito.Verifier we need. Defined as an
 // interface for testability.
 type TokenVerifier interface {
-	Verify(ctx context.Context, raw string) (*zitadel.VerifiedToken, error)
+	Verify(ctx context.Context, raw string) (*cognito.VerifiedToken, error)
 }
 
 // APIClient is the surface of *apiclient.Client we need.
@@ -31,11 +31,13 @@ type SessionManager interface {
 }
 
 type Deps struct {
-	ProviderName string
-	Verifier     TokenVerifier
-	Sessions     SessionManager
-	Registry     *productregistry.Registry
-	API          APIClient
+	Verifier         TokenVerifier
+	AdminVerifier    TokenVerifier
+	VendorVerifier   TokenVerifier
+	DeliveryVerifier TokenVerifier
+	Sessions         SessionManager
+	Registry         *productregistry.Registry
+	API              APIClient
 }
 
 type Request struct {
@@ -76,13 +78,25 @@ func (d *Deps) AutoLogin(ctx context.Context, req Request) (*Response, error) {
 	if !d.Registry.IsMobilePoolAllowed(req.Pool) {
 		return nil, ErrPoolNotAllowed
 	}
-	tok, err := d.Verifier.Verify(ctx, req.IDToken)
+	verifier := d.Verifier
+	switch req.Pool {
+	case "internal":
+		verifier = d.AdminVerifier
+	case "business":
+		verifier = d.VendorVerifier
+	case "delivery":
+		verifier = d.DeliveryVerifier
+	}
+	if verifier == nil {
+		return nil, ErrPoolNotAllowed
+	}
+	tok, err := verifier.Verify(ctx, req.IDToken)
 	if err != nil {
 		return nil, ErrTokenInvalid
 	}
 	pool := req.Pool
 	role := defaultRoleForPool(pool)
-	if r, ok := tok.Claims["role"].(string); ok && r != "" {
+	if r, ok := tok.Claims["role"].(string); ok && pool == "business" && r == "delivery" {
 		role = r
 	}
 	// Admin allowlist enforcement (security). Mirror the OIDC web path: for
@@ -92,7 +106,7 @@ func (d *Deps) AutoLogin(ctx context.Context, req Request) (*Response, error) {
 	// A missing allowlist must never grant admin — the mesh does not strip
 	// X-User-* headers, so this gate is the sole defense.
 	app := d.Registry.ResolveByPool(pool)
-	if d.ProviderName == "cognito" && !tok.EmailVerified {
+	if !tok.EmailVerified {
 		return nil, ErrEmailNotAllowed
 	}
 	if (app != nil && app.AllowedEmailsEnv != "") || pool == "internal" || role == "admin" {
@@ -114,7 +128,7 @@ func (d *Deps) AutoLogin(ctx context.Context, req Request) (*Response, error) {
 		}
 	}
 	upsert, err := d.API.UpsertUser(ctx, apiclient.UpsertUserRequest{
-		Provider:      identity.ProviderKey(d.ProviderName, pool),
+		Provider:      identity.ProviderKey(pool),
 		Subject:       tok.Subject,
 		AuthPool:      pool,
 		Email:         tok.Email,
@@ -166,6 +180,8 @@ func defaultRoleForPool(pool string) string {
 		// (the catering operator) rather than "vendor"; a request can
 		// still override via the role claim (e.g., "delivery").
 		return "chef"
+	case "delivery":
+		return "delivery"
 	case "internal":
 		return "admin"
 	default:

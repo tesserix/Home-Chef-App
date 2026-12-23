@@ -13,10 +13,7 @@ const FEATURES = [
   'Document verification & compliance',
 ];
 
-// Sign-in lives on the hosted Zitadel pages (email/password, Google, Apple
-// all in one place); this page is just the branded doorway. Keeping a
-// deliberate click here — rather than auto-redirecting — avoids a loop when
-// the callback bounces back with ?error=….
+// Start the hosted flow only after an explicit click.
 export default function LoginPage() {
   const { login } = useAuth();
   const [searchParams] = useSearchParams();
@@ -146,18 +143,10 @@ export default function LoginPage() {
               onClick={() => void login({ returnTo })}
               className="justify-center rounded-xl"
             >
-              Sign in
+              Continue with Google
               <ArrowRight aria-hidden="true" className="ml-2 h-4 w-4" />
             </Button>
-            <p className="text-center text-sm text-muted-foreground">
-              You'll sign in securely on our account page — email, Google and
-              Apple all work there.
-            </p>
-            <p className="text-center text-sm">
-              <Link to="/forgot-password" className="font-medium text-primary hover:underline">
-                Forgot password?
-              </Link>
-            </p>
+
           </motion.div>
 
           {/* Register link */}

@@ -421,7 +421,7 @@ func Migrate() error {
 		// One registration per payee per rail — what makes EnsurePayoutMethod's
 		// upsert safe under concurrency.
 		`CREATE UNIQUE INDEX IF NOT EXISTS idx_payout_method_payee_rail ON payout_methods (tenant_id, payee_type, payee_id, rail)`,
-		// Zitadel-created users carry gip_uid = '' (Go zero value), so gip_uid
+		// Cognito-created users carry gip_uid = '' (Go zero value), so gip_uid
 		// uniqueness must exclude empty strings or the second such user fails
 		// to insert. Replaces the legacy full unique (idx_users_g_ip_uid) and
 		// the IS NOT NULL partial, both of which collide on ''.

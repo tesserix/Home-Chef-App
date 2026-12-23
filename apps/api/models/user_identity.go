@@ -6,10 +6,10 @@ import (
 	"github.com/google/uuid"
 )
 
-// UserIdentity links an upstream identity (provider + subject, e.g. "zitadel"
+// UserIdentity links an upstream identity (provider + subject, e.g. "cognito"
 // + OIDC sub) to a local user. A user may hold several rows — the legacy GIP
-// identity and the Zitadel one — which is what makes the GIP→Zitadel migration
-// seamless: the first verified-email Zitadel login links a new row to the
+// identity and the Cognito one — which is what makes the GIP→Cognito migration
+// seamless: the first verified-email Cognito login links a new row to the
 // existing user instead of creating a duplicate account.
 type UserIdentity struct {
 	ID          uuid.UUID  `gorm:"type:uuid;primaryKey" json:"id"`

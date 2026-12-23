@@ -21,10 +21,10 @@ class ApiClient {
     return getApiUrl();
   }
 
-  private async getAuthState(): Promise<{ csrfToken: string | null; accessToken: string | null }> {
+  private async getAuthState(): Promise<{ csrfToken: string | null }> {
     const { useAuthStore } = await import('@/app/store/auth-store');
     const state = useAuthStore.getState();
-    return { csrfToken: state.csrfToken, accessToken: state.accessToken };
+    return { csrfToken: state.csrfToken };
   }
 
   private buildUrl(endpoint: string, params?: RequestOptions['params']): string {
@@ -46,7 +46,7 @@ class ApiClient {
   ): Promise<T> {
     const { params, ...fetchOptions } = options;
     const url = this.buildUrl(endpoint, params);
-    const { csrfToken, accessToken } = await this.getAuthState();
+    const { csrfToken } = await this.getAuthState();
 
     // Only advertise JSON content when we're actually sending a body.
     // The auth-bff in front is Fastify-based and rejects
@@ -57,11 +57,6 @@ class ApiClient {
       ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
       ...options.headers,
     };
-
-    // Add Bearer token for API-issued JWT auth (email/password login)
-    if (accessToken) {
-      (headers as Record<string, string>)['X-Auth-Token'] = accessToken;
-    }
 
     if (csrfToken && method !== 'GET') {
       (headers as Record<string, string>)['X-CSRF-Token'] = csrfToken;

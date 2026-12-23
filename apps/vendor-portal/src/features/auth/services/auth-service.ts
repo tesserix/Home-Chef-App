@@ -67,7 +67,7 @@ export interface LoginRedirectOptions {
 }
 
 /**
- * Full-page redirect into the hosted Zitadel login via the BFF's
+ * Full-page redirect into the hosted Cognito login via the BFF's
  * GET /auth/login. The BFF runs the OIDC code+PKCE flow and returns with an
  * encrypted session cookie (HttpOnly, Secure, SameSite=Lax); there is no
  * in-page credential handling any more.
@@ -80,27 +80,6 @@ export function redirectToLogin(options: LoginRedirectOptions = {}): void {
   window.location.assign(`${BFF_FETCH_BASE}/auth/login${qs ? `?${qs}` : ''}`);
 }
 
-/**
- * Ask the Fe3dr API to email a password-reset link for legacy email/password
- * accounts. Zitadel's hosted login has its own reset; this endpoint remains
- * for accounts created before the migration. app='vendor' selects the
- * business pool — a chef's address does not exist in the customer pool.
- *
- * Resolves on every outcome the server treats as normal, including "no such
- * account": it answers identically either way (anti-enumeration).
- */
-export async function sendPasswordReset(email: string): Promise<void> {
-  const res = await fetch(`${BFF_FETCH_BASE}/api/v1/auth/password-reset/request`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, app: 'vendor' }),
-  });
-  if (!res.ok) {
-    throw new Error(
-      "We couldn't send the reset email just now. Please check your connection and try again.",
-    );
-  }
-}
 
 /**
  * GET /auth/session on the BFF. Returns null when no valid session cookie is

@@ -7,16 +7,14 @@ import {
 } from 'react';
 import { useNavigate } from 'react-router';
 import { useAuthStore } from '../store/auth-store';
-import type { SessionUser, SocialProvider } from '@/shared/types/auth';
+import type { SessionUser } from '@/shared/types/auth';
 
 interface AuthContextValue {
   user: SessionUser | null;
   isAuthenticated: boolean;
   isLoading: boolean;
   csrfToken: string | null;
-  login: (provider?: SocialProvider) => Promise<void>;
-  loginWithEmail: (email: string, password: string) => Promise<void>;
-  registerWithEmail: (data: { email: string; password: string; firstName: string; lastName: string }) => Promise<void>;
+  login: () => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -37,27 +35,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     initialize();
   }, [initialize]);
 
-  const login = useCallback(async (_provider?: SocialProvider) => {
-    // Phone sign-in requires its own UI (reCAPTCHA + code entry), so this
-    // helper handles Google only; phone flows live in the LoginPage.
-    const svc = await import('@/features/auth/services/auth-service');
-    const session = await svc.signInWithGoogle();
-    const { setApiAuth } = useAuthStore.getState();
-    setApiAuth(svc.toSessionUser(session), '', '');
-  }, []);
-
-  const loginWithEmail = useCallback(async (email: string, password: string) => {
-    const { authService } = await import('@/features/auth/services/auth-service');
-    const result = await authService.loginWithEmail(email, password);
-    const { setApiAuth } = useAuthStore.getState();
-    setApiAuth(result.user, result.accessToken, result.refreshToken);
-  }, []);
-
-  const registerWithEmail = useCallback(async (data: { email: string; password: string; firstName: string; lastName: string }) => {
-    const { authService } = await import('@/features/auth/services/auth-service');
-    const result = await authService.registerWithEmail(data);
-    const { setApiAuth } = useAuthStore.getState();
-    setApiAuth(result.user, result.accessToken, result.refreshToken);
+  const login = useCallback(async () => {
+    const { redirectToLogin } = await import('@/features/auth/services/auth-service');
+    redirectToLogin();
   }, []);
 
   const logout = useCallback(async () => {
@@ -73,8 +53,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isLoading,
     csrfToken,
     login,
-    loginWithEmail,
-    registerWithEmail,
     logout,
   };
 

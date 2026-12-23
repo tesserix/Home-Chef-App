@@ -15,10 +15,8 @@ import {
   Edit2,
   Trash2,
   Camera,
-  Check,
   UtensilsCrossed,
   Lock,
-  Info,
   Copy,
   Download,
   AlertTriangle,
@@ -29,7 +27,6 @@ import { toast } from 'sonner';
 import { useAuth } from '@/app/providers/AuthProvider';
 import { useAuthStore } from '@/app/store/auth-store';
 import { apiClient } from '@/shared/services/api-client';
-import { sendPasswordReset } from '@/features/auth/services/auth-service';
 import { usePreferences } from '@/shared/hooks/usePreferences';
 import { Badge } from '@/shared/components/ui/Badge';
 import { Button } from '@/shared/components/ui/Button';
@@ -1550,112 +1547,10 @@ function TwoFactorSection() {
 }
 
 function SecurityTab() {
-  const [saving, setSaving] = useState(false);
-  const [authProvider, setAuthProvider] = useState<string>('email');
-  const [email, setEmail] = useState('');
-
-  useEffect(() => {
-    apiClient.get<CustomerProfile>('/customer/profile').then((profile) => {
-      setAuthProvider(profile.authProvider || 'email');
-      setEmail(profile.email || '');
-    }).catch(() => {});
-  }, []);
-
-  const isSocialLogin = authProvider !== 'email';
-
-  const handleChangePassword = async () => {
-    if (saving) return;
-    setSaving(true);
-    try {
-      await sendPasswordReset(email);
-      toast.success('Reset link sent — check your inbox.');
-    } catch (err: unknown) {
-      // sendPasswordReset only rejects on transport failure and its message is
-      // already written for a human — never surface a raw status or exception.
-      toast.error(
-        err instanceof Error
-          ? err.message
-          : "We couldn't send the reset email just now. Please try again in a few minutes.",
-      );
-    } finally {
-      setSaving(false);
-    }
-  };
 
   return (
     <div className="space-y-6">
-      {/* Password Section */}
-      <div className="rounded-xl bg-bone p-6 shadow-1">
-        <h2 className="text-lg font-semibold text-ink">Password</h2>
-        <p className="mt-1 text-sm text-ink-muted">
-          Change your password to keep your account secure
-        </p>
-
-        {isSocialLogin ? (
-          <div className="mt-4 flex items-start gap-3 rounded-lg border border-amber/30 bg-amber-tint p-4">
-            <Info className="mt-0.5 h-5 w-5 shrink-0 text-amber"  aria-hidden="true" />
-            <div>
-              <p className="text-sm font-medium text-amber">
-                Password change is not available
-              </p>
-              <p className="mt-1 text-sm text-amber">
-                Your account uses {authProvider.charAt(0).toUpperCase() + authProvider.slice(1)} sign-in.
-                Password management is handled by your {authProvider.charAt(0).toUpperCase() + authProvider.slice(1)} account.
-              </p>
-            </div>
-          </div>
-        ) : (
-          /* Emails a reset link instead of taking a new password inline. The
-             old form posted PUT /profile/password — a route the API has never
-             registered — so every attempt failed with a generic error. The
-             mobile app's "Change password" row opens the same reset flow. */
-          <>
-            <Button variant="outline" className="mt-4" isLoading={saving} onClick={handleChangePassword}>
-              Email me a reset link
-            </Button>
-            <p className="mt-3 text-sm text-ink-muted">
-              We'll send a link to {email || 'your email address'}. It expires in 15 minutes
-              and can only be used once.
-            </p>
-          </>
-        )}
-      </div>
-
-      {/* 2FA Section */}
       <TwoFactorSection />
-
-      {/* Connected Accounts Section */}
-      <div className="rounded-xl bg-bone p-6 shadow-1">
-        <h2 className="text-lg font-semibold text-ink">Connected Accounts</h2>
-        <p className="mt-1 text-sm text-ink-muted">
-          Manage your connected social accounts
-        </p>
-
-        <div className="mt-4 space-y-3">
-          {[
-            { name: 'Google', provider: 'google' },
-            { name: 'Apple', provider: 'apple' },
-          ].map((account) => (
-            <div
-              key={account.name}
-              className="flex items-center justify-between rounded-lg border border-mist p-3"
-            >
-              <span className="font-medium text-ink">{account.name}</span>
-              {authProvider === account.provider ? (
-                <span className="flex items-center gap-1 text-sm text-herb">
-                  <Check className="h-4 w-4"  aria-hidden="true" />
-                  Connected
-                </span>
-              ) : (
-                <Button variant="ghost" size="sm">
-                  Connect
-                </Button>
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
-
       {/* Delete Account Section */}
       <div className="rounded-xl bg-paprika-tint p-6">
         <h2 className="text-lg font-semibold text-paprika">Delete Account</h2>

@@ -14,7 +14,7 @@ var ErrUnknownHost = errors.New("unknown host")
 type App struct {
 	Name  string   `yaml:"name"`
 	Hosts []string `yaml:"hosts"`
-	// OAuthClientID is the Zitadel OIDC client id (public client, PKCE only —
+	// OAuthClientID is the Cognito OIDC client id (public client, PKCE only —
 	// there is no client secret). All web apps currently share one client.
 	OAuthClientID    string   `yaml:"oauthClientId"`
 	SessionCookie    string   `yaml:"sessionCookie"`

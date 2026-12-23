@@ -109,13 +109,13 @@ func TestLogin_Redirects_WithPKCE(t *testing.T) {
 	assert.Contains(t, loc, "nonce=")
 	assert.Contains(t, loc, "code_challenge=")
 	assert.Contains(t, loc, "code_challenge_method=S256")
-	// Zitadel is a single multi-app instance — the GIP-era tenantId must be gone.
+	// Cognito is a single multi-app instance — the GIP-era tenantId must be gone.
 	assert.NotContains(t, loc, "tenantId")
 	assert.Contains(t, w.Header().Get("Set-Cookie"), "hc_oidc_")
 	assert.Contains(t, w.Header().Get("Set-Cookie"), "HttpOnly")
 }
 
-func TestLogin_RegisterScreen_AddsPromptCreate(t *testing.T) {
+func TestLogin_RegisterScreen_UsesGoogle(t *testing.T) {
 	h := newHandlers(t, &fakeAPI{})
 	r := gin.New()
 	h.Register(r)
@@ -125,7 +125,7 @@ func TestLogin_RegisterScreen_AddsPromptCreate(t *testing.T) {
 	r.ServeHTTP(w, req)
 
 	require.Equal(t, http.StatusFound, w.Code)
-	assert.Contains(t, w.Header().Get("Location"), "prompt=create")
+	assert.Contains(t, w.Header().Get("Location"), "identity_provider=Google")
 }
 
 func TestLogin_StoresPKCEVerifierAndConsentInState(t *testing.T) {
@@ -242,7 +242,7 @@ func TestIssueSession_Admin_Happy(t *testing.T) {
 	require.Equal(t, http.StatusFound, w.Code, w.Body.String())
 	// Session cookie must be the admin app's own name, not the shared hc_session.
 	assert.Contains(t, allCookies(w), "hc_admin_session=sess-blob")
-	assert.Equal(t, ProviderName, api.lastReq.Provider)
+	assert.Equal(t, "cognito:internal", api.lastReq.Provider)
 	assert.Equal(t, "z1", api.lastReq.Subject)
 	assert.Equal(t, "internal", api.lastReq.AuthPool)
 	assert.Equal(t, "Ada Admin", api.lastReq.Name)
@@ -304,7 +304,7 @@ func TestIssueSession_Customer_NoAllowlistNeeded(t *testing.T) {
 	api := &fakeAPI{resp: &apiclient.UpsertUserResponse{UserID: "u1"}}
 	h := newHandlers(t, api)
 
-	claims := map[string]any{"sub": "z2", "email": "cust@example.com", "email_verified": false}
+	claims := map[string]any{"sub": "z2", "email": "cust@example.com", "email_verified": true}
 	w := runIssueSession(t, h, "fe3dr.com", claims, StateEntry{MarketingConsent: true})
 
 	require.Equal(t, http.StatusFound, w.Code, w.Body.String())
@@ -317,7 +317,7 @@ func TestIssueSession_ReturnToOverridesPostLoginURL(t *testing.T) {
 	api := &fakeAPI{resp: &apiclient.UpsertUserResponse{UserID: "u1"}}
 	h := newHandlers(t, api)
 
-	claims := map[string]any{"sub": "z2", "email": "cust@example.com"}
+	claims := map[string]any{"sub": "z2", "email": "cust@example.com", "email_verified": true}
 	w := runIssueSession(t, h, "fe3dr.com", claims, StateEntry{ReturnTo: "/orders/42"})
 
 	require.Equal(t, http.StatusFound, w.Code)
@@ -326,7 +326,6 @@ func TestIssueSession_ReturnToOverridesPostLoginURL(t *testing.T) {
 
 func TestCognitoLoginSelectsGoogleWithoutPasswordRegistration(t *testing.T) {
 	h := newHandlers(t, &fakeAPI{})
-	h.ProviderName = "cognito"
 	router := gin.New()
 	h.Register(router)
 	request := httptest.NewRequest("GET", "http://admin.fe3dr.com/auth/login?screen=register", nil)
@@ -350,7 +349,6 @@ func TestCognitoCustomerSessionsEnforceVerifiedAllowlistedIdentity(t *testing.T)
 			t.Setenv("HOMECHEF_DEVELOPMENT_ALLOWED_EMAILS", "samyak.rout@gmail.com,mahesh.sangawar@gmail.com")
 			api := &fakeAPI{resp: &apiclient.UpsertUserResponse{UserID: "u1"}}
 			h := newHandlers(t, api)
-			h.ProviderName = "cognito"
 			app, err := h.Registry.ResolveByHost("fe3dr.com")
 			require.NoError(t, err)
 			app.AllowedEmailsEnv = "HOMECHEF_DEVELOPMENT_ALLOWED_EMAILS"
@@ -374,7 +372,6 @@ func TestCognitoLoginKeepsCallbackAndStateOnRequestedRegisteredHost(t *testing.T
 	require.NoError(t, err)
 	h := newHandlers(t, &fakeAPI{})
 	h.Registry = reg
-	h.ProviderName = "cognito"
 	h.OAuthByApp["admin-portal"].RedirectURL = "https://admin.example.test/auth/callback"
 	router := gin.New()
 	h.Register(router)

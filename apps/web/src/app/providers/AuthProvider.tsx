@@ -130,7 +130,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
   }, [isAuthenticated, isLoading, onboardingCompleted, navigate, location.pathname, setOnboardingCompleted]);
 
-  // Login and registration are full-page redirects into the hosted Zitadel
+  // Login and registration are full-page redirects into the hosted Cognito
   // pages via the BFF; credentials never touch this app any more.
   const login = useCallback(async (options?: { returnTo?: string }) => {
     const svc = await import('@/features/auth/services/auth-service');

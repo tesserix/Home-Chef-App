@@ -19,9 +19,6 @@ import (
 	"github.com/homechef/auth-bff/internal/session"
 )
 
-// ProviderName is recorded on every identity minted through this BFF.
-const ProviderName = "zitadel"
-
 // APIClient is the surface of *apiclient.Client needed to persist a user
 // after successful authentication.
 type APIClient interface {
@@ -37,12 +34,10 @@ type SessionWriter interface {
 }
 
 // Handlers wires the BFF web auth surface: /auth/login and /auth/callback.
-// All apps share the Zitadel hosted login; per-app oauth2 configs differ only
-// by redirect URL. PKCE (S256) replaces client secrets — the Zitadel apps are
+// All apps share the Cognito hosted login; per-app oauth2 configs differ only
+// by redirect URL. PKCE (S256) replaces client secrets — the Cognito apps are
 // public clients (OIDC_AUTH_METHOD_TYPE_NONE).
 type Handlers struct {
-	// ProviderName defaults to Zitadel; Cognito is configured for AWS development.
-	ProviderName string
 	Registry     *productregistry.Registry
 	OAuthByApp   map[string]*oauth2.Config
 	Provider     *oidc.Provider
@@ -51,8 +46,7 @@ type Handlers struct {
 	StateManager StateManager
 }
 
-// Login starts the OIDC authorization-code + PKCE flow against Zitadel.
-// ?screen=register forwards prompt=create so Zitadel opens registration;
+// Login starts the OIDC authorization-code + PKCE flow against Cognito.
 // ?marketing_consent=true carries the DPDP §6 opt-in collected pre-redirect.
 func (h *Handlers) Login(c *gin.Context) {
 	app, err := h.Registry.ResolveByHost(c.Request.Host)
@@ -86,12 +80,7 @@ func (h *Handlers) Login(c *gin.Context) {
 		oidc.Nonce(nonce),
 		oauth2.S256ChallengeOption(pkce),
 	}
-	if h.ProviderName == "cognito" {
-		opts = append(opts, oauth2.SetAuthURLParam("identity_provider", "Google"))
-	}
-	if c.Query("screen") == "register" && h.ProviderName != "cognito" {
-		opts = append(opts, oauth2.SetAuthURLParam("prompt", "create"))
-	}
+	opts = append(opts, oauth2.SetAuthURLParam("identity_provider", "Google"))
 	c.Redirect(http.StatusFound, cfg.AuthCodeURL(state, opts...))
 }
 
@@ -151,11 +140,7 @@ func (h *Handlers) Callback(c *gin.Context) {
 // issueSession upserts the user in apps/api, encodes the session payload into
 // the encrypted cookie, then redirects to the app.
 func (h *Handlers) issueSession(c *gin.Context, app *productregistry.App, claims map[string]any, entry StateEntry) {
-	providerName := h.ProviderName
-	if providerName == "" {
-		providerName = ProviderName
-	}
-	if providerName == "cognito" && claims["email_verified"] != true {
+	if claims["email_verified"] != true {
 		c.JSON(http.StatusForbidden, gin.H{"error": "email_not_verified"})
 		return
 	}
@@ -185,7 +170,7 @@ func (h *Handlers) issueSession(c *gin.Context, app *productregistry.App, claims
 		}
 	}
 	upsert, err := h.API.UpsertUser(c.Request.Context(), apiclient.UpsertUserRequest{
-		Provider:         identity.ProviderKey(providerName, pool),
+		Provider:         identity.ProviderKey(pool),
 		Subject:          getStr(claims, "sub"),
 		AuthPool:         pool,
 		Email:            getStr(claims, "email"),
@@ -262,7 +247,7 @@ func nonceMatches(entry StateEntry, tokenNonce string) bool {
 // browser-state cookie is present at callback and token exchange uses the same URI.
 func (h *Handlers) oauthConfigForHost(app *productregistry.App, host string) *oauth2.Config {
 	cfg := h.OAuthByApp[app.Name]
-	if cfg == nil || h.ProviderName != "cognito" {
+	if cfg == nil {
 		return cfg
 	}
 	callback, err := url.Parse(cfg.RedirectURL)

@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/homechef/auth-bff/internal/apiclient"
-	"github.com/homechef/auth-bff/internal/zitadel"
+	"github.com/homechef/auth-bff/internal/cognito"
 )
 
 func postAutoLogin(t *testing.T, deps *Deps, body, remoteAddr string) *httptest.ResponseRecorder {
@@ -31,8 +31,8 @@ func deviceDeps(t *testing.T) (*Deps, *fakeAPI) {
 	t.Helper()
 	api := &fakeAPI{resp: &apiclient.UpsertUserResponse{UserID: "u1"}}
 	deps := newDeps(t,
-		&fakeVerifier{tok: &zitadel.VerifiedToken{
-			Subject: "z1", Email: "x@y.com", Claims: map[string]any{},
+		&fakeVerifier{tok: &cognito.VerifiedToken{
+			Subject: "z1", Email: "x@y.com", EmailVerified: true, Claims: map[string]any{},
 		}},
 		api,
 		&fakeSessions{encoded: "sess"},

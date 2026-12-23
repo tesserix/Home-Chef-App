@@ -317,38 +317,38 @@ func TestUpsert_SameEmailDifferentPool_AllowsTwoRows(t *testing.T) {
 	assert.Equal(t, int64(2), count)
 }
 
-// --- Zitadel-era provider/subject shape ---
+// --- Cognito-era provider/subject shape ---
 
-func TestUpsert_ZitadelNewUser_CreatesUserAndIdentity(t *testing.T) {
+func TestUpsert_CognitoNewUser_CreatesUserAndIdentity(t *testing.T) {
 	db := setupDB(t)
 	h := NewInternalUsersHandler(db)
 
 	w := postUpsert(t, h, UpsertUserRequest{
-		Provider: "zitadel", Subject: "z-1", AuthPool: "customer",
-		Email: "Zed@Example.com", Name: "Zed Zitadel",
+		Provider: "cognito", Subject: "z-1", AuthPool: "customer",
+		Email: "Zed@Example.com", Name: "Zed Cognito",
 		EmailVerified: true, Role: "customer",
 	})
 	require.Equal(t, http.StatusOK, w.Code, "body: %s", w.Body.String())
 
 	var ident models.UserIdentity
-	require.NoError(t, db.Where("provider = ? AND subject = ?", "zitadel", "z-1").First(&ident).Error)
+	require.NoError(t, db.Where("provider = ? AND subject = ?", "cognito", "z-1").First(&ident).Error)
 	var got models.User
 	require.NoError(t, db.First(&got, "id = ?", ident.UserID).Error)
 	assert.Equal(t, "zed@example.com", got.Email)
-	assert.Empty(t, got.GIPUid, "a zitadel identity must not populate legacy GIP columns")
+	assert.Empty(t, got.GIPUid, "a cognito identity must not populate legacy GIP columns")
 }
 
-func TestUpsert_ZitadelRepeatLogin_ReusesRow(t *testing.T) {
+func TestUpsert_CognitoRepeatLogin_ReusesRow(t *testing.T) {
 	db := setupDB(t)
 	h := NewInternalUsersHandler(db)
 
 	w1 := postUpsert(t, h, UpsertUserRequest{
-		Provider: "zitadel", Subject: "z-2", AuthPool: "customer",
+		Provider: "cognito", Subject: "z-2", AuthPool: "customer",
 		Email: "r@example.com", EmailVerified: true, Role: "customer",
 	})
 	require.Equal(t, http.StatusOK, w1.Code)
 	w2 := postUpsert(t, h, UpsertUserRequest{
-		Provider: "zitadel", Subject: "z-2", AuthPool: "customer",
+		Provider: "cognito", Subject: "z-2", AuthPool: "customer",
 		Email: "r@example.com", EmailVerified: true, Role: "customer",
 	})
 	require.Equal(t, http.StatusOK, w2.Code, "body: %s", w2.Body.String())
@@ -360,9 +360,9 @@ func TestUpsert_ZitadelRepeatLogin_ReusesRow(t *testing.T) {
 	assert.EqualValues(t, 1, idents)
 }
 
-// The GIP→Zitadel migration path: a GIP-era account's first Zitadel login must
+// The GIP→Cognito migration path: a GIP-era account's first Cognito login must
 // link a new identity to the existing row, not mint a duplicate account.
-func TestUpsert_ZitadelLogin_LinksExistingGIPUserByVerifiedEmail(t *testing.T) {
+func TestUpsert_CognitoLogin_LinksExistingGIPUserByVerifiedEmail(t *testing.T) {
 	db := setupDB(t)
 	h := NewInternalUsersHandler(db)
 
@@ -376,7 +376,7 @@ func TestUpsert_ZitadelLogin_LinksExistingGIPUserByVerifiedEmail(t *testing.T) {
 	require.NoError(t, db.Where("gip_uid = ?", "gip-mig").First(&original).Error)
 
 	w2 := postUpsert(t, h, UpsertUserRequest{
-		Provider: "zitadel", Subject: "z-mig", AuthPool: "customer",
+		Provider: "cognito", Subject: "z-mig", AuthPool: "customer",
 		Email: "mig@example.com", Name: "Mig Rant",
 		EmailVerified: true, Role: "customer",
 	})
@@ -390,25 +390,25 @@ func TestUpsert_ZitadelLogin_LinksExistingGIPUserByVerifiedEmail(t *testing.T) {
 	require.NoError(t, db.Model(&models.User{}).Where("email = ?", "mig@example.com").Count(&count).Error)
 	assert.EqualValues(t, 1, count)
 	var ident models.UserIdentity
-	require.NoError(t, db.Where("provider = ? AND subject = ?", "zitadel", "z-mig").First(&ident).Error)
+	require.NoError(t, db.Where("provider = ? AND subject = ?", "cognito", "z-mig").First(&ident).Error)
 	assert.Equal(t, original.ID, ident.UserID)
 }
 
-// An unverified Zitadel signup on an occupied email must NOT link — it falls
+// An unverified Cognito signup on an occupied email must NOT link — it falls
 // through to the create path (where Postgres's per-pool unique index has the
 // final word; sqlite can't model that, mirroring the legacy unverified test).
-func TestUpsert_ZitadelUnverified_DoesNotLink(t *testing.T) {
+func TestUpsert_CognitoUnverified_DoesNotLink(t *testing.T) {
 	db := setupDB(t)
 	h := NewInternalUsersHandler(db)
 
 	w1 := postUpsert(t, h, UpsertUserRequest{
-		Provider: "zitadel", Subject: "z-owner", AuthPool: "customer",
+		Provider: "cognito", Subject: "z-owner", AuthPool: "customer",
 		Email: "owned@example.com", EmailVerified: true, Role: "customer",
 	})
 	require.Equal(t, http.StatusOK, w1.Code)
 
 	w2 := postUpsert(t, h, UpsertUserRequest{
-		Provider: "zitadel", Subject: "z-intruder", AuthPool: "customer",
+		Provider: "cognito", Subject: "z-intruder", AuthPool: "customer",
 		Email: "owned@example.com", EmailVerified: false, Role: "customer",
 	})
 	require.Equal(t, http.StatusOK, w2.Code)
@@ -425,4 +425,28 @@ func TestUpsert_MissingProviderAndSubject_400(t *testing.T) {
 		AuthPool: "customer", Email: "x@y.com", Role: "customer",
 	})
 	require.Equal(t, http.StatusBadRequest, w.Code)
+}
+
+func TestSignupSlackOutbox(t *testing.T) {
+	t.Setenv("SLACK_SIGNUP_WEBHOOK", "https://hooks.slack.com/services/fake/test/fixture")
+	db := setupDB(t)
+	require.NoError(t, db.Exec(`CREATE TABLE outbox_events (id TEXT PRIMARY KEY, subject TEXT, msg_id TEXT UNIQUE, aggregate_type TEXT, aggregate_id TEXT, payload TEXT,status TEXT,attempts INTEGER,last_error TEXT,next_retry_at DATETIME,created_at DATETIME,updated_at DATETIME,published_at DATETIME)`).Error)
+	h := NewInternalUsersHandler(db)
+	for _, pool := range []string{"internal", "customer", "business", "delivery"} {
+		req := UpsertUserRequest{Provider: "cognito:" + pool, Subject: "one", Email: "alice@example.com", Name: "Alice Private", EmailVerified: true, AuthPool: pool, Role: map[string]string{"internal": "admin", "customer": "customer", "business": "chef", "delivery": "delivery"}[pool]}
+		for _, sub := range []string{"one", "one", "two"} {
+			req.Subject = sub
+			w := postUpsert(t, h, req)
+			require.Equal(t, 200, w.Code, w.Body.String())
+		}
+	}
+	var events []models.OutboxEvent
+	require.NoError(t, db.Find(&events).Error)
+	require.Len(t, events, 4)
+	for _, e := range events {
+		require.Equal(t, "slack.signup", e.Subject)
+		require.NotContains(t, e.Payload, "alice")
+		require.NotContains(t, e.Payload, "Private")
+		require.Contains(t, e.Payload, e.AggregateID)
+	}
 }
