@@ -24,46 +24,14 @@ auth-bff (`/auth/auto-login` for the session, `/api/v1/admin/*` for data).
 - **Analytics** — overview + orders-by-status.
 - **Settings** — platform settings (read) + account.
 
-## Auth
+## Production authentication
 
-Firebase (GIP) sign-in against the **internal** tenant
-`HomeChef-Internal-gyofe` → `/auth/auto-login` mints a BFF session whose role is
-`admin` (the internal pool maps to `defaultRole: admin`). The session token is
-sent as a Bearer header to `/api/v1/admin/*`, which is gated by
-`bffAuth + RequireAdmin`.
+The production and prod-sim profiles use the Admin Cognito client with PKCE.
+Google and Apple sign-in start at https://admin-login.fe3dr.com and return to
+`homechef-admin:/auth/callback`. The BFF at https://fe3dr.com checks the signed
+identity and internal email allowlist before issuing a session. API requests
+use `/bff/api/v1`. TestFlight membership does not grant production access.
 
-> The tenant must be present in the auth-bff `mobileTenantAllowlist`
-> (`apps/auth-bff/homechef-products.yaml`). This is added — redeploy auth-bff
-> for it to take effect (the file is baked into the image).
-
-## One-time setup (before building)
-
-1. **Firebase config** — drop `GoogleService-Info.plist` (iOS) and
-   `google-services.json` (Android) for the `com.tesserix.homechef.admin` app
-   into this folder. (Both are gitignored.)
-2. **EAS project** — `eas init` (fills `extra.eas.projectId` in `app.json`).
-3. **Google OAuth (optional)** — create an iOS OAuth client for
-   `com.tesserix.homechef.admin`; set its id in `eas.json`
-   (`EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`) and the reversed-client `iosUrlScheme`
-   in `app.json`. Email/password sign-in works without this (the only path that
-   works on an unsigned simulator build).
-4. **Install** — from the repo root:
-   `NODE_AUTH_TOKEN=$(gcloud secrets versions access latest --secret=prod-ghcr-token --project=tesseracthub-480811) pnpm install`
-
-## Run (iOS simulator, against local API + BFF)
-
-```bash
-# build profile env points at localhost:8090 (BFF) / :8090/api/v1 (API)
-eas build --profile local-sim --platform ios --local   # produces a .app
-# install the .app on a booted simulator + launch Metro
-pnpm start
-```
-
-For prod APIs use the `prod-sim` profile (`https://admin.fe3dr.com`).
-
-## Notes
-
-- Design follows `.impeccable.md`: ink-centric (one accent), hairlines, Geist +
-  Inter, tabular numerals, functional colour only.
-- No backend changes beyond the allowlist entry — all data comes from existing
-  `/admin/*` endpoints.
+Install dependencies with `pnpm install` at the workspace root. For simulator
+testing against production use `eas build --profile prod-sim --platform ios --local`.
+Use authorized accounts only. Writes affect production data.

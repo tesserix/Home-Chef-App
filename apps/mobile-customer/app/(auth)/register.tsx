@@ -1,17 +1,17 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { LoginScreen } from '@homechef/mobile-shared/screens';
 import { customerColors } from '@homechef/mobile-shared/theme';
-import { useAuth, autoLogin, signInWithZitadel } from '@homechef/mobile-shared/auth';
+import { useAuth, autoLogin, signInWithCognito } from '@homechef/mobile-shared/auth';
 import { getRawFCMToken, registerDeviceToken } from '@homechef/mobile-shared/hooks';
 import { useAuthStore } from '../../store/auth-store';
 import { api } from '../../lib/api';
 
 const BFF_URL = process.env.EXPO_PUBLIC_BFF_URL ?? '';
 const AUTH_POOL = process.env.EXPO_PUBLIC_AUTH_POOL ?? 'customer';
-const ZITADEL_CLIENT_ID = process.env.EXPO_PUBLIC_ZITADEL_CLIENT_ID ?? '388815907910058790';
+const COGNITO_CLIENT_ID = process.env.EXPO_PUBLIC_COGNITO_CLIENT_ID ?? '';
 
 /**
- * Hosted sign-up: Zitadel's registration screen owns names, credentials and
+ * Hosted sign-up: Cognito's registration screen owns names, credentials and
  * email verification, so the in-app multi-step form (and its draft store) is
  * gone. Profile details land in onboarding instead.
  */
@@ -40,11 +40,11 @@ export default function RegisterPage() {
     router.replace(done ? '/(tabs)' : '/(onboarding)/user-info');
   };
 
-  const handleHostedSignUp = async () => {
-    const { idToken } = await signInWithZitadel({
-      clientId: ZITADEL_CLIENT_ID,
+  const handleHostedSignUp = async (provider: 'Google' | 'SignInWithApple') => {
+    const { idToken } = await signInWithCognito({
+      clientId: COGNITO_CLIENT_ID,
+      provider,
       scheme: 'homechef-customer',
-      register: true,
     });
     const body = await autoLogin(BFF_URL, idToken, AUTH_POOL);
     await setAuthResponse({
@@ -78,7 +78,6 @@ export default function RegisterPage() {
       accent={customerColors.coral.DEFAULT}
       linkColor={customerColors.coral.pressed}
       onHostedSignIn={handleHostedSignUp}
-      hostedCtaLabel="Continue to sign up"
       registerPrompt="Already have an account?"
       registerCta="Sign in"
       onNavigateToRegister={() => router.replace('/(auth)/login')}

@@ -1,26 +1,17 @@
-// Zitadel hosted login for the mobile apps: OIDC authorization-code + PKCE
-// against the native clients (ZitadelApplication claims homechef-*-mobile).
-// The system browser owns credentials; the app only ever sees the id_token,
-// which it exchanges at the BFF's /auth/auto-login for a session token.
+import { Platform } from "react-native";
 import * as Crypto from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
 import * as WebBrowser from "expo-web-browser";
 
-const DEFAULT_ISSUER =
-  process.env.EXPO_PUBLIC_ZITADEL_ISSUER ?? "https://auth.tesserix.app";
-// HomeChef project in org TESSERIX; the project-aud scope below makes the
-// id_token acceptable to the BFF verifier without per-client config.
-const DEFAULT_PROJECT_ID =
-  process.env.EXPO_PUBLIC_ZITADEL_PROJECT_ID ?? "388810586143588367";
-
-const STORE_KEY = "hc_zitadel_auth";
+const DEFAULT_ISSUER = process.env.EXPO_PUBLIC_COGNITO_DOMAIN ?? "";
+const STORE_KEY = "hc_cognito_auth";
 // AFTER_FIRST_UNLOCK for the same reason as the BFF session token (#428):
 // a background/push launch before first unlock must not read null.
 const KEYCHAIN_OPTIONS: SecureStore.SecureStoreOptions = {
   keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK,
 };
 
-interface StoredZitadelAuth {
+interface StoredCognitoAuth {
   refreshToken: string;
   clientId: string;
   issuer: string;
@@ -29,9 +20,9 @@ interface StoredZitadelAuth {
 // In-memory fallback mirrors bff-session.ts: unsigned simulator builds have no
 // keychain entitlement, so SecureStore throws — hold the tokens in process
 // memory for the app's lifetime instead of failing sign-in.
-let memoryAuth: StoredZitadelAuth | null = null;
+let memoryAuth: StoredCognitoAuth | null = null;
 
-async function writeAuth(auth: StoredZitadelAuth): Promise<void> {
+async function writeAuth(auth: StoredCognitoAuth): Promise<void> {
   try {
     await SecureStore.setItemAsync(STORE_KEY, JSON.stringify(auth), KEYCHAIN_OPTIONS);
     memoryAuth = null;
@@ -40,17 +31,17 @@ async function writeAuth(auth: StoredZitadelAuth): Promise<void> {
   }
 }
 
-async function readAuth(): Promise<StoredZitadelAuth | null> {
+async function readAuth(): Promise<StoredCognitoAuth | null> {
   try {
     const raw = await SecureStore.getItemAsync(STORE_KEY);
-    if (raw != null) return JSON.parse(raw) as StoredZitadelAuth;
+    if (raw != null) return JSON.parse(raw) as StoredCognitoAuth;
   } catch {
     /* Keychain unavailable or corrupt entry — fall through. */
   }
   return memoryAuth;
 }
 
-export async function clearZitadelSession(): Promise<void> {
+export async function clearCognitoSession(): Promise<void> {
   memoryAuth = null;
   try {
     await SecureStore.deleteItemAsync(STORE_KEY);
@@ -59,8 +50,8 @@ export async function clearZitadelSession(): Promise<void> {
   }
 }
 
-/** True when a Zitadel refresh token is stored (used to keep the session alive). */
-export async function hasZitadelSession(): Promise<boolean> {
+/** True when a Cognito refresh token is stored (used to keep the session alive). */
+export async function hasCognitoSession(): Promise<boolean> {
   return (await readAuth()) !== null;
 }
 
@@ -110,7 +101,7 @@ async function tokenRequest(
   const body = Object.entries(form)
     .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
     .join("&");
-  const r = await fetch(`${issuer}/oauth/v2/token`, {
+  const r = await fetch(`${issuer}/oauth2/token`, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body,
@@ -121,32 +112,37 @@ async function tokenRequest(
   } catch {
     /* non-JSON error body */
   }
-  if (!r.ok) throw new Error(`zitadel_token_${parsed.error ?? r.status}`);
+  if (!r.ok) throw new Error(`cognito_token_${parsed.error ?? r.status}`);
   return parsed;
 }
 
-export interface ZitadelSignInOptions {
-  /** Native OIDC clientId from the app's ZitadelApplication claim. */
+export interface CognitoSignInOptions {
+  /** Public Cognito app client ID. */
   clientId: string;
   /** App scheme, e.g. "homechef-customer" — redirect is `${scheme}:/auth/callback`. */
   scheme: string;
-  /** Open the hosted registration screen instead of sign-in. */
-  register?: boolean;
+
+  provider?: "Google" | "SignInWithApple";
   issuer?: string;
-  projectId?: string;
+
 }
 
 /**
  * Run the hosted-login round trip in the system browser and return the
  * id_token for the BFF's /auth/auto-login. Stores the refresh token so
- * getZitadelIdToken() can silently re-mint sessions later.
+ * getCognitoIdToken() can silently re-mint sessions later.
  */
-export async function signInWithZitadel(
-  opts: ZitadelSignInOptions
+export async function signInWithCognito(
+  opts: CognitoSignInOptions
 ): Promise<{ idToken: string }> {
   const issuer = (opts.issuer ?? DEFAULT_ISSUER).replace(/\/$/, "");
-  const projectId = opts.projectId ?? DEFAULT_PROJECT_ID;
-  // Single slash after the scheme — must byte-match the claim's redirectUris.
+  if (!opts.clientId || !/^https:\/\/[a-z0-9.-]+$/i.test(issuer)) {
+    throw new Error("cognito_not_configured");
+  }
+  const provider = opts.provider ?? "Google";
+  if (provider !== "Google" && !(Platform.OS === "ios" && provider === "SignInWithApple")) {
+    throw new Error("provider_unavailable");
+  }
   const redirectUri = `${opts.scheme}:/auth/callback`;
   const verifier = toUrlSafe(bytesToBase64(Crypto.getRandomBytes(32)));
   const state = toUrlSafe(bytesToBase64(Crypto.getRandomBytes(16)));
@@ -159,31 +155,36 @@ export async function signInWithZitadel(
     client_id: opts.clientId,
     redirect_uri: redirectUri,
     response_type: "code",
-    scope: `openid profile email offline_access urn:zitadel:iam:org:project:id:${projectId}:aud`,
+    scope: "openid email profile",
+    identity_provider: provider,
     state,
     code_challenge: challenge,
     code_challenge_method: "S256",
   };
-  if (opts.register) params.prompt = "create";
   const qs = Object.entries(params)
     .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
     .join("&");
 
+  // Only the browser entry point redirects. Exchange and refresh directly on Cognito.
+  const entry = issuer === "https://login.fe3dr.com" ? ({
+    "homechef-admin": "https://admin-login.fe3dr.com",
+    "homechef-vendor": "https://vendor-login.fe3dr.com",
+  } as Record<string, string>)[opts.scheme] ?? issuer : issuer;
   const result = await WebBrowser.openAuthSessionAsync(
-    `${issuer}/oauth/v2/authorize?${qs}`,
+    `${entry}/oauth2/authorize?${qs}`,
     redirectUri
   );
   if (result.type !== "success" || !result.url) {
     throw new Error(
       result.type === "cancel" || result.type === "dismiss"
-        ? "zitadel_cancelled"
-        : "zitadel_browser_failed"
+        ? "cognito_cancelled"
+        : "cognito_browser_failed"
     );
   }
   const cb = parseCallbackParams(result.url);
-  if (cb.error) throw new Error(`zitadel_${cb.error}`);
-  if (cb.state !== state) throw new Error("zitadel_state_mismatch");
-  if (!cb.code) throw new Error("zitadel_no_code");
+  if (cb.error) throw new Error(`cognito_${cb.error}`);
+  if (cb.state !== state) throw new Error("cognito_state_mismatch");
+  if (!cb.code) throw new Error("cognito_no_code");
 
   const tokens = await tokenRequest(issuer, {
     grant_type: "authorization_code",
@@ -192,7 +193,7 @@ export async function signInWithZitadel(
     client_id: opts.clientId,
     code_verifier: verifier,
   });
-  if (!tokens.id_token) throw new Error("zitadel_no_id_token");
+  if (!tokens.id_token) throw new Error("cognito_no_id_token");
   if (tokens.refresh_token) {
     await writeAuth({ refreshToken: tokens.refresh_token, clientId: opts.clientId, issuer });
   }
@@ -204,7 +205,7 @@ export async function signInWithZitadel(
  * none (legacy-GIP install or signed out). An invalid_grant clears the stored
  * token so the app falls back to interactive sign-in instead of looping.
  */
-export async function getZitadelIdToken(): Promise<string | null> {
+export async function getCognitoIdToken(): Promise<string | null> {
   const auth = await readAuth();
   if (!auth) return null;
   try {
@@ -219,7 +220,7 @@ export async function getZitadelIdToken(): Promise<string | null> {
     return tokens.id_token ?? null;
   } catch (err) {
     if (err instanceof Error && err.message.includes("invalid_grant")) {
-      await clearZitadelSession();
+      await clearCognitoSession();
     }
     return null;
   }

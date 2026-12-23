@@ -14,11 +14,6 @@
       "env": {
         "EXPO_PUBLIC_API_URL": "http://localhost:8090/api/v1",
         "EXPO_PUBLIC_BFF_URL": "http://localhost:8090",
-        "EXPO_PUBLIC_GIP_TENANT_ID": "HomeChef-Internal-gyofe",
-        "EXPO_PUBLIC_ZITADEL_CLIENT_ID": "388815912104362790",
-        "EXPO_PUBLIC_GIP_API_KEY": "AIzaSyCX8e9IqDMSnwzUBZ-mSiFHsZuvm-wQy8A",
-        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "849928263410-gri0fclh2pdbkgu3g3ppm6npa3kktib9.apps.googleusercontent.com",
-        "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "849928263410-cnurh8dj06m19stidfir381fsgoug9im.apps.googleusercontent.com",
         "RCT_USE_PREBUILT_RNCORE": "0"
       }
     },
@@ -30,14 +25,11 @@
         "simulator": true
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://admin.fe3dr.com/api/v1",
-        "EXPO_PUBLIC_BFF_URL": "https://admin.fe3dr.com",
-        "EXPO_PUBLIC_GIP_TENANT_ID": "HomeChef-Internal-gyofe",
-        "EXPO_PUBLIC_ZITADEL_CLIENT_ID": "388815912104362790",
-        "EXPO_PUBLIC_GIP_API_KEY": "AIzaSyCX8e9IqDMSnwzUBZ-mSiFHsZuvm-wQy8A",
-        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "849928263410-gri0fclh2pdbkgu3g3ppm6npa3kktib9.apps.googleusercontent.com",
-        "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "849928263410-cnurh8dj06m19stidfir381fsgoug9im.apps.googleusercontent.com",
-        "RCT_USE_PREBUILT_RNCORE": "0"
+        "EXPO_PUBLIC_API_URL": "https://fe3dr.com/bff/api/v1",
+        "EXPO_PUBLIC_BFF_URL": "https://fe3dr.com",
+        "EXPO_PUBLIC_AUTH_POOL": "internal",
+        "EXPO_PUBLIC_COGNITO_CLIENT_ID": "qhaot5m5ihe93r5l5ka8um69f",
+        "EXPO_PUBLIC_COGNITO_DOMAIN": "https://login.fe3dr.com"
       }
     },
     "development": {
@@ -51,12 +43,7 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "http://localhost:8090/api/v1",
-        "EXPO_PUBLIC_BFF_URL": "http://localhost:8090",
-        "EXPO_PUBLIC_GIP_TENANT_ID": "HomeChef-Internal-gyofe",
-        "EXPO_PUBLIC_ZITADEL_CLIENT_ID": "388815912104362790",
-        "EXPO_PUBLIC_GIP_API_KEY": "AIzaSyCX8e9IqDMSnwzUBZ-mSiFHsZuvm-wQy8A",
-        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "849928263410-gri0fclh2pdbkgu3g3ppm6npa3kktib9.apps.googleusercontent.com",
-        "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "849928263410-cnurh8dj06m19stidfir381fsgoug9im.apps.googleusercontent.com"
+        "EXPO_PUBLIC_BFF_URL": "http://localhost:8090"
       }
     },
     "preview": {
@@ -67,33 +54,29 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://admin.fe3dr.com/api/v1",
-        "EXPO_PUBLIC_BFF_URL": "https://admin.fe3dr.com",
-        "EXPO_PUBLIC_GIP_TENANT_ID": "HomeChef-Internal-gyofe",
-        "EXPO_PUBLIC_ZITADEL_CLIENT_ID": "388815912104362790"
+        "EXPO_PUBLIC_BFF_URL": "https://admin.fe3dr.com"
       }
     },
     "production": {
-      "channel": "production",
       "autoIncrement": true,
       "ios": {
         "resourceClass": "m-medium"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://admin.fe3dr.com/api/v1",
-        "EXPO_PUBLIC_BFF_URL": "https://admin.fe3dr.com",
-        "EXPO_PUBLIC_GIP_TENANT_ID": "HomeChef-Internal-gyofe",
-        "EXPO_PUBLIC_ZITADEL_CLIENT_ID": "388815912104362790",
-        "EXPO_PUBLIC_GIP_API_KEY": "AIzaSyCX8e9IqDMSnwzUBZ-mSiFHsZuvm-wQy8A",
-        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "849928263410-gri0fclh2pdbkgu3g3ppm6npa3kktib9.apps.googleusercontent.com",
-        "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "849928263410-cnurh8dj06m19stidfir381fsgoug9im.apps.googleusercontent.com"
-      }
+        "EXPO_PUBLIC_API_URL": "https://fe3dr.com/bff/api/v1",
+        "EXPO_PUBLIC_BFF_URL": "https://fe3dr.com",
+        "EXPO_PUBLIC_AUTH_POOL": "internal",
+        "EXPO_PUBLIC_COGNITO_CLIENT_ID": "qhaot5m5ihe93r5l5ka8um69f",
+        "EXPO_PUBLIC_COGNITO_DOMAIN": "https://login.fe3dr.com"
+      },
+      "environment": "production"
     }
   },
   "submit": {
     "production": {
       "ios": {
         "appleTeamId": "2CRHRRYBPL",
-        "ascAppId": "REPLACE_WITH_ADMIN_ASC_APP_ID"
+        "ascAppId": "6851064571"
       },
       "android": {
         "track": "internal",

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   AccessibilityInfo,
   Animated,
+  Platform,
   Easing,
   Image,
   type ImageSourcePropType,
@@ -33,14 +34,8 @@ interface LoginScreenProps {
   heroImage?: ImageSourcePropType;
   /** Email/password submit — legacy path; omit when using hosted sign-in. */
   onLogin?: (data: LoginFormData) => Promise<void>;
-  /**
-   * Hosted (Zitadel) sign-in: opens the system browser and resolves once
-   * the session exists. When provided, the in-app credential form and
-   * social buttons are hidden — the hosted page owns all of that.
-   */
-  onHostedSignIn?: () => Promise<void>;
-  /** CTA label for the hosted button. Defaults to "Sign in". */
-  hostedCtaLabel?: string;
+  /** The chosen provider opens in a Cognito browser session. */
+  onHostedSignIn?: (provider: "Google" | "SignInWithApple") => Promise<void>;
   /** Copy for the bottom account-switch row (defaults to sign-up copy). */
   registerPrompt?: string;
   registerCta?: string;
@@ -104,7 +99,6 @@ export function LoginScreen({
   heroImage,
   onLogin,
   onHostedSignIn,
-  hostedCtaLabel = "Sign in",
   registerPrompt = "Don't have an account?",
   registerCta = "Sign up",
   onNavigateToRegister,
@@ -199,12 +193,12 @@ export function LoginScreen({
     }
   };
 
-  const hostedPress = async () => {
+  const hostedPress = async (provider: "Google" | "SignInWithApple") => {
     if (!onHostedSignIn || hostedSubmitting) return;
     setError(null);
     setHostedSubmitting(true);
     try {
-      await onHostedSignIn();
+      await onHostedSignIn(provider);
     } catch (e: unknown) {
       setError(resolveAuthErrorMessage(e));
     } finally {
@@ -272,10 +266,17 @@ export function LoginScreen({
 
           {onHostedSignIn ? (
             <View style={styles.primaryActions}>
+              {Platform.OS === "ios" && (
+                <Button
+                  label="Continue with Apple"
+                  onPress={() => hostedPress("SignInWithApple")}
+                  disabled={hostedSubmitting}
+                  accentColor="#000000"
+                />
+              )}
               <Button
-                label={hostedSubmitting ? "Opening…" : hostedCtaLabel}
-                onPress={hostedPress}
-                loading={hostedSubmitting}
+                label="Continue with Google"
+                onPress={() => hostedPress("Google")}
                 disabled={hostedSubmitting}
                 accentColor={accent}
               />

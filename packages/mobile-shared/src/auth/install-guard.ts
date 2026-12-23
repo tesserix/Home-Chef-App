@@ -1,6 +1,6 @@
 // Fresh-install auth reset.
 //
-// iOS Keychain (expo-secure-store) AND the native Firebase Auth session both
+// iOS Keychain credentials, including Cognito refresh tokens,
 // SURVIVE an app uninstall+reinstall; AsyncStorage does NOT. That asymmetry is
 // the fresh-install detector: on the first launch after a (re)install there is
 // no AsyncStorage sentinel, yet the Keychain may still hold a previous run's
@@ -9,14 +9,14 @@
 // returning user is dead-ended in the onboarding wizard.
 //
 // So BEFORE the first hydrate/routing decision we detect the missing sentinel,
-// clear every SecureStore auth key + sign Firebase out, then write the sentinel.
+// clear every SecureStore auth key + clear Cognito tokens, then write the sentinel.
 // Once written, every subsequent normal launch (and app RESTART — #428/#436) is
 // a cheap no-op that leaves the stored session intact, preserving the
 // intentional "stay logged in across restarts" behavior.
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
-import { signOut as firebaseSignOut } from './sign-in';
+import { clearCognitoSession } from './cognito';
 
 // AsyncStorage sentinel. Present ⇒ this install has booted before ⇒ keep the
 // stored session. Absent ⇒ fresh (re)install ⇒ reset. Deliberately in
@@ -50,8 +50,8 @@ export interface InstallResetDecision {
   isFreshInstall: boolean;
   /** SecureStore keys to delete (empty when not a fresh install). */
   secureKeysToClear: readonly string[];
-  /** Whether to call Firebase signOut() (only on a fresh install). */
-  signOutFirebase: boolean;
+  /** Whether to clear the Cognito session (only on a fresh install). */
+  clearCognito: boolean;
   /** Whether to write the sentinel (only on a fresh install). */
   writeSentinel: boolean;
 }
@@ -66,14 +66,14 @@ export function decideInstallReset(sentinelPresent: boolean): InstallResetDecisi
     return {
       isFreshInstall: false,
       secureKeysToClear: [],
-      signOutFirebase: false,
+      clearCognito: false,
       writeSentinel: false,
     };
   }
   return {
     isFreshInstall: true,
     secureKeysToClear: FRESH_INSTALL_SECURE_KEYS,
-    signOutFirebase: true,
+    clearCognito: true,
     writeSentinel: true,
   };
 }
@@ -109,11 +109,11 @@ export async function ensureFreshInstallReset(): Promise<InstallResetDecision> {
     )
   );
 
-  if (decision.signOutFirebase) {
+  if (decision.clearCognito) {
     try {
-      await firebaseSignOut();
+      await clearCognitoSession();
     } catch {
-      // No current user, or Firebase not yet initialised — nothing to sign out.
+      // The secure store may be unavailable during first launch.
     }
   }
 

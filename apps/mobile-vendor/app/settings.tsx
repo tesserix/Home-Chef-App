@@ -1,3 +1,4 @@
+import { showDeveloperTools } from '../lib/production';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -16,7 +17,6 @@ import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import * as Notifications from 'expo-notifications';
 import { theme } from '@homechef/mobile-shared/theme';
 import { useToast, useAlert, showAlertOutsideReact } from '@homechef/mobile-shared/ui';
-import { hasPasswordProvider } from '@homechef/mobile-shared/auth';
 import { api } from '../lib/api';
 import { useVendorPendingOrders } from '../hooks/useVendorOrders';
 
@@ -219,14 +219,7 @@ async function triggerTestNotification(orderId: string | null): Promise<void> {
   });
 }
 
-// Show the developer test row in any build pointed at localhost or a non-prod
-// host. `__DEV__` alone is false under the Release-config local-sim profile
-// so we fall back to the API URL — `vendors.fe3dr.com` (preview/production)
-// hides the section, anything else (localhost, ngrok, internal staging) keeps
-// it visible for debugging the push pipeline.
-const SHOW_DEV_TOOLS =
-  __DEV__ ||
-  !(process.env.EXPO_PUBLIC_API_URL ?? '').includes('vendors.fe3dr.com');
+const SHOW_DEV_TOOLS = showDeveloperTools(process.env.EXPO_PUBLIC_API_URL ?? '');
 
 export default function SettingsScreen() {
   const { showAlert } = useAlert();
@@ -240,12 +233,6 @@ export default function SettingsScreen() {
   );
   const [acceptingOrders, setAcceptingOrders] = useState(false);
   const [autoSchedule, setAutoSchedule] = useState(false);
-
-  // Only email/password accounts can change a password. Google/Apple (SSO)
-  // accounts have no password credential, so the "Change password" row is
-  // hidden for them. Read once on mount — providerData is stable for the
-  // session and the user is already authenticated on this screen.
-  const [canChangePassword] = useState(() => hasPasswordProvider());
 
   // Auto open/close reads/writes the chef profile (not /chef/settings), via the
   // pointer-based PUT /chef/profile so it never disturbs other settings.
@@ -519,12 +506,6 @@ export default function SettingsScreen() {
         <Text style={styles.sectionLabel}>ACCOUNT</Text>
         <View style={styles.card}>
           <View style={styles.cardInner}>
-            {canChangePassword ? (
-              <NavRow
-                label="Change password"
-                onPress={() => router.push('/(auth)/forgot-password' as never)}
-              />
-            ) : null}
             <NavRow
               label="Pause or delete account"
               onPress={handleAccountSettings}

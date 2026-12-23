@@ -1,3 +1,4 @@
+import { publicApi } from '../lib/production';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
@@ -12,7 +13,7 @@ interface MinVersionResponse {
 }
 
 const POLL_INTERVAL_MS = 30 * 60 * 1000; // 30 min while foregrounded
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? '';
+const API_BASE_URL = publicApi(process.env.EXPO_PUBLIC_API_URL ?? '');
 
 async function fetchMinVersion(): Promise<MinVersionResponse | null> {
   if (!API_BASE_URL || !appPlatform) return null;

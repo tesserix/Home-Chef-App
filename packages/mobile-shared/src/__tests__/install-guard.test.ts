@@ -5,8 +5,8 @@
 // The pure decision (`decideInstallReset`) maps "is the install sentinel
 // present?" → the exact reset actions, with NO I/O, so it can be asserted in
 // isolation. The runner (`ensureFreshInstallReset`) is exercised against mocked
-// AsyncStorage / SecureStore / Firebase to prove it clears leftover Keychain
-// auth material and signs Firebase out ONLY on a fresh (re)install.
+// AsyncStorage / SecureStore / Cognito to prove it clears leftover Keychain
+// auth material and signs Cognito out ONLY on a fresh (re)install.
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
@@ -25,24 +25,11 @@ vi.mock('expo-secure-store', () => ({
   AFTER_FIRST_UNLOCK: 'AFTER_FIRST_UNLOCK',
 }));
 
-const { mockFirebaseSignOut } = vi.hoisted(() => ({
-  mockFirebaseSignOut: vi.fn(async () => {}),
+const { mockClearCognito } = vi.hoisted(() => ({
+  mockClearCognito: vi.fn(async () => {}),
 }));
 
-vi.mock('@react-native-firebase/auth', () => ({
-  default: vi.fn(),
-  getAuth: vi.fn(() => ({ currentUser: null })),
-  signOut: mockFirebaseSignOut,
-  signInWithEmailAndPassword: vi.fn(),
-  createUserWithEmailAndPassword: vi.fn(),
-  signInWithCredential: vi.fn(),
-  sendPasswordResetEmail: vi.fn(),
-  verifyPhoneNumber: vi.fn(),
-  updateProfile: vi.fn(),
-  getIdToken: vi.fn(),
-  GoogleAuthProvider: { credential: vi.fn() },
-  AppleAuthProvider: { credential: vi.fn() },
-}));
+vi.mock('../auth/cognito', () => ({ clearCognitoSession: mockClearCognito }));
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
@@ -58,7 +45,7 @@ describe('decideInstallReset (pure)', () => {
     const d = decideInstallReset(true);
     expect(d.isFreshInstall).toBe(false);
     expect(d.secureKeysToClear).toEqual([]);
-    expect(d.signOutFirebase).toBe(false);
+    expect(d.clearCognito).toBe(false);
     expect(d.writeSentinel).toBe(false);
   });
 
@@ -66,7 +53,7 @@ describe('decideInstallReset (pure)', () => {
     const d = decideInstallReset(false);
     expect(d.isFreshInstall).toBe(true);
     expect(d.secureKeysToClear).toEqual(FRESH_INSTALL_SECURE_KEYS);
-    expect(d.signOutFirebase).toBe(true);
+    expect(d.clearCognito).toBe(true);
     expect(d.writeSentinel).toBe(true);
   });
 
@@ -99,11 +86,11 @@ describe('ensureFreshInstallReset (runner)', () => {
 
     expect(d.isFreshInstall).toBe(false);
     expect(SecureStore.deleteItemAsync).not.toHaveBeenCalled();
-    expect(mockFirebaseSignOut).not.toHaveBeenCalled();
+    expect(mockClearCognito).not.toHaveBeenCalled();
     expect(AsyncStorage.setItem).not.toHaveBeenCalled();
   });
 
-  it('sentinel absent: clears every key, signs Firebase out, writes the sentinel', async () => {
+  it('sentinel absent: clears every key, signs Cognito out, writes the sentinel', async () => {
     vi.mocked(AsyncStorage.getItem).mockResolvedValueOnce(null);
 
     const d = await ensureFreshInstallReset();
@@ -112,7 +99,7 @@ describe('ensureFreshInstallReset (runner)', () => {
     for (const key of FRESH_INSTALL_SECURE_KEYS) {
       expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith(key);
     }
-    expect(mockFirebaseSignOut).toHaveBeenCalledTimes(1);
+    expect(mockClearCognito).toHaveBeenCalledTimes(1);
     expect(AsyncStorage.setItem).toHaveBeenCalledWith(
       INSTALL_SENTINEL_KEY,
       expect.any(String),
@@ -126,7 +113,7 @@ describe('ensureFreshInstallReset (runner)', () => {
 
     expect(d.isFreshInstall).toBe(false);
     expect(SecureStore.deleteItemAsync).not.toHaveBeenCalled();
-    expect(mockFirebaseSignOut).not.toHaveBeenCalled();
+    expect(mockClearCognito).not.toHaveBeenCalled();
   });
 
   it('best-effort: a failing key delete does not abort the reset', async () => {

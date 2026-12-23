@@ -126,14 +126,7 @@ export async function autoLogin(
   return body;
 }
 
-// Maps the cryptic error codes thrown by autoLogin() (and by Firebase
-// during sign-in) to short, user-facing sentences. Screens should pass
-// the caught error here rather than rendering `err.message` directly —
-// it's almost always more cryptic than is friendly.
 export function resolveAuthErrorMessage(err: unknown): string {
-  // React Native Firebase puts the error code (e.g. "auth/email-already-in-use")
-  // on `err.code`, which isn't always reflected in `err.message`. Match against
-  // both so Firebase errors don't fall through to the generic fallback below.
   const e = err as { code?: unknown; message?: unknown } | null;
   const code = e && typeof e.code === 'string' ? e.code : '';
   const message =
@@ -158,19 +151,9 @@ export function resolveAuthErrorMessage(err: unknown): string {
     auto_login_504: 'Service is briefly unavailable. Try again in a moment.',
   };
   if (codeMap[raw]) return codeMap[raw];
-  // Common Firebase Auth errors
-  if (raw.includes('auth/user-not-found')) return 'No account found for that email.';
-  if (raw.includes('auth/wrong-password')) return 'Wrong password. Please try again.';
-  if (raw.includes('auth/invalid-credential'))
-    return 'Wrong email or password. Please try again.';
-  if (raw.includes('auth/invalid-email')) return 'That email address looks off.';
-  if (raw.includes('auth/email-already-in-use')) return 'An account already exists for that email.';
-  if (raw.includes('auth/network-request-failed')) return 'Network connection lost. Try again.';
-  if (raw.includes('auth/too-many-requests'))
-    return 'Too many attempts. Wait a minute and try again.';
   if (raw.includes('cancel')) return 'Sign-in was cancelled.';
-  // Hosted-login (Zitadel) failures that aren't a plain cancel.
-  if (raw.startsWith('zitadel_'))
+  // Hosted-login (Cognito) failures that aren't a plain cancel.
+  if (raw.startsWith('cognito_'))
     return "We couldn't complete the secure sign-in. Please try again.";
   // Anything else: best-effort plain-English fallback. We strip technical
   // prefixes so the user doesn't see `auto_login_502` literally.
@@ -201,9 +184,9 @@ export async function fetchSessionUser(bffUrl: string): Promise<BFFSessionUser |
 
 // ── Silent-refresh registry (#428) ─────────────────────────────────────────
 // On a 401 the api client asks for a fresh session token instead of logging the
-// user out. The concrete strategy (re-mint from the durable Firebase identity)
+// user out. The concrete strategy (re-mint from the Cognito refresh token)
 // is registered by the AuthProvider at startup, so this module stays free of any
-// Firebase/store coupling. Concurrent 401s share ONE in-flight refresh
+// provider-specific storage. Concurrent 401s share ONE in-flight refresh
 // (single-flight) so a burst of failing requests mints at most one new session.
 type SessionRefresher = () => Promise<string | null>;
 let sessionRefresher: SessionRefresher | null = null;

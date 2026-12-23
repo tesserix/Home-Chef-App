@@ -521,10 +521,10 @@ function AppNavigator() {
   ];
 
   // Screens in the (auth) group. When unauthenticated the expectedPath is the
-  // login screen, but the user must be free to reach register / forgot-password
+  // login screen, but the user must be free to reach register
   // too — otherwise the guard below replaces every non-login auth screen back to
   // login, making "Create account" impossible (it bounces straight to login).
-  const AUTH_SCREENS = ['/login', '/register', '/forgot-password'];
+  const AUTH_SCREENS = ['/login', '/register'];
 
   // Splash safety net: if any of the auth/routing conditions never settle
   // (status webhook race, slow network, edge case in the routing effect),
@@ -575,7 +575,7 @@ function AppNavigator() {
         // stale chrome and still bounces to tabs.
         (underReview || !here.startsWith('/pending'))
       : target === '/login'
-        ? AUTH_SCREENS.includes(here) // unauth: any auth screen (register / forgot-password) is on track
+        ? AUTH_SCREENS.includes(here) // unauth: any auth screen (register) is on track
         : ONBOARDING_STEPS.includes(target) && ONBOARDING_STEPS.includes(here)
           ? true // any onboarding step counts as "on track" while wizard is mid-flight
           : here === target;
@@ -679,7 +679,6 @@ function RootLayout() {
       <AuthProvider
         bffUrl={process.env.EXPO_PUBLIC_BFF_URL ?? ''}
         pool={process.env.EXPO_PUBLIC_AUTH_POOL ?? 'business'}
-        tenantId={process.env.EXPO_PUBLIC_GIP_TENANT_ID ?? ''}
       >
         <GestureHandlerRootView style={{ flex: 1 }}>
           <QueryClientProvider client={queryClient}>

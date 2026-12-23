@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { LoginScreen } from '@homechef/mobile-shared/screens';
 import { customerColors } from '@homechef/mobile-shared/theme';
-import { useAuth, autoLogin, signInWithZitadel } from '@homechef/mobile-shared/auth';
+import { useAuth, autoLogin, signInWithCognito } from '@homechef/mobile-shared/auth';
 import { getRawFCMToken, registerDeviceToken, authenticateWithBiometrics } from '@homechef/mobile-shared/hooks';
 import { useAuthStore } from '../../store/auth-store';
 import { api } from '../../lib/api';
@@ -9,15 +9,14 @@ import type { AuthResponse } from '@homechef/mobile-shared/types';
 
 const BFF_URL = process.env.EXPO_PUBLIC_BFF_URL ?? '';
 const AUTH_POOL = process.env.EXPO_PUBLIC_AUTH_POOL ?? 'customer';
-// Zitadel native client (claim homechef-customer-mobile). Not a secret.
-const ZITADEL_CLIENT_ID = process.env.EXPO_PUBLIC_ZITADEL_CLIENT_ID ?? '388815907910058790';
+const COGNITO_CLIENT_ID = process.env.EXPO_PUBLIC_COGNITO_CLIENT_ID ?? '';
 
 /**
  * Convert a BFF auto-login response into the legacy AuthResponse shape so the
  * existing Zustand auth-store + axios api client keep working unchanged.
  * The session_token from the BFF replaces the previous JWT access token.
  * No refresh token: the BFF owns refresh; the client re-auto-logins via the
- * stored Zitadel refresh token (see provider's session refresher).
+ * stored Cognito refresh token (see provider's session refresher).
  */
 function bffToAuthResponse(body: {
   session_token: string;
@@ -46,11 +45,12 @@ export default function LoginPage() {
   // is mirrored into AuthContext state.
   const { completeSignIn } = useAuth();
 
-  // Hosted Zitadel login: credentials + social providers live on the hosted
+  // Hosted Cognito login: credentials + social providers live on the hosted
   // page, so this screen only opens the browser and finishes the exchange.
-  const handleHostedSignIn = async () => {
-    const { idToken } = await signInWithZitadel({
-      clientId: ZITADEL_CLIENT_ID,
+  const handleHostedSignIn = async (provider: 'Google' | 'SignInWithApple') => {
+    const { idToken } = await signInWithCognito({
+      clientId: COGNITO_CLIENT_ID,
+      provider,
       scheme: 'homechef-customer',
     });
     const body = await autoLogin(BFF_URL, idToken, AUTH_POOL);

@@ -210,15 +210,7 @@
           "isAndroidBackgroundLocationEnabled": false
         }
       ],
-      "expo-apple-authentication",
       "@react-native-firebase/app",
-      "@react-native-firebase/auth",
-      [
-        "@react-native-google-signin/google-signin",
-        {
-          "iosUrlScheme": "com.googleusercontent.apps.849928263410-cv5p1hdpt7ftkg0t1l8fmjhjhd8aq5rp"
-        }
-      ],
       [
         "expo-build-properties",
         {

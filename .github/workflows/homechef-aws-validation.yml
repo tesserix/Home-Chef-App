@@ -33,7 +33,7 @@ jobs:
         image: postgres:17-alpine
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
-          POSTGRES_DB: homechef_migration_test
+          POSTGRES_DB: homechef_regional_test
         ports:
           - '127.0.0.1:5432:5432'
         options: >-
@@ -47,7 +47,7 @@ jobs:
         working-directory: apps/api
         env:
           GOTOOLCHAIN: go1.27.5
-          HOMECHEF_INITIAL_SCHEMA_TEST_DSN: postgres://postgres@127.0.0.1:5432/homechef_migration_test?sslmode=disable
+          HOMECHEF_INITIAL_SCHEMA_TEST_DSN: postgres://postgres@127.0.0.1:5432/homechef_regional_test?sslmode=disable
         run: |
           go test -race ./database -run '^TestInitialSchemaSupportsLoyaltyExpiryPostgres$' -count=1
           go test -race ./routes -run '^TestInternalUsersCognitoBootstrapPostgres$' -count=1

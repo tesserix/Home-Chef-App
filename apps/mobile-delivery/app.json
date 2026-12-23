@@ -67,9 +67,7 @@
       "expo-router",
       "expo-secure-store",
       "expo-local-authentication",
-      "expo-apple-authentication",
       "@react-native-firebase/app",
-      "@react-native-firebase/auth",
       [
         "expo-location",
         {

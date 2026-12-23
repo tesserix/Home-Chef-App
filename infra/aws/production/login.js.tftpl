@@ -1,0 +1,27 @@
+// Browser redirects only. Authorization codes and tokens never pass through this function.
+function handler(event) {
+  var request = event.request;
+  var clients = ${clients};
+  var host = request.headers.host.value;
+  var id = clients[host];
+  var reject = {statusCode:400,headers:{'cache-control':{value:'no-store'}}};
+  if (!id || request.method !== 'GET' || request.uri !== '/oauth2/authorize') return reject;
+  var params = request.querystring;
+  var names = ['client_id','redirect_uri','response_type','scope','identity_provider','state','code_challenge','code_challenge_method'];
+  var query = [];
+  var values = {};
+  if (Object.keys(params).length !== names.length) return reject;
+  for (var i = 0; i < names.length; i++) {
+    var key = names[i], p = params[key];
+    if (!p || p.multiValue || !p.value) return reject;
+    try { values[key] = decodeURIComponent(p.value); } catch (err) { return reject; }
+    query.push(key + '=' + encodeURIComponent(values[key]));
+  }
+  if (values.client_id !== id || values.response_type !== 'code' || values.code_challenge_method !== 'S256' ||
+      values.redirect_uri !== 'homechef-' + host.split('-')[0] + ':/auth/callback' ||
+      (values.identity_provider !== 'Google' && values.identity_provider !== 'SignInWithApple')) return reject;
+  return {statusCode:302,headers:{
+    location:{value:'https://login.fe3dr.com/oauth2/authorize?' + query.join('&')},
+    'cache-control':{value:'no-store'},'referrer-policy':{value:'no-referrer'}
+  }};
+}

@@ -104,6 +104,10 @@ export function createApiClient(options: ApiClientOptions): AxiosInstance {
   instance.interceptors.request.use(
     (config: InternalAxiosRequestConfig) => {
       const token = getToken();
+      // The BFF requires a session even for a public menu. Keep guest reads on the API.
+      if (!token && config.baseURL === baseURL && baseURL.endsWith('/bff/api')) {
+        config.baseURL = baseURL.slice(0, -8) + '/api';
+      }
       if (token) {
         config.headers.Authorization = `Bearer ${token}`;
       }
@@ -137,7 +141,7 @@ export function createApiClient(options: ApiClientOptions): AxiosInstance {
   // 426 → upgrade wall.
   //
   // On a 401 we ask refreshSession() for a fresh session token (the AuthProvider
-  // registers a strategy that re-mints from the durable Firebase identity — the
+  // registers a strategy that re-mints from the Cognito refresh token — the
   // BFF /auth/refresh only sets a cookie, so mobile can't use it). If we get a
   // token, we retry the ORIGINAL request once with it; only when refresh yields
   // nothing do we tear down the session. This keeps a logged-in user signed in

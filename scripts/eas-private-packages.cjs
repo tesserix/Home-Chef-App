@@ -9,6 +9,6 @@ function configurePrivatePackages(token,destination=path.join(os.homedir(),'.npm
 }
 module.exports={configurePrivatePackages};
 if(require.main===module){
- try{configurePrivatePackages(process.env.HOMECHEF_GITHUB_PACKAGES_TOKEN||process.env.NODE_AUTH_TOKEN)}
+ try{configurePrivatePackages(process.env.HOMECHEF_GITHUB_PACKAGES_TOKEN||process.env.NODE_AUTH_TOKEN,process.env.NPM_CONFIG_USERCONFIG)}
  catch(error){console.error(error.message);process.exitCode=1}
 }
