@@ -12,5 +12,5 @@ export function deployment(stage, account) {
 
 export function webRelease(stage, digest) {
   if(stage !== 'production' || !/^sha256:[a-f0-9]{64}$/.test(digest)) throw new Error('Expected an immutable production web digest');
-  return {digest, hosts:['fe3dr.com','vendors.fe3dr.com','delivery.fe3dr.com']};
+  return {digest, standbyCount:0, hosts:['fe3dr.com','vendors.fe3dr.com','delivery.fe3dr.com']};
 }

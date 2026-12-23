@@ -146,3 +146,15 @@ run "web_access" {
     error_message = "Isolate Google-only browser clients with exact HTTPS callbacks."
   }
 }
+
+run "serverless_web" {
+  command = plan
+  override_data {
+    target = data.aws_ssm_parameter.endpoint
+    values = { value = "prod-postgres.cp20a0gocbpb.ap-south-1.rds.amazonaws.com" }
+  }
+  assert {
+    condition     = alltrue([for host in keys(local.sites) : cloudflare_dns_record.origin[host].content == "d1rptvmfjf9to0.cloudfront.net"]) && aws_ecs_task_definition.application.cpu == "256" && aws_ecs_task_definition.application.memory == "1024"
+    error_message = "Use CloudFront for portals and a bounded backend task."
+  }
+}

@@ -23,3 +23,8 @@ test('portals can only deploy a pinned image to production and match three web h
   assert.throws(()=>webRelease('production','latest'));
   assert.deepEqual(webRelease('production',digest).hosts,['fe3dr.com','vendors.fe3dr.com','delivery.fe3dr.com']);
 });
+
+test("production keeps only a dormant web fallback after CloudFront cutover", async () => {
+  const {webRelease} = await import("./config.mjs");
+  assert.equal(webRelease("production","sha256:"+"a".repeat(64)).standbyCount, 0);
+});

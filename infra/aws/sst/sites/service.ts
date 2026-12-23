@@ -1,6 +1,6 @@
 // Terraform owns networking, Cognito, the API and the higher-priority API routes.
 // SST owns the stateless web service and the GET/HEAD fallback on the same ALB.
-export async function sites(account: string, digest: string, hosts: string[]) {
+export async function sites(account: string, digest: string, hosts: string[], standbyCount: number) {
   const name = "fe3dr-production";
   const vpcId = "vpc-025f1580efc00ec41";
   const [lb, sg, privateIds, repo, execution] = await Promise.all([
@@ -34,7 +34,7 @@ export async function sites(account: string, digest: string, hosts: string[]) {
   });
   const service = new aws.ecs.Service("WebService",{
     name:name+"-web",cluster:"arn:aws:ecs:ap-south-1:"+account+":cluster/"+name,
-    taskDefinition:task.arn,desiredCount:1,launchType:"FARGATE",
+    taskDefinition:task.arn,desiredCount:standbyCount,launchType:"FARGATE",
     networkConfiguration:{assignPublicIp:false,securityGroups:[sg.id],subnets:privateIds.value.split(",")},
     loadBalancers:[{containerName:"web",containerPort:8080,targetGroupArn:tg.arn}],
     waitForSteadyState:true,
