@@ -1,3 +1,5 @@
+import { SignInSummary, useSignInProfile } from '@homechef/mobile-shared/sign-in-profile';
+import { api } from '../../lib/api';
 import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -22,6 +24,7 @@ interface NavItem {
 }
 
 export default function MoreScreen() {
+  const profile = useSignInProfile(api);
   const { showAlert } = useAlert();
   const { logout } = useAuthStore();
 
@@ -84,6 +87,7 @@ export default function MoreScreen() {
     <SafeAreaView className="flex-1 bg-bone">
       <ScrollView className="flex-1">
         <View className="px-6 pt-6 pb-2">
+          <SignInSummary profile={profile} />
           <Text className="font-display text-2xl font-semibold text-ink">More</Text>
         </View>
 

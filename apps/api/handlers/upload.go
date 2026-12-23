@@ -632,10 +632,10 @@ func (h *UploadHandler) ensureEmailVerified(c *gin.Context, userID uuid.UUID, em
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Enter a valid email address", "field": "email"})
 		return false
 	}
-	if allowUnchanged {
+	{
 		var user models.User
 		if err := database.DB.Where("id = ?", userID).First(&user).Error; err == nil &&
-			services.NormalizeEmail(user.Email) == email {
+			services.NormalizeEmail(user.Email) == email && (allowUnchanged || verifiedSignIn(database.DB, user, email)) {
 			return true
 		}
 	}

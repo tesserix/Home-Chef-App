@@ -553,6 +553,7 @@ func SetupRouter() *gin.Engine {
 		account := v1.Group("/account")
 		account.Use(bffAuth(bffKey, bffWindow), middleware.RateLimitByUser(1, 3))
 		{
+			account.GET("/sign-in-profile", handlers.SignInProfile)
 			account.POST("/email/otp/request", emailOTPHandler.RequestOTP)
 			account.POST("/email/otp/verify", emailOTPHandler.VerifyOTP)
 		}

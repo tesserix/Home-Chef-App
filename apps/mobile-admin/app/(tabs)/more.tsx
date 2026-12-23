@@ -1,3 +1,5 @@
+import { SignInSummary, useSignInProfile } from '@homechef/mobile-shared/sign-in-profile';
+import {api} from '../../lib/api';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { type Href, router } from 'expo-router';
 import {
@@ -65,6 +67,7 @@ function Row({ item }: { item: Item }) {
 export default function MoreScreen() {
   const { showAlert } = useAlert();
   const { signOut } = useAuth();
+  const profile=useSignInProfile(api);
   const user = useAuthStore((s) => s.user);
 
   const onLogout = () => {
@@ -88,8 +91,9 @@ export default function MoreScreen() {
 
   return (
     <Screen>
-      <ScreenHeader title="More" subtitle={user?.email ?? 'Admin tools'} />
+      <ScreenHeader title="More" subtitle={profile?'Admin tools':user?.email ?? 'Admin tools'} />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 }}>
+        <View style={{paddingHorizontal:20}}><SignInSummary profile={profile}/></View>
         <SectionTitle>Operations</SectionTitle>
         <View style={styles.group}>
           {OPERATIONS.map((it) => (

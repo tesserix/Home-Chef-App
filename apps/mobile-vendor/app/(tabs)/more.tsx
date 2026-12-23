@@ -1,3 +1,5 @@
+import { ProfilePhoto, useSignInProfile } from '@homechef/mobile-shared/sign-in-profile';
+import { api } from '../../lib/api';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useAlert } from '@homechef/mobile-shared/ui';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -160,11 +162,12 @@ export default function MoreScreen() {
   const { showAlert } = useAlert();
   const { t } = useTranslation();
   const { logout, user } = useAuthStore();
-  const displayName = deriveDisplayName(
+  const profile = useSignInProfile(api);
+  const displayName = [profile?.firstName, profile?.lastName].filter(Boolean).join(' ') || deriveDisplayName(
     user as { name?: string; email?: string } | null,
   );
   const initials = deriveInitials(displayName);
-  const email = user?.email ?? '';
+  const email = profile?.email ?? user?.email ?? '';
   const dockClearance = useDockClearance();
   const sections = navSections(useKitchenMarket()?.code === 'IN');
 
@@ -199,9 +202,9 @@ export default function MoreScreen() {
         {/* Identity block — white group card on the bone canvas (spec §1) */}
         <View style={[styles.card, styles.identityCard]}>
           <View style={styles.identityRow}>
-            <View style={styles.avatar}>
+            <ProfilePhoto uri={profile?.avatar}><View style={styles.avatar}>
               <Text style={styles.avatarLabel}>{initials}</Text>
-            </View>
+            </View></ProfilePhoto>
             <View style={styles.identityText}>
               <Text style={styles.identityName} numberOfLines={1}>
                 {displayName}

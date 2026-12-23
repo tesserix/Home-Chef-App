@@ -3,6 +3,7 @@ package handlers
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -476,5 +477,20 @@ func TestVerifiedSignupEmail(t *testing.T) {
 		require.Equal(t, "email.signup", e.Subject)
 		require.NotContains(t, e.Payload, "alice")
 		require.NotContains(t, e.Payload, "Private")
+	}
+}
+
+func TestFederatedProfileProof(t *testing.T) {
+	db := setupDB(t)
+	h := NewInternalUsersHandler(db)
+	for _, verified := range []bool{true, false} {
+		req := UpsertUserRequest{Provider: "cognito:customer", Subject: fmt.Sprint(verified), Email: fmt.Sprint(verified) + "@example.com", AuthPool: "customer", Role: "customer", EmailVerified: verified}
+		require.Equal(t, 200, postUpsert(t, h, req).Code)
+		var u models.User
+		require.NoError(t, db.Where("email = ?", req.Email).First(&u).Error)
+		require.Equal(t, verified, verifiedSignIn(db, u, req.Email))
+		require.False(t, verifiedSignIn(db, u, "other@example.com"))
+		u.AuthPool = "business"
+		require.False(t, verifiedSignIn(db, u, req.Email))
 	}
 }

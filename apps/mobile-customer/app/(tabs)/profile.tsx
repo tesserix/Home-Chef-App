@@ -1,3 +1,4 @@
+import { ProfilePhoto } from '@homechef/mobile-shared/sign-in-profile';
 import React from 'react';
 import { ActivityIndicator, Platform, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -236,6 +237,7 @@ function ProfileScreenBody() {
                   {profile?.email ?? ''}
                 </Text>
               </View>
+              <ProfilePhoto uri={profile?.avatar} size={64}>
               <View
                 className="h-16 w-16 items-center justify-center rounded-full"
                 style={{ backgroundColor: customerColors.charcoal.DEFAULT }}
@@ -247,6 +249,7 @@ function ProfileScreenBody() {
                   {initials}
                 </Text>
               </View>
+              </ProfilePhoto>
               {/* Without this the row reads as a static header and nobody
                   discovers that their personal details live behind it. */}
               <ChevronRight size={20} color={customerColors.charcoal.soft} />

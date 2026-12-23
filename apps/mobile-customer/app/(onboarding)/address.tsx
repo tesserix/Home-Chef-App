@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { locateAddress } from '@homechef/mobile-shared/onboarding';
+import { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -21,14 +22,10 @@ import { AddressCountrySelect } from '../../components/address/AddressCountrySel
 import { router } from 'expo-router';
 import { Search, MapPin } from 'lucide-react-native';
 import { customerColors } from '@homechef/mobile-shared/theme';
-import {
-  useAddressAutocomplete,
-  type AddressSuggestion,
-} from '../../hooks/useLocations';
+import { useAddressAutocomplete, type AddressSuggestion } from '../../hooks/useLocations';
 import { AddressLabelSelect } from '../../components/address/AddressLabelSelect';
 import { useCustomerOnboardingStore } from '../../store/onboarding-store';
 import { useCancelOnboarding } from '../../lib/use-cancel-onboarding';
-
 
 type AddressForm = z.infer<typeof schema>;
 
@@ -37,7 +34,8 @@ type AddressForm = z.infer<typeof schema>;
 const ROW_RIPPLE = `${customerColors.charcoal.DEFAULT}14`;
 const CTA_RIPPLE = `${customerColors.canvas}33`;
 
-type OnboardingAddressField = 'search' | 'addressLine2' | 'addressLine1' | 'city' | 'state' | 'pincode';
+type OnboardingAddressField =
+  'search' | 'addressLine2' | 'addressLine1' | 'city' | 'state' | 'pincode';
 
 // 2px coral focus ring (falls back to the destructive border on error),
 // matching the Input primitive's focus treatment (Task 1).
@@ -70,7 +68,11 @@ export default function AddressScreen() {
   const pincodeRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   function onInvalid(errs: FieldErrors<AddressForm>) {
-    const order: { key: keyof AddressForm; y: MutableRefObject<number>; input: RefObject<React.ComponentRef<typeof TextInput> | null> }[] = [
+    const order: {
+      key: keyof AddressForm;
+      y: MutableRefObject<number>;
+      input: RefObject<React.ComponentRef<typeof TextInput> | null>;
+    }[] = [
       { key: 'addressLine1', y: addressLine1Y, input: addressLine1Ref },
       { key: 'city', y: cityY, input: cityRef },
       { key: 'state', y: stateY, input: stateRef },
@@ -107,8 +109,10 @@ export default function AddressScreen() {
   // box is a shortcut — it fills the fields below, which stay editable.
   const [addressQuery, setAddressQuery] = useState('');
   const [showSuggestions, setShowSuggestions] = useState(false);
-  const { data: suggestions = [], isFetching: isSearching } =
-    useAddressAutocomplete(addressQuery, watch('country'));
+  const { data: suggestions = [], isFetching: isSearching } = useAddressAutocomplete(
+    addressQuery,
+    watch('country'),
+  );
 
   // Geocoded coordinates from the picked suggestion. Persisted on the address
   // so the server can run delivery-zone checks + live 3PL quotes. Cleared when
@@ -120,16 +124,55 @@ export default function AddressScreen() {
       : null,
   );
 
+  const [locating, setLocating] = useState(false);
+  const [locationHint, setLocationHint] = useState('');
+  const lookup = useRef(0);
+  async function fillAddress(request: boolean) {
+    const current = ++lookup.current;
+    setLocating(true);
+    try {
+      const place = await import('expo-location')
+        .then((location) => locateAddress(location, request))
+        .catch(() => null);
+      if (current !== lookup.current) return;
+      if (!place) {
+        if (request) setLocationHint('Location unavailable. Search or enter your address below.');
+        return;
+      }
+      if (!request && place.country !== draft.country) return;
+      setValue('country', place.country);
+      setValue('addressLine1', place.street);
+      setValue('city', place.city);
+      setValue('state', place.state);
+      setValue('pincode', place.postcode);
+      setCoords(place.street ? { lat: place.latitude, lon: place.longitude } : null);
+      setLocationHint('Check the address and add your unit number if needed.');
+    } finally {
+      if (current === lookup.current) setLocating(false);
+    }
+  }
+  useEffect(() => {
+    if (!draft.addressLine1 && !draft.city && !draft.pincode) void fillAddress(false);
+    return () => {
+      lookup.current++;
+    };
+  }, []);
+  function manualEntry() {
+    lookup.current++;
+    setLocating(false);
+    setLocationHint('');
+  }
   function pickSuggestion(s: AddressSuggestion): void {
-    setValue('country', (s.country ?? '').toUpperCase() as AddressForm['country'], { shouldValidate: true });
+    manualEntry();
+    setValue('country', (s.country ?? '').toUpperCase() as AddressForm['country'], {
+      shouldValidate: true,
+    });
     setValue('addressLine1', s.line1 || s.description, { shouldValidate: true });
     if (s.city) setValue('city', s.city, { shouldValidate: true });
     if (s.region) setValue('state', s.region, { shouldValidate: true });
     if (s.postal) setValue('pincode', s.postal, { shouldValidate: true });
     setCoords(
-      typeof s.lat === 'number' && typeof s.lon === 'number'
-        ? { lat: s.lat, lon: s.lon }
-        : null,
+      typeof s.lat === 'number' && typeof s.lon === 'number' ? { lat: s.lat, lon: s.lon } : null,
     );
     setAddressQuery('');
     setShowSuggestions(false);
@@ -187,14 +230,37 @@ export default function AddressScreen() {
             Where should we deliver your orders?
           </Text>
 
-          <Controller control={control} name="country" render={({ field: { value, onChange } }) => (
-            <AddressCountrySelect value={value} onChange={(country) => {
-              onChange(country);
-              setValue('pincode', '', { shouldValidate: false });
-              setCoords(null);
-            }} />
-          )} />
-          {errors.country && <Text className="text-xs text-destructive mb-3">Choose India, Australia or New Zealand.</Text>}
+          <Pressable
+            accessibilityRole="button"
+            disabled={locating}
+            onPress={() => void fillAddress(true)}
+            className="mb-4 py-3"
+          >
+            <Text className="font-semibold text-coral">
+              {locating ? 'Finding your address…' : 'Use my current location'}
+            </Text>
+          </Pressable>
+          {locationHint ? <Text className="mb-3 text-charcoal-soft">{locationHint}</Text> : null}
+          <Controller
+            control={control}
+            name="country"
+            render={({ field: { value, onChange } }) => (
+              <AddressCountrySelect
+                value={value}
+                onChange={(country) => {
+                  manualEntry();
+                  onChange(country);
+                  setValue('pincode', '', { shouldValidate: false });
+                  setCoords(null);
+                }}
+              />
+            )}
+          />
+          {errors.country && (
+            <Text className="text-xs text-destructive mb-3">
+              Choose India, Australia or New Zealand.
+            </Text>
+          )}
           {/* ── Label selector — Home / Work / Other ── */}
           <View className="mb-5">
             <Controller
@@ -222,7 +288,10 @@ export default function AddressScreen() {
                 setAddressQuery(t);
                 setShowSuggestions(true);
               }}
-              onFocus={() => setFocusedField('search')}
+              onFocus={() => {
+                manualEntry();
+                setFocusedField('search');
+              }}
               onBlur={() => setFocusedField(null)}
               autoCapitalize="words"
               autoCorrect={false}
@@ -255,10 +324,7 @@ export default function AddressScreen() {
                         color={customerColors.charcoal.soft}
                         style={{ marginTop: 2 }}
                       />
-                      <Text
-                        className="flex-1 text-sm text-charcoal leading-5"
-                        numberOfLines={2}
-                      >
+                      <Text className="flex-1 text-sm text-charcoal leading-5" numberOfLines={2}>
                         {s.description}
                       </Text>
                     </View>
@@ -269,9 +335,7 @@ export default function AddressScreen() {
           ) : null}
 
           {/* ── Flat / House / Floor (user-typed; autocomplete won't fill this) ── */}
-          <Text className="text-sm font-medium text-charcoal mb-1">
-            Flat / House / Floor no.
-          </Text>
+          <Text className="text-sm font-medium text-charcoal mb-1">Flat / House / Floor no.</Text>
           <Controller
             control={control}
             name="addressLine2"
@@ -281,7 +345,10 @@ export default function AddressScreen() {
                 style={fieldBorderStyle(false, focusedField === 'addressLine2')}
                 placeholder="e.g. Flat 402, B-Wing"
                 placeholderTextColor={customerColors.charcoal.soft}
-                onFocus={() => setFocusedField('addressLine2')}
+                onFocus={() => {
+                  manualEntry();
+                  setFocusedField('addressLine2');
+                }}
                 onBlur={() => {
                   setFocusedField(null);
                   onBlur();
@@ -296,7 +363,11 @@ export default function AddressScreen() {
           />
 
           {/* ── Address Line 1 (building / society / area — autocompleted) ── */}
-          <View onLayout={(e) => { addressLine1Y.current = e.nativeEvent.layout.y; }}>
+          <View
+            onLayout={(e) => {
+              addressLine1Y.current = e.nativeEvent.layout.y;
+            }}
+          >
             <Text className="text-sm font-medium text-charcoal mb-1">
               Building / Society / Area
             </Text>
@@ -307,10 +378,16 @@ export default function AddressScreen() {
                 <TextInput
                   ref={addressLine1Ref}
                   className="h-12 bg-surface-soft rounded-lg px-4 text-base text-charcoal mb-1"
-                  style={fieldBorderStyle(Boolean(errors.addressLine1), focusedField === 'addressLine1')}
+                  style={fieldBorderStyle(
+                    Boolean(errors.addressLine1),
+                    focusedField === 'addressLine1',
+                  )}
                   placeholder="House no., street, area"
                   placeholderTextColor={customerColors.charcoal.soft}
-                  onFocus={() => setFocusedField('addressLine1')}
+                  onFocus={() => {
+                    manualEntry();
+                    setFocusedField('addressLine1');
+                  }}
                   onBlur={() => {
                     setFocusedField(null);
                     onBlur();
@@ -329,16 +406,18 @@ export default function AddressScreen() {
               )}
             />
             {errors.addressLine1 ? (
-              <Text className="text-xs text-destructive mb-3">
-                {errors.addressLine1.message}
-              </Text>
+              <Text className="text-xs text-destructive mb-3">{errors.addressLine1.message}</Text>
             ) : (
               <View className="mb-4" />
             )}
           </View>
 
           {/* ── City ── */}
-          <View onLayout={(e) => { cityY.current = e.nativeEvent.layout.y; }}>
+          <View
+            onLayout={(e) => {
+              cityY.current = e.nativeEvent.layout.y;
+            }}
+          >
             <Text className="text-sm font-medium text-charcoal mb-1">City</Text>
             <Controller
               control={control}
@@ -350,12 +429,18 @@ export default function AddressScreen() {
                   style={fieldBorderStyle(Boolean(errors.city), focusedField === 'city')}
                   placeholder="Enter your city"
                   placeholderTextColor={customerColors.charcoal.soft}
-                  onFocus={() => setFocusedField('city')}
+                  onFocus={() => {
+                    manualEntry();
+                    setFocusedField('city');
+                  }}
                   onBlur={() => {
                     setFocusedField(null);
                     onBlur();
                   }}
-                  onChangeText={onChange}
+                  onChangeText={(text) => {
+                    setCoords(null);
+                    onChange(text);
+                  }}
                   value={value}
                   autoCapitalize="words"
                   returnKeyType="next"
@@ -364,16 +449,18 @@ export default function AddressScreen() {
               )}
             />
             {errors.city ? (
-              <Text className="text-xs text-destructive mb-3">
-                {errors.city.message}
-              </Text>
+              <Text className="text-xs text-destructive mb-3">{errors.city.message}</Text>
             ) : (
               <View className="mb-4" />
             )}
           </View>
 
           {/* ── State ── */}
-          <View onLayout={(e) => { stateY.current = e.nativeEvent.layout.y; }}>
+          <View
+            onLayout={(e) => {
+              stateY.current = e.nativeEvent.layout.y;
+            }}
+          >
             <Text className="text-sm font-medium text-charcoal mb-1">State</Text>
             <Controller
               control={control}
@@ -385,12 +472,18 @@ export default function AddressScreen() {
                   style={fieldBorderStyle(Boolean(errors.state), focusedField === 'state')}
                   placeholder="Enter your state"
                   placeholderTextColor={customerColors.charcoal.soft}
-                  onFocus={() => setFocusedField('state')}
+                  onFocus={() => {
+                    manualEntry();
+                    setFocusedField('state');
+                  }}
                   onBlur={() => {
                     setFocusedField(null);
                     onBlur();
                   }}
-                  onChangeText={onChange}
+                  onChangeText={(text) => {
+                    setCoords(null);
+                    onChange(text);
+                  }}
                   value={value}
                   autoCapitalize="words"
                   returnKeyType="next"
@@ -399,16 +492,18 @@ export default function AddressScreen() {
               )}
             />
             {errors.state ? (
-              <Text className="text-xs text-destructive mb-3">
-                {errors.state.message}
-              </Text>
+              <Text className="text-xs text-destructive mb-3">{errors.state.message}</Text>
             ) : (
               <View className="mb-4" />
             )}
           </View>
 
           {/* ── Pincode ── */}
-          <View onLayout={(e) => { pincodeY.current = e.nativeEvent.layout.y; }}>
+          <View
+            onLayout={(e) => {
+              pincodeY.current = e.nativeEvent.layout.y;
+            }}
+          >
             <Text className="text-sm font-medium text-charcoal mb-1">
               {watch('country') === 'IN' ? 'Pincode' : 'Postcode'}
             </Text>
@@ -422,12 +517,18 @@ export default function AddressScreen() {
                   style={fieldBorderStyle(Boolean(errors.pincode), focusedField === 'pincode')}
                   placeholder={watch('country') === 'IN' ? '6-digit pincode' : '4-digit postcode'}
                   placeholderTextColor={customerColors.charcoal.soft}
-                  onFocus={() => setFocusedField('pincode')}
+                  onFocus={() => {
+                    manualEntry();
+                    setFocusedField('pincode');
+                  }}
                   onBlur={() => {
                     setFocusedField(null);
                     onBlur();
                   }}
-                  onChangeText={onChange}
+                  onChangeText={(text) => {
+                    setCoords(null);
+                    onChange(text);
+                  }}
                   value={value}
                   keyboardType="numeric"
                   maxLength={watch('country') === 'IN' ? 6 : 4}
@@ -437,9 +538,7 @@ export default function AddressScreen() {
               )}
             />
             {errors.pincode ? (
-              <Text className="text-xs text-destructive mb-3">
-                {errors.pincode.message}
-              </Text>
+              <Text className="text-xs text-destructive mb-3">{errors.pincode.message}</Text>
             ) : (
               <View className="mb-4" />
             )}
@@ -459,9 +558,7 @@ export default function AddressScreen() {
                   pressed ? 'opacity-90' : ''
                 } bg-coral`}
               >
-                <Text className="text-canvas font-semibold text-base">
-                  Continue
-                </Text>
+                <Text className="text-canvas font-semibold text-base">Continue</Text>
               </View>
             )}
           </Pressable>
