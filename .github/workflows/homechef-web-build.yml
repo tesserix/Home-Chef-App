@@ -1,12 +1,5 @@
 name: HomeChef Web - CI Build
 
-# ──────────────────────────────────────────────────────────────────────────────
-# Builds and publishes apps/web (the customer SPA) as homechef-web-app.
-#
-# PRs build-validate only — the app accumulated four TS errors while nothing
-# built it. Pushes to main publish main-<sha7>, which is what Kargo's prod
-# Stage promotes.
-# ──────────────────────────────────────────────────────────────────────────────
 
 on:
   workflow_dispatch:
@@ -15,19 +8,6 @@ on:
         description: "Force an image push even when this run wasn't triggered by a push to main (main pushes already publish)."
         type: boolean
         default: false
-  # Publishes homechef-web-app on every main commit that touches the SPA.
-  #
-  # This was disabled while apps/web and the marketing landing both published
-  # to the SAME image name (homechef-web) — the landing builds automatically,
-  # so it always won that tag and the SPA could never ship. The SPA now has its
-  # own image (homechef-web-app), so the collision is gone and it can publish
-  # like every other service.
-  #
-  # It must publish on main for Kargo: the homechef Warehouse promotes from the
-  # git commit graph and the prod Stage derives image.tag = main-<sha7>, so an
-  # image has to exist at that tag for every promoted commit. ensure-image-tags
-  # carries unchanged services forward, but a CHANGED service has to actually
-  # build — otherwise the deploy branch advances to a tag that cannot be pulled.
   push:
     branches:
       - main
@@ -86,9 +66,6 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          # Only emit `main-<sha7>` on main. No `:latest` — Kargo
-          # promotes the newest matching tag from the GAR mirror via
-          # the kargo-homechef Project's prod Stage.
           tags: |
             type=ref,event=branch
             type=ref,event=pr
@@ -113,8 +90,6 @@ jobs:
           context: .
           file: apps/web/Dockerfile
           platforms: linux/amd64
-          # Publish on a main push (the Kargo path) or an explicit deploy
-          # dispatch. PR runs build-validate only and never push.
           push: ${{ github.event_name == 'push' || inputs.deploy == true }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
@@ -138,11 +113,6 @@ jobs:
           cache-from: ${{ github.event_name != 'pull_request' && format('type=registry,ref={0}', steps.cache.outputs.ref) || '' }}
           cache-to: ${{ github.event_name != 'pull_request' && format('type=registry,ref={0},mode=max', steps.cache.outputs.ref) || '' }}
 
-      # Image push only — deployment is handled by Kargo via the git commit
-      # graph: the `homechef-ensure-image-tags` workflow guarantees every
-      # service image carries a main-<sha> tag for the commit and then
-      # fast-forwards the `deploy` branch, which the kargo-homechef prod Stage
-      # promotes by writing image.tag = main-<sha7> into the ArgoCD apps.
 
       # --- Security scanning (gated: fails the build on CRITICAL+HIGH) ---
       - name: Run Trivy vulnerability scanner
@@ -179,7 +149,7 @@ jobs:
 
           if [[ "${{ github.event_name }}" != "pull_request" ]]; then
             echo "**Docker Image:** Pushed to ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}" >> $GITHUB_STEP_SUMMARY
-            echo "**Deploy:** Kargo promotes via the deploy branch (homechef-ensure-image-tags)" >> $GITHUB_STEP_SUMMARY
+            echo "Image published to GHCR. AWS releases are managed separately." >> $GITHUB_STEP_SUMMARY
             echo "" >> $GITHUB_STEP_SUMMARY
             echo "**Tags:**" >> $GITHUB_STEP_SUMMARY
             echo '```' >> $GITHUB_STEP_SUMMARY

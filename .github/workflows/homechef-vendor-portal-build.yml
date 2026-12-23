@@ -1,32 +1,11 @@
 name: HomeChef Vendor Portal - CI Build
 
-# ──────────────────────────────────────────────────────────────────────────────
-# Build validation for apps/vendor-portal, and the image publish that Kargo
-# deploys from. Mirrors homechef-web-build.yml.
-#
-# Publishes on every main commit that touches the app. It has to: the
-# `homechef-ensure-image-tags` workflow guarantees every service image carries a
-# main-<sha> tag, and for a service that does NOT build it does so by
-# **carrying the previous image forward** under the new tag. So while this
-# workflow was dispatch-only, `main-<sha>` on homechef-vendor-portal was
-# cosmetic — the tag advanced while the running binary stayed at whatever was
-# last manually dispatched, and a green ArgoCD showing the latest sha proved
-# nothing.
-#
-# Worse, a later `deploy=true` dispatch re-pointed a tag the GAR pull-through
-# had already cached against the carried-forward blob, so the mirror kept
-# serving the stale digest until the cached tag was purged by hand. Building on
-# push mints each tag once, against the right image, and avoids that entirely.
-#
-# `workflow_dispatch` + `inputs.deploy` is kept for manually shipping a commit
-# that didn't touch these paths.
-# ──────────────────────────────────────────────────────────────────────────────
 
 on:
   workflow_dispatch:
     inputs:
       deploy:
-        description: "Push the image so Kargo deploys it to the homechef-vendor-portal slot. Leave false to only build-validate apps/vendor-portal (no push, no deploy)."
+        description: "Publish the image to GHCR after validation."
         type: boolean
         default: false
   push:
@@ -82,9 +61,6 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          # Only emit `main-<sha7>` on main. No `:latest` — Kargo
-          # promotes the newest matching tag from the GAR mirror via
-          # the kargo-homechef Project's prod Stage.
           tags: |
             type=ref,event=branch
             type=ref,event=pr
@@ -109,13 +85,6 @@ jobs:
           context: .
           file: apps/vendor-portal/Dockerfile
           platforms: linux/amd64
-          # Push (→ Kargo deploys) on a main commit, or on an explicit
-          # deploy=true dispatch. PRs build-validate only.
-          #
-          # `inputs.deploy` alone is NOT enough: on a push event `inputs` is
-          # empty, so `inputs.deploy == true` is false and the job would build
-          # and silently never publish — leaving ensure-image-tags to carry the
-          # previous image forward under the new tag.
           push: ${{ github.event_name == 'push' || inputs.deploy == true }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
@@ -138,11 +107,6 @@ jobs:
           cache-from: ${{ github.event_name != 'pull_request' && format('type=registry,ref={0}', steps.cache.outputs.ref) || '' }}
           cache-to: ${{ github.event_name != 'pull_request' && format('type=registry,ref={0},mode=max', steps.cache.outputs.ref) || '' }}
 
-      # Image push only — deployment is handled by Kargo via the git commit
-      # graph: the `homechef-ensure-image-tags` workflow guarantees every
-      # service image carries a main-<sha> tag for the commit and then
-      # fast-forwards the `deploy` branch, which the kargo-homechef prod Stage
-      # promotes by writing image.tag = main-<sha7> into the ArgoCD apps.
 
       # --- Security scanning (gated: fails the build on CRITICAL+HIGH) ---
       - name: Run Trivy vulnerability scanner
@@ -180,7 +144,7 @@ jobs:
 
           if [[ "${{ github.event_name }}" != "pull_request" ]]; then
             echo "**Docker Image:** Pushed to ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}" >> $GITHUB_STEP_SUMMARY
-            echo "**Deploy:** Kargo promotes via the deploy branch (homechef-ensure-image-tags)" >> $GITHUB_STEP_SUMMARY
+            echo "Image published to GHCR. AWS releases are managed separately." >> $GITHUB_STEP_SUMMARY
             echo "" >> $GITHUB_STEP_SUMMARY
             echo "**Tags:**" >> $GITHUB_STEP_SUMMARY
             echo '```' >> $GITHUB_STEP_SUMMARY

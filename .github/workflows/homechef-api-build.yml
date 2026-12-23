@@ -55,12 +55,6 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          # Only emit `main-<sha7>` on main. No `:latest` — Kargo picks
-          # the newest matching tag from the GAR mirror and writes it
-          # into the homechef-api Argo CD App's helm.parameters via
-          # the kargo-homechef Project's prod Stage. The branch tag is
-          # kept so feature branches still produce a referenceable
-          # build artifact.
           tags: |
             type=ref,event=branch
             type=ref,event=pr
@@ -92,11 +86,6 @@ jobs:
           # cache write needs GHCR auth (skipped on PRs); read-only cache-from still works
           cache-to: ${{ github.event_name != 'pull_request' && format('type=registry,ref={0},mode=max', steps.cache.outputs.ref) || '' }}
 
-      # Image push only — deployment is handled by Kargo via the git commit
-      # graph: the `homechef-ensure-image-tags` workflow guarantees every
-      # service image carries a main-<sha> tag for the commit and then
-      # fast-forwards the `deploy` branch, which the kargo-homechef prod Stage
-      # promotes by writing image.tag = main-<sha7> into the ArgoCD apps.
 
       # --- Security scanning (gated: fails the build on CRITICAL+HIGH) ---
       # On a PR: scan the locally-loaded image and fail the check on a fixable
@@ -157,7 +146,7 @@ jobs:
 
           if [[ "${{ github.event_name }}" != "pull_request" ]]; then
             echo "**Docker Image:** Pushed to ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}" >> $GITHUB_STEP_SUMMARY
-            echo "**Deploy:** Kargo promotes via the deploy branch (homechef-ensure-image-tags)" >> $GITHUB_STEP_SUMMARY
+            echo "Image published to GHCR. AWS releases are managed separately." >> $GITHUB_STEP_SUMMARY
             echo "" >> $GITHUB_STEP_SUMMARY
             echo "**Tags:**" >> $GITHUB_STEP_SUMMARY
             echo '```' >> $GITHUB_STEP_SUMMARY

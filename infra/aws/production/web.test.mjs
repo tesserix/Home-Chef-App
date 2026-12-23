@@ -13,3 +13,11 @@ for(const app of ['web','vendor-portal','delivery-portal']){
     assert.doesNotMatch(login,/forgot-password|loginWithEmail/);
   });
 }
+
+test('CI cannot promote the legacy Kargo deployment branch', async () => {
+  const {readdirSync} = await import('node:fs');
+  const workflows = new URL('../../../.github/workflows/', import.meta.url);
+  for (const name of readdirSync(workflows).filter(n => /\.ya?ml$/.test(n))) {
+    assert.doesNotMatch(readFileSync(new URL(name, workflows), 'utf8'), /git push .*refs\/heads\/deploy\b/, name);
+  }
+});
