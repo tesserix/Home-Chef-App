@@ -1,3 +1,4 @@
+import { showDeveloperTools } from '../lib/production';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -219,14 +220,7 @@ async function triggerTestNotification(orderId: string | null): Promise<void> {
   });
 }
 
-// Show the developer test row in any build pointed at localhost or a non-prod
-// host. `__DEV__` alone is false under the Release-config local-sim profile
-// so we fall back to the API URL — `vendors.fe3dr.com` (preview/production)
-// hides the section, anything else (localhost, ngrok, internal staging) keeps
-// it visible for debugging the push pipeline.
-const SHOW_DEV_TOOLS =
-  __DEV__ ||
-  !(process.env.EXPO_PUBLIC_API_URL ?? '').includes('vendors.fe3dr.com');
+const SHOW_DEV_TOOLS = showDeveloperTools(process.env.EXPO_PUBLIC_API_URL ?? '');
 
 export default function SettingsScreen() {
   const { showAlert } = useAlert();

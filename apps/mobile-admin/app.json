@@ -37,22 +37,20 @@
     },
     "plugins": [
       "expo-router",
-      "expo-secure-store",
-      "expo-local-authentication",
-      "expo-apple-authentication",
-      "@react-native-firebase/app",
-      "@react-native-firebase/auth",
       [
-        "@react-native-google-signin/google-signin",
+        "expo-notifications",
         {
-          "iosUrlScheme": "com.googleusercontent.apps.REPLACE_WITH_ADMIN_IOS_CLIENT_ID"
+          "enableRemoteNotifications": false
         }
       ],
+      "expo-secure-store",
+      "expo-local-authentication",
+      "@react-native-firebase/app",
       [
         "expo-build-properties",
         {
           "ios": {
-            "useFrameworks": "static",
+            "useFrameworks": "dynamic",
             "deploymentTarget": "18.0",
             "newArchEnabled": true,
             "buildReactNativeFromSource": true
@@ -70,7 +68,8 @@
         {
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#0E0E0C"
+          "backgroundColor": "#0E0E0C",
+          "image": "./assets/splash-icon.png"
         }
       ],
       "expo-status-bar",
@@ -85,6 +84,7 @@
         "projectId": "1e67b44d-a418-4e92-8623-4355adc98303"
       }
     },
-    "owner": "tesserix-org"
+    "owner": "tesserix-org",
+    "icon": "./assets/icon.png"
   }
 }

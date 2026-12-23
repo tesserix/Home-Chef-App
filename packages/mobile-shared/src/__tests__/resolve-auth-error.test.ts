@@ -1,28 +1,13 @@
-// resolve-auth-error.test.ts — locks in the err.code mapping (PR #181 fix #5).
-// React Native Firebase puts the machine code on `err.code`, not always in
-// `err.message`, so resolveAuthErrorMessage must match against both and never
-// leak a raw `auth/...` / `auto_login_*` code to the user.
-
 import { describe, it, expect } from 'vitest';
 
 import { resolveAuthErrorMessage } from '../auth/bff-session';
 
 describe('resolveAuthErrorMessage', () => {
-  it('maps Firebase code carried on err.code (not in message)', () => {
-    // The exact shape RN Firebase throws: code set, message is generic prose.
-    const err = { code: 'auth/email-already-in-use', message: 'Something failed.' };
-    expect(resolveAuthErrorMessage(err)).toBe('An account already exists for that email.');
-  });
-
-  it('maps auth/invalid-credential to a friendly wrong-credentials message', () => {
-    expect(resolveAuthErrorMessage({ code: 'auth/invalid-credential' })).toBe(
-      'Wrong email or password. Please try again.',
+  it('maps Cognito errors and browser cancellation without leaking provider details', () => {
+    expect(resolveAuthErrorMessage({code:'cognito_state_mismatch', message:'invalid'})).toBe(
+      "We couldn't complete the secure sign-in. Please try again.",
     );
-  });
-
-  it('maps codes found only in the message string', () => {
-    const err = new Error('Firebase: Error (auth/user-not-found).');
-    expect(resolveAuthErrorMessage(err)).toBe('No account found for that email.');
+    expect(resolveAuthErrorMessage(new Error('cognito_cancelled'))).toBe('Sign-in was cancelled.');
   });
 
   it('still resolves auto_login_* codes thrown as Error messages', () => {

@@ -1,4 +1,4 @@
-name: HomeChef Mobile - EAS Build
+name: Fe3dr Mobile - GitHub Build
 
 on:
   workflow_dispatch:
@@ -23,7 +23,7 @@ on:
         type: boolean
         default: false
       builder:
-        description: Build on Expo or GitHub (previews only)
+        description: Preview builder (production always runs on GitHub)
         type: choice
         options: [expo, github-android, github-ios-simulator]
         default: expo
@@ -32,34 +32,55 @@ permissions:
   contents: read
 
 concurrency:
-  group: mobile-eas-${{ github.sha }}-${{ inputs.app }}-${{ inputs.platform }}-${{ inputs.profile }}-${{ inputs.submit }}-${{ inputs.builder }}
+  group: ${{ inputs.profile == 'production' && 'fe3dr-mobile-release' || format('mobile-preview-{0}-{1}-{2}-{3}-{4}', github.sha, inputs.app, inputs.platform, inputs.profile, inputs.builder) }}
   cancel-in-progress: false
 
 jobs:
   build:
-    name: EAS build (mobile-${{ matrix.app }})
+    name: Build mobile-${{ matrix.app }} (${{ matrix.platform }})
     strategy:
       fail-fast: false
       matrix:
-        app: ${{ inputs.app == 'all' && fromJSON('["customer","vendor","delivery","admin"]') || fromJSON(format('["{0}"]', inputs.app)) }}
-    runs-on: ${{ inputs.builder == 'github-ios-simulator' && 'macos-latest' || 'ubuntu-latest' }}
-    timeout-minutes: 90
+        app: ${{ inputs.app == 'all' && fromJSON(inputs.profile == 'production' && '["customer","vendor","admin"]' || '["customer","vendor","delivery","admin"]') || fromJSON(format('["{0}"]', inputs.app)) }}
+        platform: ${{ inputs.profile == 'production' && inputs.platform == 'all' && fromJSON('["ios","android"]') || fromJSON(format('["{0}"]', inputs.platform)) }}
+    runs-on: ${{ inputs.profile == 'production' && matrix.platform == 'ios' && 'xcode-27' || inputs.profile != 'production' && inputs.builder == 'github-ios-simulator' && 'macos-latest' || 'ubuntu-latest' }}
+    timeout-minutes: 120
     steps:
+      # Same toolchain as Mark8ly mobile-admin-ios-release / expo-ios-release v2.4.0.
+      # Fe3dr's EAS pre-install hook also needs package access during the archive.
+      - name: Select release Xcode
+        if: inputs.profile == 'production' && matrix.platform == 'ios'
+        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
+        with:
+          xcode-version: "27.2"
       - name: Validate GitHub builder scope
-        if: ${{ startsWith(inputs.builder, 'github-') }}
         env:
-          PLATFORM: ${{ inputs.platform }}
+          PLATFORM: ${{ matrix.platform }}
           PROFILE: ${{ inputs.profile }}
           SUBMIT: ${{ inputs.submit }}
           BUILDER: ${{ inputs.builder }}
         run: |
-          [[ "$SUBMIT" == false ]]
+          if [[ "$PROFILE" == production ]]; then
+            [[ "$GITHUB_REF" == refs/heads/main ]] || exit 1
+            if [[ "$PLATFORM" == ios ]]; then
+              xcodebuild -version
+              [[ "$(xcrun --sdk iphoneos --show-sdk-version)" == 27.* ]] || exit 1
+            fi
+            exit 0
+          fi
+          [[ "$SUBMIT" == false ]] || exit 1
+          [[ "$BUILDER" == github-* ]] || exit 0
           if [[ "$BUILDER" == github-android ]]; then
             [[ "$PLATFORM" == android && "$PROFILE" == preview ]]
           else
             [[ "$PLATFORM" == ios && "$PROFILE" == preview-simulator ]]
           fi
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Check release checkout for environment files
+        if: inputs.profile == 'production'
+        env:
+          MOBILE_APP: ${{ matrix.app }}
+        run: test ! -f .env && test ! -f "apps/mobile-$MOBILE_APP/.env"
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 12.29.0
@@ -68,8 +89,8 @@ jobs:
           node-version-file: .node-version
           registry-url: https://npm.pkg.github.com
           scope: '@tesserix'
-      - name: Verify package authentication helper
-        run: node --test scripts/eas-private-packages.test.cjs scripts/expo-preview-runtime.test.cjs scripts/eas-build-results.test.cjs
+      - name: Verify build and login contracts
+        run: node --test infra/aws/production/mobile.test.mjs infra/aws/production/login.test.mjs scripts/eas-private-packages.test.cjs scripts/expo-preview-runtime.test.cjs scripts/eas-build-results.test.cjs
       - name: Install locked app dependencies
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
@@ -78,7 +99,7 @@ jobs:
       - name: Set up pinned EAS CLI
         uses: expo/expo-github-action@eab7a230208c952974db8c3245cfd78402c7b385 # v9
         with:
-          eas-version: 28.3.0
+          eas-version: 28.5.0
           packager: npm
           token: ${{ secrets.EXPO_TOKEN }}
       - name: Configure preview package access once
@@ -99,14 +120,71 @@ jobs:
               [[ "$eas_preview_vars" == *HOMECHEF_GITHUB_PACKAGES_TOKEN* ]]
             fi
           fi
+      - name: Build production on the GitHub runner
+        if: inputs.profile == 'production'
+        working-directory: apps/mobile-${{ matrix.app }}
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          HOMECHEF_GITHUB_PACKAGES_TOKEN: ${{ secrets.NPM_TOKEN }}
+          PLATFORM: ${{ matrix.platform }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$EXPO_TOKEN"
+          test -n "$NODE_AUTH_TOKEN"
+          mkdir -p "$RUNNER_TEMP/release"
+          output="$RUNNER_TEMP/release/app.aab"
+          if [[ "$PLATFORM" == ios ]]; then
+            output="$RUNNER_TEMP/release/app.ipa"
+          else
+            export JAVA_HOME="$JAVA_HOME_17_X64"
+            export PATH="$JAVA_HOME/bin:$PATH"
+          fi
+          eas build --local --platform "$PLATFORM" --profile production --non-interactive --output "$output"
+          test -s "$output"
+          if [[ "$PLATFORM" == ios ]]; then
+            ditto -x -k "$output" "$RUNNER_TEMP/verify"
+            apps=("$RUNNER_TEMP"/verify/Payload/*.app)
+            [[ ${#apps[@]} == 1 ]]
+            codesign --verify --deep --strict "${apps[0]}"
+            info="${apps[0]}/Info.plist"
+            sdk=$(plutil -extract DTSDKName raw "$info")
+            echo "Signed with $sdk"
+            [[ "$sdk" == iphoneos27.* ]]
+            [[ "$(plutil -extract CFBundleIdentifier raw "$info")" == "$(node -p 'require("./app.json").expo.ios.bundleIdentifier')" ]]
+          else
+            node -e 'if (require("./eas.json").submit.production.android.track !== "internal") process.exit(1)'
+          fi
+          shasum -a 256 "$output"
+          echo "SIGNED_ARTIFACT=$output" >> "$GITHUB_ENV"
+      - name: Upload the verified build for testing
+        if: inputs.profile == 'production' && inputs.submit
+        working-directory: apps/mobile-${{ matrix.app }}
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          PLATFORM: ${{ matrix.platform }}
+        shell: bash
+        run: |
+          args=(--platform "$PLATFORM" --profile production --path "$SIGNED_ARTIFACT" --non-interactive --wait)
+          if [[ "$PLATFORM" == ios ]]; then args+=(--no-auto-testflight-setup); fi
+          eas submit "${args[@]}"
+      - name: Retain signed test build
+        if: inputs.profile == 'production' && (!inputs.submit || matrix.platform == 'android')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v4
+        with:
+          name: mobile-${{ matrix.app }}-${{ matrix.platform }}-signed
+          path: ${{ runner.temp }}/release/*
+          if-no-files-found: error
+          retention-days: 14
       - name: Build and monitor preview artifacts
+        if: inputs.profile != 'production'
         working-directory: apps/mobile-${{ matrix.app }}
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           HOMECHEF_PREVIEW_BUILD: ${{ (inputs.profile == 'preview' || inputs.profile == 'preview-simulator') && '1' || '0' }}
-          PLATFORM: ${{ inputs.platform }}
+          PLATFORM: ${{ matrix.platform }}
           PROFILE: ${{ inputs.profile }}
-          SUBMIT: ${{ inputs.submit }}
           BUILDER: ${{ inputs.builder }}
           HOMECHEF_GITHUB_PACKAGES_TOKEN: ${{ secrets.NPM_TOKEN }}
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
@@ -127,12 +205,11 @@ jobs:
             eas "${args[@]}"
             test -s "$output"
           else
-            if [[ "$SUBMIT" == "true" ]]; then args+=(--auto-submit); fi
             eas "${args[@]}" --json > "$RUNNER_TEMP/eas-builds.json"
             node "$GITHUB_WORKSPACE/scripts/eas-build-results.cjs" "$RUNNER_TEMP/eas-builds.json" "$PLATFORM"
           fi
       - name: Retain GitHub native preview
-        if: ${{ startsWith(inputs.builder, 'github-') }}
+        if: ${{ inputs.profile != 'production' && startsWith(inputs.builder, 'github-') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v4
         with:
           name: mobile-${{ matrix.app }}-${{ inputs.platform }}-preview

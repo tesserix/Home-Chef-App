@@ -101,3 +101,13 @@ describe('createApiClient', () => {
     expect(result.headers.Authorization).toBeUndefined();
   });
 });
+
+it('routes guest browsing to public endpoints and signed-in traffic through the session proxy', () => {
+  let token: string | null = null;
+  const client = createApiClient({ baseURL: 'https://fe3dr.com/bff/api', getToken: () => token });
+  const apply = vi.mocked(client.interceptors.request.use).mock.calls.at(-1)![0]!;
+  const request = () => apply({baseURL: 'https://fe3dr.com/bff/api', headers: {}} as Parameters<typeof apply>[0]);
+  expect(request()).toMatchObject({baseURL: 'https://fe3dr.com/api'});
+  token = 'session';
+  expect(request()).toMatchObject({baseURL: 'https://fe3dr.com/bff/api', headers: {Authorization: 'Bearer session'}});
+});

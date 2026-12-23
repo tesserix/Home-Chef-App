@@ -21,3 +21,14 @@ test('rejects missing tokens and npm configuration injection before writing',t=>
  for(const token of ['',undefined,'token\nregistry=invalid','token\r'])assert.throws(()=>configurePrivatePackages(token,destination));
  assert.equal(fs.existsSync(destination),false);
 });
+test('uses an isolated user config when supplied by the local builder',t=>{
+ const directory=fs.mkdtempSync(path.join(os.tmpdir(),'homechef-eas-test-'));
+ t.after(()=>fs.rmSync(directory,{recursive:true,force:true}));
+ const destination=path.join(directory,'builder.npmrc');
+ const {status}=require('node:child_process').spawnSync(process.execPath,[require.resolve('./eas-private-packages.cjs')],{
+   env:{HOME:directory,NPM_CONFIG_USERCONFIG:destination,NODE_AUTH_TOKEN:'fixture_package_read_token'}
+ });
+ assert.equal(status,0);
+ assert.equal(fs.existsSync(path.join(directory,'.npmrc')),false);
+ assert.equal(fs.statSync(destination).mode & 0o777,0o600);
+});

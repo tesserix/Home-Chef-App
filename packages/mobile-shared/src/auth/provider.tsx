@@ -1,6 +1,4 @@
 import React, { createContext, useContext, useEffect, useState, ReactNode } from "react";
-import { getAuth, onAuthStateChanged } from "@react-native-firebase/auth";
-import { configureFirebaseAuth } from "./firebase";
 import {
   autoLogin,
   clearStoredSession,
@@ -8,9 +6,7 @@ import {
   logoutBFF,
   setSessionRefresher,
 } from "./bff-session";
-import { getIdToken, signOut as fbSignOut } from "./sign-in";
-import { isDevSimSessionActive } from "./dev-sim-auth";
-import { clearZitadelSession, getZitadelIdToken, hasZitadelSession } from "./zitadel";
+import { clearCognitoSession, getCognitoIdToken, hasCognitoSession } from "./cognito";
 import { setTokens } from "../utils/storage";
 import { useAuthStore } from "../hooks/useAuth";
 
@@ -24,10 +20,6 @@ export interface AuthUser {
 interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
-  /**
-   * Call after a sign-in (Zitadel hosted login or a legacy Firebase
-   * signInWith*) has minted a BFF session. Mirrors it into context state.
-   */
   completeSignIn: () => Promise<void>;
   signOut: () => Promise<void>;
 }
@@ -39,11 +31,9 @@ export interface AuthProviderProps {
   bffUrl: string;
   /** Auth pool this app signs into: customer | business | internal. */
   pool: string;
-  /** Legacy GIP tenant pin; optional during the Zitadel migration. */
-  tenantId?: string;
 }
 
-export function AuthProvider({ children, bffUrl, pool, tenantId }: AuthProviderProps) {
+export function AuthProvider({ children, bffUrl, pool }: AuthProviderProps) {
   if (!bffUrl) {
     throw new Error(
       "AuthProvider: bffUrl prop is empty. Set EXPO_PUBLIC_BFF_URL in your .env.local or EAS build profile."
@@ -59,64 +49,28 @@ export function AuthProvider({ children, bffUrl, pool, tenantId }: AuthProviderP
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // configureFirebaseAuth is async in @react-native-firebase/auth v22+
-    // (uses setTenantId() instead of the old read-only tenantId setter).
-    // We chain onAuthStateChanged after the tenant is pinned so the listener
-    // never observes a stale tenant. Kept for legacy-GIP sessions only.
     let cancelled = false;
-    let unsub: (() => void) | null = null;
-
-    (async () => {
-      try {
-        if (tenantId) await configureFirebaseAuth(tenantId);
-      } catch (err) {
-        // Don't let a tenant-set failure crash the app; surface in the
-        // loading state instead. The user can still retry sign-in.
-        console.warn("configureFirebaseAuth failed:", err);
+    const restore = async () => {
+      if (!(await hasCognitoSession())) {
+        if (!cancelled) await clearStoredSession();
+        return;
       }
-      if (cancelled) return;
-
-      unsub = onAuthStateChanged(getAuth(), async (fb) => {
-        // Zitadel hosted sign-ins have no Firebase user, and neither does a
-        // dev-only REST sign-in (iOS Simulator). Don't let the null
-        // notification tear their sessions down — only a truly signed-out
-        // install (no identity of any kind) gets cleared here.
-        if (
-          !fb &&
-          !(__DEV__ && isDevSimSessionActive()) &&
-          !(await hasZitadelSession())
-        ) {
-          await clearStoredSession();
-          setUser(null);
-          setLoading(false);
-          return;
-        }
-        const s = await fetchSessionUser(bffUrl);
-        if (s) {
-          setUser({ id: s.user_id, email: s.email, role: s.role, pool: s.pool });
-        } else {
-          setUser(null);
-        }
-        setLoading(false);
-      });
-    })();
-
-    return () => {
-      cancelled = true;
-      unsub?.();
+      const session = await fetchSessionUser(bffUrl);
+      if (session && !cancelled) {
+        setUser({ id: session.user_id, email: session.email, role: session.role, pool: session.pool });
+      }
     };
-  }, [bffUrl, pool, tenantId]);
+    restore().catch(() => {
+      // A network failure must not erase the stored refresh token.
+    }).finally(() => {
+      if (!cancelled) setLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [bffUrl, pool]);
 
-  // Register the silent-refresh strategy the api client uses on a 401 (#428):
-  // re-mint a BFF session from the durable identity — the Zitadel refresh
-  // token when present, else the legacy Firebase user — then persist the fresh
-  // token everywhere the client reads it (the Zustand store that feeds
-  // getToken, the mirrored SecureStore access_token, and — via autoLogin — the
-  // BFF SESSION_KEY). Returning a token lets the client retry instead of
-  // logging the user out; returning null lets it fall through to clearing.
   useEffect(() => {
     setSessionRefresher(async () => {
-      const idToken = (await getZitadelIdToken()) ?? (await getIdToken());
+      const idToken = await getCognitoIdToken();
       if (!idToken) return null;
       const body = await autoLogin(bffUrl, idToken, pool);
       const token = body.session_token;
@@ -131,7 +85,7 @@ export function AuthProvider({ children, bffUrl, pool, tenantId }: AuthProviderP
       return token;
     });
     return () => setSessionRefresher(null);
-  }, [bffUrl, pool, tenantId]);
+  }, [bffUrl, pool]);
 
   const completeSignIn = async () => {
     // The hosted-login screens call autoLogin() themselves, so a BFF session
@@ -141,16 +95,7 @@ export function AuthProvider({ children, bffUrl, pool, tenantId }: AuthProviderP
       setUser({ id: s.user_id, email: s.email, role: s.role, pool: s.pool });
       return;
     }
-    // Legacy path: mint from the still-signed-in Firebase identity.
-    const idToken = await getIdToken();
-    if (!idToken) throw new Error("no_id_token_after_sign_in");
-    const body = await autoLogin(bffUrl, idToken, pool);
-    setUser({
-      id: body.user.id,
-      email: body.user.email,
-      role: body.user.role,
-      pool: body.user.pool,
-    });
+    throw new Error("session_unavailable");
   };
 
   const signOut = async () => {
@@ -159,12 +104,7 @@ export function AuthProvider({ children, bffUrl, pool, tenantId }: AuthProviderP
     } catch {
       // best-effort
     }
-    await clearZitadelSession();
-    try {
-      await fbSignOut();
-    } catch {
-      // best-effort
-    }
+    await clearCognitoSession();
     setUser(null);
   };
 

@@ -1,12 +1,13 @@
+import { Platform } from 'react-native';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as WebBrowser from 'expo-web-browser';
 import {
-  clearZitadelSession,
-  getZitadelIdToken,
-  hasZitadelSession,
+  clearCognitoSession,
+  getCognitoIdToken,
+  hasCognitoSession,
   parseCallbackParams,
-  signInWithZitadel,
-} from '../auth/zitadel';
+  signInWithCognito,
+} from '../auth/cognito';
 
 type MockBrowser = typeof WebBrowser & {
   __setAuthSessionHandler: (
@@ -25,7 +26,7 @@ function tokenFetchMock(body: Record<string, unknown>, ok = true) {
 }
 
 beforeEach(async () => {
-  await clearZitadelSession();
+  await clearCognitoSession();
   browser.__setAuthSessionHandler(null);
   vi.unstubAllGlobals();
 });
@@ -42,24 +43,41 @@ describe('parseCallbackParams', () => {
   });
 });
 
-describe('signInWithZitadel', () => {
-  const opts = { clientId: 'client-1', scheme: 'homechef-customer' };
+describe('signInWithCognito', () => {
+  const opts = { issuer: 'https://fe3dr.auth.ap-south-1.amazoncognito.com', clientId: 'client-1', scheme: 'homechef-customer' };
 
   it('completes the code+PKCE round trip and stores the refresh token', async () => {
     browser.__setAuthSessionHandler((url, redirectUri) => {
       const state = /[?&]state=([^&]+)/.exec(url)?.[1] ?? '';
       expect(redirectUri).toBe('homechef-customer:/auth/callback');
       expect(url).toContain('code_challenge_method=S256');
-      expect(url).toContain(
-        encodeURIComponent('urn:zitadel:iam:org:project:id:388810586143588367:aud')
-      );
+      const request = new URL(url);
+      expect(request.origin + request.pathname).toBe(opts.issuer + '/oauth2/authorize');
+      expect(request.searchParams.get('identity_provider')).toBe('Google');
+      expect(request.searchParams.get('scope')).toBe('openid email profile');
       return { type: 'success', url: `${redirectUri}?code=c1&state=${state}` };
     });
     vi.stubGlobal('fetch', tokenFetchMock({ id_token: 'idt', refresh_token: 'rt1' }));
 
-    const { idToken } = await signInWithZitadel(opts);
+    const { idToken } = await signInWithCognito(opts);
     expect(idToken).toBe('idt');
-    expect(await hasZitadelSession()).toBe(true);
+    expect(await hasCognitoSession()).toBe(true);
+  });
+
+  it('selects Sign in with Apple on iOS and prevents it on Android', async () => {
+    browser.__setAuthSessionHandler((url) => {
+      expect(new URL(url).searchParams.get('identity_provider')).toBe('SignInWithApple');
+      return {type: 'cancel'};
+    });
+    const apple = { ...opts, provider: 'SignInWithApple' as const };
+    await expect(signInWithCognito(apple)).rejects.toThrow('cognito_cancelled');
+    const original = Platform.OS;
+    try {
+      Object.assign(Platform, { OS: 'android' });
+      await expect(signInWithCognito(apple)).rejects.toThrow('provider_unavailable');
+    } finally {
+      Object.assign(Platform, { OS: original });
+    }
   });
 
   it('rejects a tampered state', async () => {
@@ -67,13 +85,13 @@ describe('signInWithZitadel', () => {
       type: 'success',
       url: `${redirectUri}?code=c1&state=evil`,
     }));
-    await expect(signInWithZitadel(opts)).rejects.toThrow('zitadel_state_mismatch');
-    expect(await hasZitadelSession()).toBe(false);
+    await expect(signInWithCognito(opts)).rejects.toThrow('cognito_state_mismatch');
+    expect(await hasCognitoSession()).toBe(false);
   });
 
-  it('maps a browser cancel to zitadel_cancelled', async () => {
+  it('maps a browser cancel to cognito_cancelled', async () => {
     browser.__setAuthSessionHandler(() => ({ type: 'cancel' }));
-    await expect(signInWithZitadel(opts)).rejects.toThrow('zitadel_cancelled');
+    await expect(signInWithCognito(opts)).rejects.toThrow('cognito_cancelled');
   });
 
   it('surfaces an OAuth error from the callback', async () => {
@@ -81,13 +99,13 @@ describe('signInWithZitadel', () => {
       type: 'success',
       url: `${redirectUri}?error=access_denied`,
     }));
-    await expect(signInWithZitadel(opts)).rejects.toThrow('zitadel_access_denied');
+    await expect(signInWithCognito(opts)).rejects.toThrow('cognito_access_denied');
   });
 });
 
-describe('getZitadelIdToken', () => {
+describe('getCognitoIdToken', () => {
   it('returns null without a stored refresh token', async () => {
-    expect(await getZitadelIdToken()).toBeNull();
+    expect(await getCognitoIdToken()).toBeNull();
   });
 
   it('refreshes and rotates the stored refresh token', async () => {
@@ -96,17 +114,29 @@ describe('getZitadelIdToken', () => {
       return { type: 'success', url: `${redirectUri}?code=c1&state=${state}` };
     });
     vi.stubGlobal('fetch', tokenFetchMock({ id_token: 'idt', refresh_token: 'rt1' }));
-    await signInWithZitadel({ clientId: 'client-1', scheme: 'homechef-customer' });
+    await signInWithCognito({ issuer: 'https://fe3dr.auth.ap-south-1.amazoncognito.com', clientId: 'client-1', scheme: 'homechef-customer' });
 
     const refresh = tokenFetchMock({ id_token: 'idt2', refresh_token: 'rt2' });
     vi.stubGlobal('fetch', refresh);
-    expect(await getZitadelIdToken()).toBe('idt2');
+    expect(await getCognitoIdToken()).toBe('idt2');
     const call = (refresh as unknown as ReturnType<typeof vi.fn>).mock.calls[0] as unknown[];
-    expect(String(call[0])).toContain('/oauth/v2/token');
+    expect(String(call[0])).toContain('/oauth2/token');
 
     // invalid_grant clears the session so the app falls back to sign-in
     vi.stubGlobal('fetch', tokenFetchMock({ error: 'invalid_grant' }, false));
-    expect(await getZitadelIdToken()).toBeNull();
-    expect(await hasZitadelSession()).toBe(false);
+    expect(await getCognitoIdToken()).toBeNull();
+    expect(await hasCognitoSession()).toBe(false);
   });
+});
+
+it.each(['admin','vendor'])('starts %s on its own host and exchanges the code on Cognito', async app => {
+  const fetchMock = tokenFetchMock({id_token:'id',refresh_token:'refresh'});
+  vi.stubGlobal('fetch',fetchMock);
+  browser.__setAuthSessionHandler((url, redirect) => {
+    const request=new URL(url);
+    expect(request.origin).toBe('https://'+app+'-login.fe3dr.com');
+    return {type:'success',url:redirect+'?code=ok&state='+request.searchParams.get('state')};
+  });
+  await signInWithCognito({issuer:'https://login.fe3dr.com',clientId:app,scheme:'homechef-'+app});
+  expect(vi.mocked(fetchMock).mock.calls[0][0]).toBe('https://login.fe3dr.com/oauth2/token');
 });

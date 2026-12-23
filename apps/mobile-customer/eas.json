@@ -14,11 +14,6 @@
       "env": {
         "EXPO_PUBLIC_API_URL": "http://localhost:8090/api",
         "EXPO_PUBLIC_BFF_URL": "http://localhost:8090",
-        "EXPO_PUBLIC_GIP_TENANT_ID": "HomeChef-Customer-rqg8a",
-        "EXPO_PUBLIC_ZITADEL_CLIENT_ID": "388815907910058790",
-        "EXPO_PUBLIC_GIP_API_KEY": "AIzaSyCX8e9IqDMSnwzUBZ-mSiFHsZuvm-wQy8A",
-        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "849928263410-gri0fclh2pdbkgu3g3ppm6npa3kktib9.apps.googleusercontent.com",
-        "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "849928263410-cv5p1hdpt7ftkg0t1l8fmjhjhd8aq5rp.apps.googleusercontent.com",
         "RCT_USE_PREBUILT_RNCORE": "0"
       }
     },
@@ -36,12 +31,8 @@
       "env": {
         "EXPO_PUBLIC_API_URL": "https://fe3dr.com/api",
         "EXPO_PUBLIC_BFF_URL": "https://fe3dr.com",
-        "EXPO_PUBLIC_GIP_TENANT_ID": "HomeChef-Customer-rqg8a",
-        "EXPO_PUBLIC_ZITADEL_CLIENT_ID": "388815907910058790",
         "EXPO_PUBLIC_WALLET_CHECKOUT_ENABLED": "true",
-        "EXPO_PUBLIC_GIP_API_KEY": "AIzaSyCX8e9IqDMSnwzUBZ-mSiFHsZuvm-wQy8A",
-        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "849928263410-gri0fclh2pdbkgu3g3ppm6npa3kktib9.apps.googleusercontent.com",
-        "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "849928263410-cv5p1hdpt7ftkg0t1l8fmjhjhd8aq5rp.apps.googleusercontent.com"
+        "EXPO_PUBLIC_COGNITO_DOMAIN": "https://login.fe3dr.com"
       }
     },
     "development": {
@@ -55,12 +46,7 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "http://localhost:8090/api",
-        "EXPO_PUBLIC_BFF_URL": "http://localhost:8090",
-        "EXPO_PUBLIC_GIP_TENANT_ID": "HomeChef-Customer-rqg8a",
-        "EXPO_PUBLIC_ZITADEL_CLIENT_ID": "388815907910058790",
-        "EXPO_PUBLIC_GIP_API_KEY": "AIzaSyCX8e9IqDMSnwzUBZ-mSiFHsZuvm-wQy8A",
-        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "849928263410-gri0fclh2pdbkgu3g3ppm6npa3kktib9.apps.googleusercontent.com",
-        "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "849928263410-cv5p1hdpt7ftkg0t1l8fmjhjhd8aq5rp.apps.googleusercontent.com"
+        "EXPO_PUBLIC_BFF_URL": "http://localhost:8090"
       }
     },
     "preview": {
@@ -72,8 +58,6 @@
       "env": {
         "EXPO_PUBLIC_API_URL": "https://app.dev.fe3dr.com/bff/api",
         "EXPO_PUBLIC_BFF_URL": "https://app.dev.fe3dr.com",
-        "EXPO_PUBLIC_GIP_TENANT_ID": "HomeChef-Customer-rqg8a",
-        "EXPO_PUBLIC_ZITADEL_CLIENT_ID": "388815907910058790",
         "EXPO_PUBLIC_WALLET_CHECKOUT_ENABLED": "true",
         "HOMECHEF_PREVIEW_BUILD": "1"
       },
@@ -85,20 +69,24 @@
       "channel": "production",
       "autoIncrement": true,
       "ios": {
-        "resourceClass": "m-medium"
+        "resourceClass": "m-medium",
+        "env": {
+          "EXPO_PUBLIC_COGNITO_CLIENT_ID": "7r2itik7pk4enq2eruanqesr84"
+        }
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://fe3dr.com/api",
+        "EXPO_PUBLIC_API_URL": "https://fe3dr.com/bff/api",
         "EXPO_PUBLIC_BFF_URL": "https://fe3dr.com",
-        "EXPO_PUBLIC_GIP_TENANT_ID": "HomeChef-Customer-rqg8a",
-        "EXPO_PUBLIC_ZITADEL_CLIENT_ID": "388815907910058790",
         "EXPO_PUBLIC_WALLET_CHECKOUT_ENABLED": "true",
-        "EXPO_PUBLIC_GIP_API_KEY": "AIzaSyCX8e9IqDMSnwzUBZ-mSiFHsZuvm-wQy8A",
-        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "849928263410-gri0fclh2pdbkgu3g3ppm6npa3kktib9.apps.googleusercontent.com",
-        "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "849928263410-cv5p1hdpt7ftkg0t1l8fmjhjhd8aq5rp.apps.googleusercontent.com"
+        "EXPO_PUBLIC_COGNITO_DOMAIN": "https://login.fe3dr.com"
       },
       "node": "26.15.0",
-      "pnpm": "12.29.0"
+      "pnpm": "12.29.0",
+      "android": {
+        "env": {
+          "EXPO_PUBLIC_COGNITO_CLIENT_ID": "3j3a16insfi40lfc0jhl9qqsu0"
+        }
+      }
     },
     "preview-simulator": {
       "extends": "preview",

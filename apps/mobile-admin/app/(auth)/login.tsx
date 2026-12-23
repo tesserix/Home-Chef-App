@@ -1,14 +1,13 @@
 import { router } from 'expo-router';
 import { LoginScreen } from '@homechef/mobile-shared/screens';
-import { useAuth, autoLogin, signInWithZitadel } from '@homechef/mobile-shared/auth';
+import { useAuth, autoLogin, signInWithCognito } from '@homechef/mobile-shared/auth';
 import { authenticateWithBiometrics } from '@homechef/mobile-shared/hooks';
 import { useAuthStore } from '../../store/auth-store';
 import type { AuthResponse } from '@homechef/mobile-shared/types';
 
 const BFF_URL = process.env.EXPO_PUBLIC_BFF_URL ?? '';
 const AUTH_POOL = process.env.EXPO_PUBLIC_AUTH_POOL ?? 'internal';
-// Zitadel native client (claim homechef-admin-mobile). Not a secret.
-const ZITADEL_CLIENT_ID = process.env.EXPO_PUBLIC_ZITADEL_CLIENT_ID ?? '388815912104362790';
+const COGNITO_CLIENT_ID = process.env.EXPO_PUBLIC_COGNITO_CLIENT_ID ?? '';
 
 function bffToAuthResponse(body: {
   session_token: string;
@@ -35,12 +34,13 @@ export default function LoginPage() {
   const { setAuthResponse, biometricsEnabled } = useAuthStore();
   const { completeSignIn } = useAuth();
 
-  // Hosted Zitadel login. The "internal" pool resolves to role=admin
+  // Hosted Cognito login. The "internal" pool resolves to role=admin
   // server-side, still gated by the HOMECHEF_ADMIN_ALLOWED_EMAILS allowlist
   // and a verified email — the client asserts nothing.
-  const handleHostedSignIn = async () => {
-    const { idToken } = await signInWithZitadel({
-      clientId: ZITADEL_CLIENT_ID,
+  const handleHostedSignIn = async (provider: 'Google' | 'SignInWithApple') => {
+    const { idToken } = await signInWithCognito({
+      clientId: COGNITO_CLIENT_ID,
+      provider,
       scheme: 'homechef-admin',
     });
     const body = await autoLogin(BFF_URL, idToken, AUTH_POOL);
