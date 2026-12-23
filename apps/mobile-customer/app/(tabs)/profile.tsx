@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { ActivityIndicator, Platform, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -10,7 +10,6 @@ import {
   Gift,
   Award,
   DatabaseZap,
-  KeyRound,
   UserMinus,
   Bookmark,
   Receipt,
@@ -30,7 +29,6 @@ import {
 import { useAuthStore } from '../../store/auth-store';
 import { customerColors } from '@homechef/mobile-shared/theme';
 import { KeyboardAwareScrollView, useDialog } from '@homechef/mobile-shared/ui';
-import { hasPasswordProvider } from '@homechef/mobile-shared/auth';
 import { useDockClearance } from '../../components/navigation/Dock';
 import { Alert } from 'react-native';
 import { GuestGate } from '../../components/GuestGate';
@@ -174,9 +172,6 @@ function ProfileScreenBody() {
   const { data: profile, isLoading } = useProfile();
   const dockClearance = useDockClearance();
 
-  // Only email/password accounts can change a password; SSO accounts have no
-  // password credential, so that row is hidden for them.
-  const [canChangePassword] = useState(() => hasPasswordProvider());
   const dialog = useDialog();
 
   function handleLogout() {
@@ -426,20 +421,6 @@ function ProfileScreenBody() {
           label="Legal"
           onPress={() => router.push('/legal')}
         />
-
-        {/* ── Account — password change, gated to email/password accounts.
-            Google/Apple (SSO) accounts have no password credential, so this
-            section is hidden for them (hasPasswordProvider). ── */}
-        {canChangePassword ? (
-          <View className="mt-6">
-            <SectionLabel>Account</SectionLabel>
-            <NavRow
-              icon={<KeyRound size={18} color={customerColors.charcoal.soft} />}
-              label="Change password"
-              onPress={() => router.push('/(auth)/forgot-password' as never)}
-            />
-          </View>
-        ) : null}
 
         {/* Apple 5.1.1(v) requires account deletion to be initiated IN the app,
             and a customer has to be able to FIND it. Pausing and deleting have

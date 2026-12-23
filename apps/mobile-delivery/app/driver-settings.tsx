@@ -100,10 +100,6 @@ export default function DriverSettingsScreen() {
     setDefaultOnline(value);
   }
 
-  function handleChangePassword() {
-    router.push('/(auth)/forgot-password');
-  }
-
   function handleViewSubscription() {
     showAlert(
       'Subscription',
@@ -117,8 +113,7 @@ export default function DriverSettingsScreen() {
   // it now opens the real pause/delete screen.
   function handleAccountSettings() {
     // Cast: expo-router's generated route union is regenerated on build, so a
-    // newly added screen is not in it yet (same reason the change-password row
-    // above casts).
+    // newly added screen is not in it yet.
     router.push('/account-lifecycle' as never);
   }
 
@@ -176,10 +171,6 @@ export default function DriverSettingsScreen() {
 
         {/* Account */}
         <SectionHeader title="Account" />
-        <ActionRow
-          label="Change Password"
-          onPress={handleChangePassword}
-        />
         <ActionRow
           label="View Subscription Plan"
           onPress={handleViewSubscription}

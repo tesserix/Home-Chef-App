@@ -73,3 +73,10 @@ test('mobile login uses hosted Cognito without legacy auth dependencies or keys'
     }
   }
 });
+
+test('federated accounts have no password reset routes or account actions', () => {
+  for (const screen of ['customer/app/(tabs)/profile','vendor/app/settings','vendor/app/_layout','delivery/app/driver-settings']) {
+    const source = readFileSync(new URL(`../../../apps/mobile-${screen}.tsx`, import.meta.url), 'utf8');
+    assert.equal(/forgot-password|hasPasswordProvider|handleChangePassword/.test(source), false, screen);
+  }
+});
