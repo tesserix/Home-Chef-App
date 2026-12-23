@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { View, Text, Platform, Pressable, ScrollView, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
 import { useAuthStore } from '../../store/auth-store';
 import { useCustomerOnboardingStore } from '../../store/onboarding-store';
 import { useCancelOnboarding } from '../../lib/use-cancel-onboarding';
@@ -153,7 +152,6 @@ export default function PreferencesScreen() {
       // (or a different account on this device) starts clean.
       draft.reset();
       await setOnboardingComplete(true);
-      router.replace('/(tabs)');
     } catch (error: unknown) {
       showAlert(
         'Setup failed',

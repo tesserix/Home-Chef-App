@@ -32,14 +32,6 @@ export default function RegisterPage() {
     }
   };
 
-  // After auth, send the user to onboarding unless they've already completed it
-  // (matches the root layout's gate). A brand-new sign-up has onboardingComplete
-  // = false, so it lands on the onboarding wizard — not the dashboard.
-  const routeAfterAuth = () => {
-    const done = useAuthStore.getState().onboardingComplete;
-    router.replace(done ? '/(tabs)' : '/(onboarding)/user-info');
-  };
-
   const handleHostedSignUp = async (provider: 'Google' | 'SignInWithApple') => {
     const { idToken } = await signInWithCognito({
       clientId: COGNITO_CLIENT_ID,
@@ -68,7 +60,6 @@ export default function RegisterPage() {
       if (fcmToken) await registerDeviceToken(api, fcmToken);
     } catch { /* non-fatal */ }
     await applyReferral();
-    routeAfterAuth();
   };
 
   return (

@@ -60,7 +60,6 @@ export default function LoginPage() {
       const fcmToken = await getRawFCMToken();
       if (fcmToken) await registerDeviceToken(api, fcmToken);
     } catch { /* non-fatal */ }
-    router.replace('/(tabs)');
   };
 
   const handleBiometricLogin = async () => {
@@ -70,7 +69,6 @@ export default function LoginPage() {
     const { accessToken: token } = useAuthStore.getState();
     if (!token) throw new Error('No saved session found. Please sign in again.');
     // Auth guard in _layout.tsx will detect isAuthenticated=true and redirect
-    router.replace('/(tabs)');
   };
 
   return (
