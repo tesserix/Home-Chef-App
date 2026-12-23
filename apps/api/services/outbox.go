@@ -154,7 +154,9 @@ func (r *OutboxRelay) dispatchBatch(ctx context.Context) {
 	for i := range batch {
 		e := &batch[i]
 		var perr error
-		if e.Subject == signupSubject {
+		if e.Subject == signupEmailSubject {
+			perr = r.sendSignupEmail(ctx, e.AggregateID)
+		} else if e.Subject == signupSubject {
 			perr = postSignup(ctx, os.Getenv("SLACK_SIGNUP_WEBHOOK"), []byte(e.Payload), nil)
 		} else {
 			perr = r.nats.PublishJSRaw(ctx, e.Subject, e.MsgID, []byte(e.Payload))

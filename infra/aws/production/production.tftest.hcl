@@ -1,5 +1,9 @@
 mock_provider "cloudflare" {}
 mock_provider "aws" {
+  mock_resource "aws_sesv2_email_identity" {
+    override_during = plan
+    defaults        = { dkim_signing_attributes = { tokens = ["one", "two", "three"] } }
+  }
   mock_data "aws_subnets" {
     defaults = { ids = ["subnet-11111111111111111", "subnet-22222222222222222"] }
   }
@@ -156,5 +160,17 @@ run "serverless_web" {
   assert {
     condition     = alltrue([for host in keys(local.sites) : cloudflare_dns_record.origin[host].content == "d1rptvmfjf9to0.cloudfront.net"]) && aws_ecs_task_definition.application.cpu == "256" && aws_ecs_task_definition.application.memory == "1024"
     error_message = "Use CloudFront for portals and a bounded backend task."
+  }
+}
+
+run "transactional_mail" {
+  command = plan
+  override_data {
+    target = data.aws_ssm_parameter.endpoint
+    values = { value = "prod-postgres.cp20a0gocbpb.ap-south-1.rds.amazonaws.com" }
+  }
+  assert {
+    condition     = aws_sesv2_email_identity.mail.email_identity == "fe3dr.com" && length(cloudflare_dns_record.dkim) == 3 && alltrue([for record in cloudflare_dns_record.dkim : !record.proxied && endswith(record.content, ".dkim.amazonses.com")])
+    error_message = "Use Fe3dr's own SES identity and three unproxied DKIM records."
   }
 }

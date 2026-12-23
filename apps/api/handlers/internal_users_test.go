@@ -450,3 +450,31 @@ func TestSignupSlackOutbox(t *testing.T) {
 		require.Contains(t, e.Payload, e.AggregateID)
 	}
 }
+
+func TestVerifiedSignupEmail(t *testing.T) {
+	t.Setenv("EMAIL_PROVIDER", "ses")
+	t.Setenv("SLACK_SIGNUP_WEBHOOK", "")
+	db := setupDB(t)
+	require.NoError(t, db.Exec(`CREATE TABLE outbox_events (id TEXT PRIMARY KEY, subject TEXT, msg_id TEXT UNIQUE, aggregate_type TEXT, aggregate_id TEXT, payload TEXT,status TEXT,attempts INTEGER,last_error TEXT,next_retry_at DATETIME,created_at DATETIME,updated_at DATETIME,published_at DATETIME)`).Error)
+	h := NewInternalUsersHandler(db)
+	for pool, role := range map[string]string{"customer": "customer", "business": "chef", "internal": "admin", "delivery": "delivery"} {
+		req := UpsertUserRequest{Provider: "cognito:" + pool, Subject: "one", Email: "alice@example.com", Name: "Alice Private", EmailVerified: true, AuthPool: pool, Role: role}
+		for _, sub := range []string{"one", "one", "two"} {
+			req.Subject = sub
+			w := postUpsert(t, h, req)
+			require.Equal(t, 200, w.Code, w.Body.String())
+		}
+		req.Subject = "unverified"
+		req.Email = "other@example.com"
+		req.EmailVerified = false
+		require.Equal(t, 200, postUpsert(t, h, req).Code)
+	}
+	var events []models.OutboxEvent
+	require.NoError(t, db.Find(&events).Error)
+	require.Len(t, events, 3)
+	for _, e := range events {
+		require.Equal(t, "email.signup", e.Subject)
+		require.NotContains(t, e.Payload, "alice")
+		require.NotContains(t, e.Payload, "Private")
+	}
+}

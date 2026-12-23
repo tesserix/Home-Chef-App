@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -26,9 +27,7 @@ func maskEmail(e string) string {
 	return e[:1] + "***@" + e[at+1:]
 }
 
-// EmailService handles sending transactional emails. The provider chain is
-// built in InitEmailService. Resend is the only provider — it is the only one
-// our sending domain is DKIM/SPF-authenticated for.
+// EmailService handles transactional mail.
 type EmailService struct {
 	mailer Mailer
 }
@@ -53,26 +52,18 @@ func GetEmailService() *EmailService {
 	return emailService
 }
 
-// InitEmailService initialises the email service from config.
-//
-// Resend is the ONLY provider. Our sending domain is authenticated for it and
-// nothing else: tesserix.app publishes the resend/s1/s2 DKIM selectors, and its
-// SPF covers postal, SES and Cloudflare — there is no sendgrid.net include and
-// no SendGrid DKIM selector.
-//
-// Mail sent through any other provider from noreply@fe3dr.com therefore
-// fails SPF, fails DKIM, and so fails DMARC alignment — which lands it in spam.
-// A fallback that silently degrades deliverability is worse than no fallback,
-// because the failure is invisible: the send "succeeds" and the mail is never
-// read. If a second provider is ever wanted, authenticate the domain for it
-// FIRST (SPF include + DKIM selector in DNS), then wire it here.
-//
-// With no key, emails are skipped and logged.
 func InitEmailService() {
 	svc := GetEmailService()
 	cfg := config.AppConfig
 
 	switch {
+	case os.Getenv("EMAIL_PROVIDER") == "ses":
+		m, err := newSESMailer(cfg.FromEmail, cfg.FromName)
+		if err != nil {
+			log.Fatal(err)
+		}
+		svc.mailer = m
+		log.Println("Email service initialised (SES)")
 	case cfg.ResendAPIKey != "":
 		svc.mailer = NewResendMailer(cfg.ResendAPIKey, cfg.FromEmail, cfg.FromName)
 		log.Printf("Email service initialised (Resend, from %s)", cfg.FromEmail)
@@ -81,8 +72,6 @@ func InitEmailService() {
 	}
 }
 
-// send dispatches an email via the configured provider chain.
-// Returns nil immediately if no API key is configured.
 // Send dispatches a raw HTML email. Exported wrapper around send for generic
 // senders such as the Temporal notification activity (see services/temporal_notify.go).
 func (s *EmailService) Send(to, subject, htmlBody string) error {
@@ -91,7 +80,7 @@ func (s *EmailService) Send(to, subject, htmlBody string) error {
 
 func (s *EmailService) send(to, subject, htmlBody string) error {
 	if s.mailer == nil {
-		log.Printf("Email skipped (no API key): to=%s subject=%s", maskEmail(to), subject)
+		log.Printf("Email skipped (no provider): to=%s subject=%s", maskEmail(to), subject)
 		return nil
 	}
 
@@ -141,13 +130,10 @@ func (s *EmailService) SendChefVerificationApproved(to, chefName string) error {
 }
 
 // SendOrderInvoice emails the customer a copy of their GST tax
-// invoice as a PDF attachment after delivery. Goes through the same
-// provider chain as every other send, so the attachment fails over
-// from SendGrid to Resend too. A missing API key no-ops cleanly like
-// every other send helper.
+// invoice as a PDF attachment using the configured transactional provider.
 func (s *EmailService) SendOrderInvoice(to, firstName, orderNumber string, pdfBytes []byte, filename string) error {
 	if s.mailer == nil {
-		log.Printf("Email skipped (no API key): to=%s subject=invoice %s", maskEmail(to), orderNumber)
+		log.Printf("Email skipped (no provider): to=%s subject=invoice %s", maskEmail(to), orderNumber)
 		return nil
 	}
 	name := firstName

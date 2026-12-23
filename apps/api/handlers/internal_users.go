@@ -220,6 +220,9 @@ func (h *InternalUsersHandler) Upsert(c *gin.Context) {
 				if err := NewInternalUsersHandler(tx).linkIdentity(u.ID, req, now); err != nil {
 					return err
 				}
+				if err := services.EnqueueSignupEmail(tx, u, req.EmailVerified); err != nil {
+					return err
+				}
 				return services.EnqueueSignup(tx, u)
 			}); err != nil {
 				c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
