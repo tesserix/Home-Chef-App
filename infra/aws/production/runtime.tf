@@ -41,7 +41,7 @@ locals {
   account = "838547582458"
   hosts   = keys(local.sites)
   images = {
-    api      = "sha256:b94af57a4ba8cf93ab064959798ffcbbaebcc4df10a71a4bf693d2a4b79db0a1"
+    api      = "sha256:0e360751dd3f47505561e065f94b301abc7bf4ea60d4cdd501cabc9bf557af28"
     auth-bff = "sha256:833a14d107efdd5f6c7c0a23a082b8be0a3408bbec61e7401772449ac96084de"
   }
   signup_parameter_arn = "arn:aws:ssm:ap-south-1:838547582458:parameter/fe3dr/production/slack/signup-webhook"
@@ -80,6 +80,9 @@ resource "aws_ecs_task_definition" "application" {
       name              = "api", image = "${aws_ecr_repository.images["api"].repository_url}@${local.images["api"]}", essential = true,
       memoryReservation = 512, portMappings = [{ containerPort = 8000 }], logConfiguration = local.log_configuration,
       environment = [for key, value in {
+        EMAIL_PROVIDER              = "ses"
+        FROM_EMAIL                  = "noreply@${local.domain}"
+        FROM_NAME                   = "Fe3dr"
         SUPER_ADMIN_EMAILS          = "samyak.rout@gmail.com"
         OTEL_EXPORTER_OTLP_ENDPOINT = "",
         PUBLIC_API_BASE_URL         = "https://api.${local.domain}", VENDOR_PORTAL_BASE_URL = "https://vendors.${local.domain}", DELIVERY_PORTAL_BASE_URL = "https://delivery.${local.domain}",

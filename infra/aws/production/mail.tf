@@ -5,6 +5,7 @@ resource "aws_sesv2_configuration_set" "transactional" {
 }
 
 resource "aws_sesv2_email_identity" "mail" {
+  dkim_signing_attributes { next_signing_key_length = "RSA_2048_BIT" }
   email_identity         = local.domain
   configuration_set_name = aws_sesv2_configuration_set.transactional.configuration_set_name
 }
