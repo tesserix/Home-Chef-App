@@ -27,7 +27,7 @@ import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
 import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
 import { customerColors } from '@homechef/mobile-shared/theme';
 import { DialogProvider, ToastProvider } from '@homechef/mobile-shared/ui';
-import { isGuestBrowsable } from '../lib/guest-routes';
+import { customerRedirect } from '../lib/customer-route';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -62,21 +62,13 @@ export default function RootLayout() {
     'Inter-SemiBold': Inter_600SemiBold,
   });
 
-  const { isAuthenticated, isLoading, onboardingComplete, hydrateFromStorage } =
+  const { isAuthenticated, isLoading, accessToken, onboardingComplete, hydrateFromStorage } =
     useAuthStore();
   const setOnboardingComplete = useAuthStore((s) => s.setOnboardingComplete);
-  // Which route group is on screen. The auth gate below uses it to leave the
-  // sign-in screen alone once someone has deliberately opened it, and to avoid
-  // re-replacing browse with itself.
   const segments = useSegments();
-  const inAuthGroup = segments[0] === '(auth)';
-  const inTabsGroup = segments[0] === '(tabs)';
-  const inOnboardingGroup = segments[0] === '(onboarding)';
-  // Whether we've reconciled onboarding state with the SERVER for this session.
-  // The local `onboardingComplete` flag is device-only and is cleared on logout,
-  // so on re-login we must ask the server before deciding — otherwise a returning
-  // user with a completed profile gets wrongly sent back through setup (#profile).
-  const [onboardingChecked, setOnboardingChecked] = useState(false);
+  // Never reuse a guest or previous sign-in's completed status check.
+  const [checkedSession, setCheckedSession] = useState<string | null>(null);
+  const pendingRedirect = useRef<string | null>(null);
 
   // Cleanup ref for push subscription teardown.
   const pushCleanupRef = useRef<(() => void) | null>(null);
@@ -249,102 +241,48 @@ export default function RootLayout() {
   // instead of forcing them through the wizard again and losing their details.
   useEffect(() => {
     let cancelled = false;
-    if (isLoading || !isAuthenticated || onboardingComplete) {
-      setOnboardingChecked(true);
+    if (isLoading || !isAuthenticated || !accessToken || onboardingComplete) {
+      setCheckedSession(null);
       return;
     }
-    setOnboardingChecked(false);
+    const current = () => !cancelled && useAuthStore.getState().accessToken === accessToken;
     api
       .get<{ onboardingCompleted?: boolean }>('/v1/customer/onboarding/status')
-      .then((r) => {
-        if (cancelled) return;
+      .then(async (r) => {
+        if (!current()) return;
         if (r.data?.onboardingCompleted) {
-          // Server says they're set up — restore the local flag; the gate below
-          // then routes them straight to the app.
-          setOnboardingComplete(true);
+          await setOnboardingComplete(true);
+        } else {
+          setCheckedSession(accessToken);
         }
       })
       .catch((err: unknown) => {
-        if (cancelled) return;
-        // A 401 that survived the api client's silent-refresh means the stored
-        // identity is dead (a stale token left in the Keychain, or a session the
-        // BFF no longer honors). Fail CLOSED: sign out so the gate routes to
-        // login — instead of dropping the user into the setup wizard with a
-        // broken session they can't finish (every onboarding write 401s too).
-        const status = (err as { response?: { status?: number } } | null)
-          ?.response?.status;
+        if (!current()) return;
+        const status = (err as { response?: { status?: number } } | null)?.response?.status;
         if (status === 401) {
           void useAuthStore.getState().logout();
           return;
         }
-        // Transient (network / 5xx): fall through to the wizard rather than
-        // block the user — they can still finish (the server upserts idempotently).
-      })
-      .finally(() => {
-        if (!cancelled) setOnboardingChecked(true);
+        // Preserve the existing offline fallback to the editable wizard.
+        setCheckedSession(accessToken);
       });
     return () => {
       cancelled = true;
     };
-  }, [isAuthenticated, isLoading, onboardingComplete, setOnboardingComplete]);
+  }, [accessToken, isAuthenticated, isLoading, onboardingComplete, setOnboardingComplete]);
 
   useEffect(() => {
-    // Fonts gate whether the Stack below is even mounted (see the early
-    // return a few lines down) — router.replace() before that happens throws
-    // an expo-router "Attempted to navigate before mounting" error. Bail
-    // until fonts resolve so this effect never fires ahead of the Stack.
-    if (!fontsLoaded) return;
-    if (isLoading) return;
-    if (!isAuthenticated) {
-      // Browse is the front door, the way it is on Uber Eats or Airbnb. App
-      // Review 5.1.1(iv) says an account may only be required for features that
-      // genuinely need one — browsing kitchens, their open/closed state and
-      // their menus does not, so nobody is asked to sign in to look around. The
-      // account gate lives on the actions that cannot work without one: paying,
-      // order history, wallet, saved chefs (see hooks/useRequireAccount.ts).
-      //
-      // This used to send a first-time visitor to /(auth)/login and only let
-      // them browse if they found the "Browse without an account" link — a login
-      // wall on the front door, which is exactly what the comment above it said
-      // the app didn't do.
-      // Nothing is written to storage here. An earlier cut called setGuest(true)
-      // on this path; the write is async, so any pass that re-read the flag
-      // before it landed saw "not a guest", set it again, and the header
-      // flickered between the two treatments. Being signed out is already the
-      // whole condition — see useIsGuest.
-      //
-      // Redirect only when they are somewhere that isn't browse. Replacing
-      // unconditionally re-ran on every pass and remounted the tabs underneath
-      // the customer, which is the other half of what made the screen flicker.
-      if (!inAuthGroup && !inTabsGroup && !isGuestBrowsable(segments as string[])) {
-        router.replace('/(tabs)');
-      }
-    } else if (!onboardingComplete) {
-      // Wait for the server reconciliation before deciding, so we never flash the
-      // setup wizard at a returning user whose profile is already complete.
-      if (!onboardingChecked) return;
-      if (!inOnboardingGroup) router.replace('/(onboarding)/user-info');
-    } else if (inAuthGroup || inOnboardingGroup) {
-      // Signed in and set up: the only reason to move them is that they are
-      // still sitting on sign-in or setup, which they have now finished.
-      //
-      // This branch MUST NOT fire for any other route. The effect re-runs
-      // whenever the route group changes, so replacing unconditionally would
-      // bounce a signed-in customer back to the tabs the instant they opened
-      // the cart, checkout or an order — the screen would appear and vanish.
-      router.replace('/(tabs)');
-    }
-  }, [
-    fontsLoaded,
-    isAuthenticated,
-    isLoading,
-    inAuthGroup,
-    inTabsGroup,
-    inOnboardingGroup,
-    onboardingComplete,
-    onboardingChecked,
-    segments,
-  ]);
+    if (!fontsLoaded || isLoading) return;
+    const target = customerRedirect(segments as string[], {
+      authenticated: isAuthenticated,
+      completed: onboardingComplete,
+      checked: !!accessToken && checkedSession === accessToken,
+    });
+    // Expo Router may emit multiple renders before a replace is committed.
+    if (target === pendingRedirect.current) return;
+    pendingRedirect.current = target;
+    if (target) router.replace(target);
+  }, [fontsLoaded, isLoading, isAuthenticated, accessToken, checkedSession, onboardingComplete, segments]);
 
   // Fonts must resolve BEFORE the tree mounts. The previous approach rendered
   // the whole app under an opaque overlay while fonts loaded — every Text was
