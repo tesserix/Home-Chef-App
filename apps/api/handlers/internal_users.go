@@ -145,7 +145,7 @@ func (h *InternalUsersHandler) Upsert(c *gin.Context) {
 			return
 		}
 		_ = h.DB.Model(&models.UserIdentity{}).Where("id = ?", ident.ID).
-			UpdateColumn("last_login_at", now).Error
+			Updates(map[string]any{"last_login_at": now, "email": req.identityEmail()}).Error
 	case errors.Is(identErr, gorm.ErrRecordNotFound):
 		linked := false
 		// Legacy rows predate user_identities — match GIP logins on the old
@@ -269,7 +269,7 @@ func (h *InternalUsersHandler) linkIdentity(userID uuid.UUID, req UpsertUserRequ
 		UserID:      userID,
 		Provider:    req.Provider,
 		Subject:     req.Subject,
-		Email:       strings.ToLower(req.Email),
+		Email:       req.identityEmail(),
 		LastLoginAt: &now,
 	}).Error
 }
@@ -345,4 +345,12 @@ func splitName(full string) (first, last string) {
 		last = strings.TrimSpace(parts[1])
 	}
 	return
+}
+
+// Never persist an unverified Cognito email as proof of address ownership.
+func (req UpsertUserRequest) identityEmail() string {
+	if strings.HasPrefix(req.Provider, "cognito:") && !req.EmailVerified {
+		return ""
+	}
+	return strings.ToLower(strings.TrimSpace(req.Email))
 }

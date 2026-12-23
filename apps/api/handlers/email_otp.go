@@ -14,7 +14,7 @@ import (
 	"github.com/homechef/api/services"
 )
 
-// EnsureLoginEmailVerified requires the user's account email to be OTP-verified
+// EnsureLoginEmailVerified requires the user's account email to be verified
 // before onboarding can complete. No-op when the feature flag is off. Writes the
 // response and returns false when the email is unverified. Used by onboarding
 // flows (customer, delivery) where the email is the account email, not re-typed.
@@ -32,7 +32,7 @@ func EnsureLoginEmailVerified(c *gin.Context, userID uuid.UUID) bool {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Your account email is invalid. Please contact support.", "field": "email"})
 		return false
 	}
-	if !services.IsEmailOTPVerified(c.Request.Context(), userID.String(), email) {
+	if !verifiedSignIn(database.DB, user, email) && !services.IsEmailOTPVerified(c.Request.Context(), userID.String(), email) {
 		c.JSON(http.StatusPreconditionRequired, gin.H{"error": "Please verify your email with the 6-digit code we sent before continuing.", "field": "email"})
 		return false
 	}

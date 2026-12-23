@@ -41,7 +41,7 @@ resource "aws_cognito_identity_provider" "google" {
       provider_details["attributes_url"],
     ]
   }
-  attribute_mapping = { email = "email", email_verified = "email_verified", name = "name", username = "sub" }
+  attribute_mapping = { email = "email", email_verified = "email_verified", name = "name", picture = "picture", username = "sub" }
 }
 
 resource "aws_cognito_identity_provider" "apple" {
