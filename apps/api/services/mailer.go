@@ -2,14 +2,7 @@ package services
 
 import "context"
 
-// Mailer dispatches a single rendered email. Implementations:
-//   - SendGridMailer — production primary (SendGrid v3 API)
-//   - ResendMailer   — always-on fallback (Resend API)
-//   - FallbackMailer — chains primary → fallback
-//
-// EmailService depends on this interface, not on a concrete provider, so
-// InitEmailService can swap or chain providers without touching the
-// template methods.
+// Mailer sends transactional email through the configured provider.
 type Mailer interface {
 	Send(ctx context.Context, to, subject, htmlBody string) error
 	// SendWithAttachment is Send plus a single file attachment (e.g. the
