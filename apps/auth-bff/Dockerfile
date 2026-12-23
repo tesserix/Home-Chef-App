@@ -6,18 +6,8 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -o /out/auth-bff ./cmd/server
 
-FROM alpine:3.23
-# Upgrade to the current patched package set before adding runtime deps. The
-# stock alpine tag lags the security feed, so `apk add` alone shipped vulnerable
-# openssl/musl/etc. and tripped the Trivy CRITICAL/HIGH gate. `--available`
-# re-evaluates against the freshly-pulled index.
-# The version floors double as cache-busters: an identical RUN line gets its
-# layer from the registry cache, whose apk index predates the openssl fix
-# (CVE-2026-14456 needed 3.5.8-r0 while the cached layer served 3.5.7-r0).
-RUN apk update \
-    && apk upgrade --no-cache --available \
-    && apk add --no-cache ca-certificates 'libssl3>=3.5.8-r0' 'libcrypto3>=3.5.8-r0' \
-    && rm -rf /var/cache/apk/*
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+RUN apk upgrade --no-cache --available && apk add --no-cache ca-certificates
 COPY --from=build /out/auth-bff /usr/local/bin/auth-bff
 COPY homechef-products.yaml /etc/auth-bff/homechef-products.yaml
 EXPOSE 8080

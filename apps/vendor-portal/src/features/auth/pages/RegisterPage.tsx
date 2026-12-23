@@ -12,7 +12,7 @@ const BENEFITS = [
   { title: 'Weekly payouts', desc: 'Get paid directly to your bank account' },
 ];
 
-// Account creation happens on the hosted Zitadel registration page; this page
+// Account creation happens on the hosted Cognito registration page; this page
 // is the branded doorway. After the callback, AuthProvider's onboarding check
 // routes a brand-new chef into /onboarding automatically.
 export default function RegisterPage() {
@@ -108,12 +108,11 @@ export default function RegisterPage() {
               onClick={() => void register()}
               className="justify-center rounded-xl"
             >
-              Continue to sign up
+              Continue with Google
               <ArrowRight aria-hidden="true" className="ml-2 h-4 w-4" />
             </Button>
             <p className="text-center text-sm text-muted-foreground">
-              You'll create your account securely on our account page — email,
-              Google and Apple all work there. Kitchen details come next, in
+              Use the Google account you want to connect to Fe3dr. Kitchen details come next, in
               onboarding.
             </p>
           </motion.div>

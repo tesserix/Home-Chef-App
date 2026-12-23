@@ -10,19 +10,19 @@ import (
 )
 
 type Config struct {
-	Env                 string
-	HTTPPort            string
-	ProductsConfigPath  string
-	OIDCProvider        string
-	ZitadelIssuer       string
-	ZitadelProjectID    string
-	SessionEncryptKey   []byte
-	SessionMaxAge       time.Duration
-	SessionCookieDomain string
-	BFFInternalHMACKey  []byte
-	APIBaseURL          string
-	AuditEndpoint       string
-	AdminAllowedEmails  string
+	Env                    string
+	HTTPPort               string
+	ProductsConfigPath     string
+	CognitoIssuer          string
+	CognitoClientID        string
+	CognitoAndroidClientID string
+	SessionEncryptKey      []byte
+	SessionMaxAge          time.Duration
+	SessionCookieDomain    string
+	BFFInternalHMACKey     []byte
+	APIBaseURL             string
+	AuditEndpoint          string
+	AdminAllowedEmails     string
 
 	// Observability. TraceProjectID is the GCP project Cloud Trace spans are
 	// written to — set GCP_PROJECT_ID to the GKE project (e.g. tesseracthub-480811)
@@ -35,22 +35,22 @@ type Config struct {
 
 func Load() (*Config, error) {
 	c := &Config{
-		Env:                 os.Getenv("ENV"),
-		HTTPPort:            getOrDefault("HTTP_PORT", "8080"),
-		ProductsConfigPath:  os.Getenv("PRODUCTS_CONFIG_PATH"),
-		OIDCProvider:        getOrDefault("OIDC_PROVIDER", "zitadel"),
-		ZitadelIssuer:       getOrDefault("ZITADEL_ISSUER", "https://auth.tesserix.app"),
-		ZitadelProjectID:    os.Getenv("ZITADEL_PROJECT_ID"),
-		SessionCookieDomain: os.Getenv("SESSION_COOKIE_DOMAIN"),
-		APIBaseURL:          os.Getenv("API_BASE_URL"),
-		AuditEndpoint:       os.Getenv("AUDIT_ENDPOINT"),
-		AdminAllowedEmails:  os.Getenv("HOMECHEF_ADMIN_ALLOWED_EMAILS"),
+		Env:                    os.Getenv("ENV"),
+		HTTPPort:               getOrDefault("HTTP_PORT", "8080"),
+		ProductsConfigPath:     os.Getenv("PRODUCTS_CONFIG_PATH"),
+		CognitoIssuer:          os.Getenv("COGNITO_ISSUER"),
+		CognitoClientID:        os.Getenv("COGNITO_CLIENT_ID"),
+		CognitoAndroidClientID: os.Getenv("COGNITO_ANDROID_CLIENT_ID"),
+		SessionCookieDomain:    os.Getenv("SESSION_COOKIE_DOMAIN"),
+		APIBaseURL:             os.Getenv("API_BASE_URL"),
+		AuditEndpoint:          os.Getenv("AUDIT_ENDPOINT"),
+		AdminAllowedEmails:     os.Getenv("HOMECHEF_ADMIN_ALLOWED_EMAILS"),
 	}
-	if c.OIDCProvider != "zitadel" && c.OIDCProvider != "cognito" {
-		return nil, errors.New("OIDC_PROVIDER must be zitadel or cognito")
+	if c.CognitoIssuer == "" {
+		return nil, errors.New("COGNITO_ISSUER required")
 	}
-	if c.ZitadelProjectID == "" {
-		return nil, errors.New("ZITADEL_PROJECT_ID required")
+	if c.CognitoClientID == "" {
+		return nil, errors.New("COGNITO_CLIENT_ID required")
 	}
 	if c.ProductsConfigPath == "" {
 		return nil, errors.New("PRODUCTS_CONFIG_PATH required")

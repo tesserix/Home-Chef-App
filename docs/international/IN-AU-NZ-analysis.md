@@ -109,7 +109,7 @@ Inventory before a regional deployment decision:
 
 | Data class | Evidence and decision needed |
 | --- | --- |
-| Identity, sessions and MFA | Zitadel/auth BFF, Firebase, SMS/email vendors, session/cache regions, support access and retention |
+| Identity, sessions and MFA | AWS Cognito/auth BFF, Firebase, SMS/email vendors, session/cache regions, support access and retention |
 | User/kitchen/order data | Primary DB physical region, replicas, backups/PITR, exports and restore target; row-level market and tenant access |
 | Images, food licences, identity uploads | Bucket location, CDN/cache origins, signed URLs, retention and deletion; avoid duplicating Stripe KYC documents |
 | Payment metadata | Stripe/Cashfree account and processing terms, references and amounts retained locally; no card PAN/CVC storage |

@@ -20,7 +20,7 @@ import (
 // apps/auth-bff on every successful sign-in via the HMAC-signed pathway and
 // verified by BFFAuth. Identities are keyed by (provider, subject) in the
 // user_identities table; a verified-email match links a new identity to an
-// existing user, which is what migrates GIP-era accounts to Zitadel seamlessly.
+// existing user, which is what migrates GIP-era accounts to Cognito seamlessly.
 type InternalUsersHandler struct {
 	DB *gorm.DB
 }
@@ -33,7 +33,7 @@ func NewInternalUsersHandler(db *gorm.DB) *InternalUsersHandler {
 
 // UpsertUserRequest mirrors the BFF's apiclient.UpsertUserRequest shape.
 type UpsertUserRequest struct {
-	// Provider + Subject identify the upstream identity ("zitadel" + OIDC sub).
+	// Provider + Subject identify the upstream identity ("cognito" + OIDC sub).
 	Provider string `json:"provider"`
 	Subject  string `json:"subject"`
 	// Legacy GIP shape — accepted during rollout so an older BFF build can
@@ -106,7 +106,7 @@ type UpsertUserResponse struct {
 //  2. legacy gip_uid column hit (provider "gip" only) → GIP-era row that
 //     predates the identities table; link an identity row to it.
 //  3. verified-email + same-pool match → same human on a new identity
-//     (the GIP→Zitadel migration path); link, never duplicate.
+//     (the GIP→Cognito migration path); link, never duplicate.
 //  4. otherwise → create user + identity.
 //
 // Errors: 400 on validation failures, 502 on any DB error (the BFF retries).
@@ -176,7 +176,7 @@ func (h *InternalUsersHandler) Upsert(c *gin.Context) {
 		}
 		if linked {
 			// Same human, new identity — keep the legacy GIP columns current
-			// only for legacy callers; Zitadel identities live in their own row.
+			// only for legacy callers; Cognito identities live in their own row.
 			if req.Provider == "gip" {
 				u.GIPUid = req.Subject
 				u.GIPTenantID = req.GIPTenantID
@@ -212,7 +212,16 @@ func (h *InternalUsersHandler) Upsert(c *gin.Context) {
 			if req.MarketingConsent {
 				u.MarketingConsentAt = &now
 			}
-			if err := h.DB.Create(&u).Error; err != nil {
+			// Keep the new identity and its one-time support notice atomic.
+			if err := h.DB.Transaction(func(tx *gorm.DB) error {
+				if err := tx.Create(&u).Error; err != nil {
+					return err
+				}
+				if err := NewInternalUsersHandler(tx).linkIdentity(u.ID, req, now); err != nil {
+					return err
+				}
+				return services.EnqueueSignup(tx, u)
+			}); err != nil {
 				c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
 				return
 			}
@@ -220,9 +229,11 @@ func (h *InternalUsersHandler) Upsert(c *gin.Context) {
 		}
 		// Hard-fail: without the identity row the next login would re-run the
 		// email link (fine when verified) or create a duplicate (502 forever).
-		if err := h.linkIdentity(u.ID, req, now); err != nil {
-			c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
-			return
+		if linked {
+			if err := h.linkIdentity(u.ID, req, now); err != nil {
+				c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
+				return
+			}
 		}
 	default:
 		c.JSON(http.StatusBadGateway, gin.H{"error": identErr.Error()})

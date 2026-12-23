@@ -35,7 +35,6 @@
     },
     "preview": {
       "distribution": "internal",
-      "channel": "preview",
       "ios": {
         "resourceClass": "m-medium"
       },
@@ -49,7 +48,6 @@
       "environment": "preview"
     },
     "production": {
-      "channel": "production",
       "ios": {
         "resourceClass": "m-medium"
       },
@@ -57,10 +55,13 @@
         "EXPO_PUBLIC_API_URL": "https://fe3dr.com/bff/api/v1",
         "EXPO_PUBLIC_BFF_URL": "https://fe3dr.com",
         "EXPO_PUBLIC_COGNITO_DOMAIN": "https://login.fe3dr.com",
-        "EXPO_PUBLIC_AUTH_POOL": "business"
+        "EXPO_PUBLIC_AUTH_POOL": "delivery",
+        "EXPO_PUBLIC_COGNITO_CLIENT_ID": "7qlstib6vkqmcbo76u7pjedlnl"
       },
       "node": "26.15.0",
-      "pnpm": "12.29.0"
+      "pnpm": "12.29.0",
+      "autoIncrement": true,
+      "environment": "production"
     },
     "preview-simulator": {
       "extends": "preview",
@@ -70,6 +71,11 @@
     }
   },
   "submit": {
-    "production": {}
+    "production": {
+      "ios": {
+        "appleTeamId": "2CRHRRYBPL",
+        "ascAppId": "6851175936"
+      }
+    }
   }
 }

@@ -21,8 +21,7 @@ The shared Cognito trigger distinguishes the existing application and docs clien
 IDs. `cognito_client_ids` pins these public IDs; client postconditions reject a
 mismatch. This avoids a Terraform pool/trigger/client dependency cycle. Signup,
 login and refresh enforce verified Google identity for both clients, applying
-the email allowlist only to docs. Missing/unknown clients fail closed. Other
-existing deployments retain their Zitadel configuration.
+the email allowlist only to docs. Missing/unknown clients fail closed. Production has a separate Cognito user pool and state.
 
 The Google client is stored at `/homechef/development/google-oauth` in Secrets
 Manager. `configure-google.py` retrieves its pinned version directly; credentials

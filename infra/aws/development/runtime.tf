@@ -86,7 +86,7 @@ resource "aws_ecs_task_definition" "application" {
       memoryReservation = 128, portMappings = [{ containerPort = 8081 }], logConfiguration = local.log_configuration,
       environment = [for key, value in {
         ENV                   = "development", HTTP_PORT = "8081", PRODUCTS_CONFIG_JSON = local.app_config, PRODUCTS_CONFIG_PATH = "/tmp/products.json",
-        ZITADEL_ISSUER        = local.issuer, ZITADEL_PROJECT_ID = aws_cognito_user_pool_client.app.id, OIDC_PROVIDER = "cognito", API_BASE_URL = "http://127.0.0.1:8000",
+        COGNITO_ISSUER        = local.issuer, COGNITO_CLIENT_ID = aws_cognito_user_pool_client.app.id, API_BASE_URL = "http://127.0.0.1:8000",
         SESSION_COOKIE_DOMAIN = ".${local.domain}", SESSION_MAX_AGE_HOURS = "1", HOMECHEF_ADMIN_ALLOWED_EMAILS = join(",", local.emails)
       } : { name = key, value = value }],
       secrets = [for field, env in { session_encrypt_key = "SESSION_ENCRYPT_KEY", bff_hmac_key = "BFF_INTERNAL_HMAC_KEY" } : { name = env, valueFrom = "${aws_secretsmanager_secret.runtime.arn}:${field}::" }]

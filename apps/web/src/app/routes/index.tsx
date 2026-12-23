@@ -64,7 +64,6 @@ const UserInfoPage = lazyWithRetry(() => import('@/features/onboarding/pages/Use
 // Auth pages
 const LoginPage = lazyWithRetry(() => import('@/features/auth/pages/LoginPage'));
 const RegisterPage = lazyWithRetry(() => import('@/features/auth/pages/RegisterPage'));
-const ForgotPasswordPage = lazyWithRetry(() => import('@/features/auth/pages/ForgotPasswordPage'));
 
 // Legal pages
 const TermsPage = lazyWithRetry(() => import('@/features/legal/pages/TermsPage'));
@@ -98,7 +97,6 @@ export function AppRoutes() {
         {/* Public routes */}
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
-        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
 
         {/* Customer onboarding (no MainLayout — standalone page) */}
         <Route

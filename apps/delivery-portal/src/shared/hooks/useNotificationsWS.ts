@@ -37,10 +37,10 @@ function getWSUrl(ticket: string): string {
  * the credential must ride in the query string; a 60s ticket is the narrow,
  * expiring stand-in for a session token that should never appear in a URL.
  */
-async function mintWSTicket(accessToken: string | null): Promise<string | null> {
+async function mintWSTicket(csrfToken: string | null): Promise<string | null> {
   try {
     const headers: Record<string, string> = {};
-    if (accessToken) headers['X-Auth-Token'] = accessToken;
+    if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
     const res = await fetch(`${BFF_URL}/api/v1/realtime/ws-ticket`, {
       method: 'POST',
       credentials: 'include',
@@ -54,9 +54,9 @@ async function mintWSTicket(accessToken: string | null): Promise<string | null> 
   }
 }
 
-async function readAccessToken(): Promise<string | null> {
+async function readCsrfToken(): Promise<string | null> {
   const { useAuthStore } = await import('@/app/store/auth-store');
-  return useAuthStore.getState().accessToken;
+  return useAuthStore.getState().csrfToken;
 }
 
 /**
@@ -73,9 +73,9 @@ export function useNotificationsWS(enabled = true) {
 
   const pollUnreadCount = useCallback(async () => {
     try {
-      const accessToken = await readAccessToken();
+      const csrfToken = await readCsrfToken();
       const headers: Record<string, string> = {};
-      if (accessToken) headers['X-Auth-Token'] = accessToken;
+      if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
       const res = await fetch(`${BFF_URL}/api/v1/notifications/unread-count`, {
         credentials: 'include',
         headers,
@@ -93,8 +93,8 @@ export function useNotificationsWS(enabled = true) {
     if (!enabled || wsRef.current?.readyState === WebSocket.OPEN) return;
 
     try {
-      const accessToken = await readAccessToken();
-      const ticket = await mintWSTicket(accessToken);
+      const csrfToken = await readCsrfToken();
+      const ticket = await mintWSTicket(csrfToken);
       // Signed out or the mint failed — stay on polling; the reconnect
       // schedule will try again.
       if (!ticket) return;

@@ -21,6 +21,7 @@ import (
 	"github.com/homechef/auth-bff/internal/apiproxy"
 	"github.com/homechef/auth-bff/internal/audit"
 	"github.com/homechef/auth-bff/internal/autologin"
+	"github.com/homechef/auth-bff/internal/cognito"
 	"github.com/homechef/auth-bff/internal/config"
 	"github.com/homechef/auth-bff/internal/headerproxy"
 	"github.com/homechef/auth-bff/internal/observability"
@@ -30,7 +31,6 @@ import (
 	"github.com/homechef/auth-bff/internal/ratelimit"
 	"github.com/homechef/auth-bff/internal/session"
 	"github.com/homechef/auth-bff/internal/tracing"
-	"github.com/homechef/auth-bff/internal/zitadel"
 )
 
 // serviceName identifies this service in OpenTelemetry resources, the gin OTel
@@ -76,14 +76,31 @@ func main() {
 		log.Fatalf("registry: %v", err)
 	}
 
-	verifier, err := zitadel.New(context.Background(), zitadel.Config{
-		Issuer:    cfg.ZitadelIssuer,
-		ProjectID: cfg.ZitadelProjectID,
+	verifier, err := cognito.New(context.Background(), cognito.Config{
+		Issuer:   cfg.CognitoIssuer,
+		ClientID: cfg.CognitoClientID, AndroidClientID: cfg.CognitoAndroidClientID,
 	})
 	if err != nil {
-		log.Fatalf("zitadel verifier: %v", err)
+		log.Fatalf("cognito verifier: %v", err)
 	}
 
+	seen := map[string]bool{cfg.CognitoClientID: true, cfg.CognitoAndroidClientID: true}
+	poolVerifier := func(id string) autologin.TokenVerifier {
+		if id == "" {
+			return nil
+		}
+		if seen[id] {
+			log.Fatal("mobile clients must be distinct across pools")
+		}
+		seen[id] = true
+		v, err := cognito.New(context.Background(), cognito.Config{Issuer: cfg.CognitoIssuer, ClientID: id})
+		if err != nil {
+			log.Fatalf("pool verifier: %v", err)
+		}
+		return v
+	}
+	admin := poolVerifier(os.Getenv("COGNITO_ADMIN_IOS_CLIENT_ID"))
+	vendor := poolVerifier(os.Getenv("COGNITO_VENDOR_IOS_CLIENT_ID"))
 	mgr, err := session.NewManager(session.Config{
 		EncryptKey: cfg.SessionEncryptKey,
 		MaxAge:     cfg.SessionMaxAge,
@@ -106,7 +123,7 @@ func main() {
 	})
 	api := apiclient.New(cfg.APIBaseURL, signer)
 
-	provider, oauthByApp, err := buildOAuthMaps(reg, cfg.ZitadelIssuer, cfg.ZitadelProjectID, cfg.OIDCProvider)
+	provider, oauthByApp, err := buildOAuthMaps(reg, cfg.CognitoIssuer)
 	if err != nil {
 		log.Fatalf("oauth build: %v", err)
 	}
@@ -127,7 +144,6 @@ func main() {
 	r.GET("/healthz", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"ok": true}) })
 
 	oidcH := &oidcpkg.Handlers{
-		ProviderName: cfg.OIDCProvider,
 		Registry:     reg,
 		OAuthByApp:   oauthByApp,
 		Provider:     provider,
@@ -145,8 +161,7 @@ func main() {
 	rateLimited.GET("/callback", oidcH.Callback)
 
 	autoH := autologin.NewHandler(&autologin.Deps{
-		ProviderName: cfg.OIDCProvider,
-		Verifier:     verifier, Sessions: mgr, Registry: reg, API: api,
+		Verifier: verifier, AdminVerifier: admin, VendorVerifier: vendor, DeliveryVerifier: poolVerifier(os.Getenv("COGNITO_DELIVERY_IOS_CLIENT_ID")), Sessions: mgr, Registry: reg, API: api,
 	})
 	rateLimited.POST("/auto-login", autoH.PostHandler())
 
@@ -188,19 +203,14 @@ func main() {
 	_ = srv.Shutdown(ctx)
 }
 
-// buildOAuthMaps discovers the Zitadel issuer once and constructs an
-// *oauth2.Config per app, keyed by app name. All apps share the public PKCE
-// client; only the redirect URL differs. The project-aud scope puts the
-// Zitadel project id in the token audience so apps/api-facing verifiers accept it.
-func buildOAuthMaps(reg *productregistry.Registry, issuer, projectID, providerType string) (*oidc.Provider, map[string]*oauth2.Config, error) {
+// Web apps share a public Cognito client with PKCE.
+func buildOAuthMaps(reg *productregistry.Registry, issuer string) (*oidc.Provider, map[string]*oauth2.Config, error) {
 	provider, err := oidc.NewProvider(context.Background(), issuer)
 	if err != nil {
 		return nil, nil, fmt.Errorf("oidc discovery for %s: %w", issuer, err)
 	}
 	endpoint := provider.Endpoint()
-	if providerType == "cognito" {
-		endpoint.AuthStyle = oauth2.AuthStyleInParams
-	}
+	endpoint.AuthStyle = oauth2.AuthStyleInParams
 	oauthByApp := make(map[string]*oauth2.Config)
 	for _, p := range reg.Products {
 		for _, a := range p.Apps {
@@ -208,7 +218,7 @@ func buildOAuthMaps(reg *productregistry.Registry, issuer, projectID, providerTy
 				ClientID:    a.OAuthClientID,
 				Endpoint:    endpoint,
 				RedirectURL: pickRedirectURL(a),
-				Scopes:      oauthScopes(projectID, providerType),
+				Scopes:      oauthScopes(),
 			}
 		}
 	}
@@ -234,14 +244,7 @@ func pickRedirectURL(a productregistry.App) string {
 	return ""
 }
 
-// Cognito supports standard OIDC scopes and does not understand Zitadel URNs.
-func oauthScopes(projectID, providerType string) []string {
-	scopes := []string{oidc.ScopeOpenID, "profile", "email"}
-	if providerType != "cognito" {
-		scopes = append(scopes, zitadel.ProjectAudScope(projectID))
-	}
-	return scopes
-}
+func oauthScopes() []string { return []string{oidc.ScopeOpenID, "profile", "email"} }
 
 func newRouter() *gin.Engine {
 	r := gin.New()

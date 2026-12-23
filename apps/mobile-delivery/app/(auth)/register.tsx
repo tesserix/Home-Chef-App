@@ -6,7 +6,7 @@ import { useAuthStore } from '../../store/auth-store';
 import { api } from '../../lib/api';
 
 const BFF_URL = process.env.EXPO_PUBLIC_BFF_URL ?? '';
-const AUTH_POOL = process.env.EXPO_PUBLIC_AUTH_POOL ?? 'business';
+const AUTH_POOL = process.env.EXPO_PUBLIC_AUTH_POOL ?? 'delivery';
 const COGNITO_CLIENT_ID = process.env.EXPO_PUBLIC_COGNITO_CLIENT_ID ?? '';
 
 /** Hosted sign-up: Cognito's registration screen owns names and credentials. */

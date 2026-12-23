@@ -13,7 +13,7 @@ const BENEFITS = [
   'Support local home chefs',
 ];
 
-// Account creation happens on the hosted Zitadel registration page; this page
+// Account creation happens on the hosted Cognito registration page; this page
 // captures the choices that belong to Fe3dr, not to the identity provider —
 // the DPDP §6 marketing opt-in and agreement to our terms — then hands off.
 // A pending ?ref=CODE referral is applied post-signup by the onboarding flow.
@@ -149,12 +149,11 @@ export default function RegisterPage() {
               onClick={handleContinue}
               className="w-full rounded-full"
             >
-              Continue to sign up
+              Continue with Google
               <ArrowRight aria-hidden="true" className="ml-2 h-4 w-4" />
             </Button>
             <p className="text-center text-sm text-ink-muted">
-              You'll create your account securely on our account page — email,
-              Google and Apple all work there.
+              Use the Google account you want to connect to Fe3dr.
             </p>
           </div>
         </div>

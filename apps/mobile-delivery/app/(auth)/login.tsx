@@ -7,7 +7,7 @@ import { api } from '../../lib/api';
 import type { AuthResponse } from '@homechef/mobile-shared/types';
 
 const BFF_URL = process.env.EXPO_PUBLIC_BFF_URL ?? '';
-const AUTH_POOL = process.env.EXPO_PUBLIC_AUTH_POOL ?? 'business';
+const AUTH_POOL = process.env.EXPO_PUBLIC_AUTH_POOL ?? 'delivery';
 const COGNITO_CLIENT_ID = process.env.EXPO_PUBLIC_COGNITO_CLIENT_ID ?? '';
 
 function bffToAuthResponse(body: {

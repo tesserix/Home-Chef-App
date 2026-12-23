@@ -1,12 +1,10 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router';
 import { motion } from 'framer-motion';
-import { Bell, Power, Lock, Trash2, Banknote, CheckCircle2, XCircle, Globe, ExternalLink } from 'lucide-react';
+import { Bell, Power, Trash2, Banknote, CheckCircle2, XCircle, Globe, ExternalLink } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { apiClient } from '@/shared/services/api-client';
-import { useAuth } from '@/app/providers/AuthProvider';
-import { sendPasswordReset } from '@/features/auth/services/auth-service';
 import { Button } from '@/shared/components/ui/Button';
 import { staggerContainer, fadeInUp } from '@/shared/utils/animations';
 
@@ -41,7 +39,6 @@ interface PayoutData {
 
 export default function SettingsPage() {
   const queryClient = useQueryClient();
-  const { user } = useAuth();
 
   const { data: settings, isLoading } = useQuery({
     queryKey: ['chef-settings'],
@@ -106,7 +103,6 @@ export default function SettingsPage() {
     onError: () => toast.error('Failed to save payout details'),
   });
 
-  const [sendingReset, setSendingReset] = useState(false);
 
   // Auto open/close by hours. Reads and writes the CHEF PROFILE rather than
   // /chef/settings — the pointer-based PUT /chef/profile touches only this field
@@ -451,61 +447,6 @@ export default function SettingsPage() {
           chefs in any country can get paid: a Stripe-onboarded chef is charged
           through Stripe at checkout, everyone else through Cashfree. */}
       <StripeConnectCard />
-
-      {/* Change Password — only for email/password accounts, not social logins */}
-      {(!localSettings.authProvider || localSettings.authProvider === 'email') ? (
-        <motion.div variants={fadeInUp} className="rounded-xl border border-mist bg-bone p-6">
-          <div className="flex items-center gap-3">
-            <Lock className="h-5 w-5 text-herb" />
-            <h2 className="text-lg font-semibold text-ink">Change Password</h2>
-          </div>
-          {/* Emails a reset link rather than taking a new password inline.
-              The inline form posted PUT /profile/password, which the API has
-              never had a route for — every submit failed with "check your
-              current password", pointing the chef at a problem that wasn't
-              theirs. The mobile vendor app routes its Change password row to
-              the same reset flow, so this now matches it. */}
-          <div className="mt-4 max-w-md space-y-4">
-            <p className="text-sm text-ink-soft">
-              We'll email you a link to set a new password. It expires in 15 minutes and
-              can only be used once.
-            </p>
-            <Button
-              size="sm"
-              disabled={sendingReset}
-              onClick={async () => {
-                setSendingReset(true);
-                try {
-                  await sendPasswordReset(user?.email ?? '');
-                  toast.success('Reset link sent — check your inbox.');
-                } catch (err: unknown) {
-                  toast.error(
-                    err instanceof Error
-                      ? err.message
-                      : "We couldn't send the reset email just now. Please try again in a few minutes.",
-                  );
-                } finally {
-                  setSendingReset(false);
-                }
-              }}
-            >
-              {sendingReset ? 'Sending…' : 'Email me a reset link'}
-            </Button>
-          </div>
-        </motion.div>
-      ) : (
-        <motion.div variants={fadeInUp} className="rounded-xl border border-mist bg-bone p-6">
-          <div className="flex items-center gap-3">
-            <Lock className="h-5 w-5 text-ink-muted" />
-            <h2 className="text-lg font-semibold text-ink">Change Password</h2>
-          </div>
-          <p className="mt-3 text-sm text-ink-muted">
-            Your account is linked to{' '}
-            <span className="font-medium capitalize">{localSettings.authProvider}</span> login.
-            Password management is handled by your social login provider.
-          </p>
-        </motion.div>
-      )}
 
       {/* Danger Zone */}
       <motion.div variants={fadeInUp} className="rounded-xl border border-paprika/30 bg-bone p-6">

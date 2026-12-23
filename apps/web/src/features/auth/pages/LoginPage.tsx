@@ -7,10 +7,7 @@ import { Button } from '@/shared/components/ui';
 import { fadeInLeft, fadeInRight } from '@/shared/utils/animations';
 import { redirectToLogin } from '@/features/auth/services/auth-service';
 
-// Sign-in now lives on the hosted Zitadel pages (email/password, Google,
-// Apple all in one place); this page is just the branded doorway. Keeping a
-// deliberate click here — rather than auto-redirecting — avoids a loop when
-// the callback bounces back with ?error=….
+// Start the hosted flow only after an explicit click.
 export default function LoginPage() {
   const { isAuthenticated, isLoading } = useAuth();
   const navigate = useNavigate();
@@ -107,18 +104,10 @@ export default function LoginPage() {
               onClick={startLogin}
               className="w-full rounded-full"
             >
-              Sign in
+              Continue with Google
               <ArrowRight aria-hidden="true" className="ml-2 h-4 w-4" />
             </Button>
-            <p className="text-center text-sm text-ink-muted">
-              You'll sign in securely on our account page — email, Google and
-              Apple all work there.
-            </p>
-            <p className="text-center text-sm">
-              <Link to="/forgot-password" className="font-medium text-herb hover:text-herb">
-                Forgot password?
-              </Link>
-            </p>
+
           </motion.div>
         </div>
       </motion.div>

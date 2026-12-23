@@ -90,3 +90,15 @@ test('Admin does not request an update runtime without expo-updates', () => {
     for (const profile of Object.values(profiles)) assert.equal(profile.channel, undefined);
   }
 });
+
+test('Delivery uses an isolated production Cognito client and delivery callback', () => {
+  const config = JSON.parse(readFileSync(new URL('../../../apps/mobile-delivery/eas.json', import.meta.url)));
+  const app = JSON.parse(readFileSync(new URL('../../../apps/mobile-delivery/app.json', import.meta.url))).expo;
+  const {env} = config.build.production;
+  assert.equal(env.EXPO_PUBLIC_AUTH_POOL, 'delivery');
+  assert.equal(env.EXPO_PUBLIC_COGNITO_CLIENT_ID, '7qlstib6vkqmcbo76u7pjedlnl');
+  assert.equal(env.EXPO_PUBLIC_COGNITO_DOMAIN, 'https://login.fe3dr.com');
+  assert.equal(app.scheme, 'homechef-delivery');
+  assert.equal(app.ios.usesAppleSignIn, true);
+  assert.equal(config.submit.production.ios.ascAppId, '6851175936'); assert.equal(config.build.production.autoIncrement, true);
+});

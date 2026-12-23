@@ -13,7 +13,7 @@ import (
 )
 
 type UpsertUserRequest struct {
-	// Provider + Subject identify the upstream identity ("zitadel" + OIDC sub).
+	// Provider + Subject identify the upstream identity ("cognito" + OIDC sub).
 	// apps/api links them to a local user via the user_identities table.
 	Provider string `json:"provider"`
 	Subject  string `json:"subject"`
