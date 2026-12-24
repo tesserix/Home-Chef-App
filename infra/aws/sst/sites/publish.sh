@@ -13,7 +13,8 @@ for site in web vendor-portal delivery-portal; do
     vendor-portal) host=vendors.fe3dr.com ;;
     delivery-portal) host=delivery.fe3dr.com ;;
   esac
-  (cd "apps/$site"; VITE_MOCK_MODE=false VITE_BFF_URL='' VITE_API_URL=/api/v1 pnpm build)
+  posthog=(); if [[ $site == web ]]; then posthog=(VITE_POSTHOG_KEY=phc_r5ckz2krfR22o73Bq842LHGn9gXLoAMdyFBdNLPqUp9Z VITE_POSTHOG_ENVIRONMENT=production); fi
+  (cd "apps/$site"; env "${posthog[@]+"${posthog[@]}"}" VITE_MOCK_MODE=false VITE_BFF_URL='' VITE_API_URL=/api/v1 pnpm build)
   src="apps/$site/dist"
   dest="s3://$bucket/$host"
   test -s "$src/index.html"

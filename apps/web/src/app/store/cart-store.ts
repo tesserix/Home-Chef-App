@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
+import { capture } from '@/lib/posthog';
 import type { MenuItem, Chef, SelectedModifier, BakeryLineInput } from '@/shared/types';
 
 export interface CartItem {
@@ -109,6 +110,8 @@ export const useCartStore = create<CartStore>()(
           // This will be handled by the UI
           throw new Error('DIFFERENT_CHEF');
         }
+
+        capture('cart_item_added', { chef_id: item.chefId, quantity });
 
         // Merge by line key so the same dish with different add-ons is a
         // distinct line (#232).

@@ -24,7 +24,7 @@ import {
  * before launch.
  */
 export default function PrivacyPolicyPage() {
-  const lastUpdated = '13 May 2026';
+  const lastUpdated = '24 December 2026';
   const readingTime = '14 min read';
 
   return (
@@ -309,9 +309,9 @@ export default function PrivacyPolicyPage() {
                     <td className="px-4 py-3 align-top">Send push notifications about your order</td>
                   </tr>
                   <tr>
-                    <td className="px-4 py-3 align-top font-medium">OpenPanel / PostHog</td>
-                    <td className="px-4 py-3 align-top">Anonymised event data (pages, taps, crashes)</td>
-                    <td className="px-4 py-3 align-top">Analyse how the app is used. Disabled if you opt out of analytics.</td>
+                    <td className="px-4 py-3 align-top font-medium">OpenPanel / PostHog (EU)</td>
+                    <td className="px-4 py-3 align-top">Account ID, pages viewed, actions, order and payment amounts, errors</td>
+                    <td className="px-4 py-3 align-top">Analyse how the service is used. Device and browser tracking stops if you opt out of analytics.</td>
                   </tr>
                   <tr>
                     <td className="px-4 py-3 align-top font-medium">Government, courts, regulators</td>

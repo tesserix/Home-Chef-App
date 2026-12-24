@@ -6,7 +6,8 @@ stage=$(mktemp -d)
 trap 'find "$stage" -depth -delete' EXIT
 cp "$here/Dockerfile" "$here/nginx.conf" "$stage/"
 for site in web vendor-portal delivery-portal; do
-  (cd "apps/$site"; VITE_MOCK_MODE=false VITE_BFF_URL='' VITE_API_URL=/api/v1 pnpm build)
+  posthog=(); if [[ $site == web ]]; then posthog=(VITE_POSTHOG_KEY=phc_r5ckz2krfR22o73Bq842LHGn9gXLoAMdyFBdNLPqUp9Z VITE_POSTHOG_ENVIRONMENT=production); fi
+  (cd "apps/$site"; env "${posthog[@]+"${posthog[@]}"}" VITE_MOCK_MODE=false VITE_BFF_URL='' VITE_API_URL=/api/v1 pnpm build)
   test -s "apps/$site/dist/index.html"
   cp -R "apps/$site/dist" "$stage/$site"
 done
