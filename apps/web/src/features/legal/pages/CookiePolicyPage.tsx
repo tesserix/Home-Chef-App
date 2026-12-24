@@ -324,7 +324,8 @@ export default function CookiePolicyPage() {
                 it links events to your account ID, not your name or email.
                 Our servers also record order and payment events against that
                 account ID. We don&apos;t record your screen, and we strip
-                query strings from page addresses.
+                query strings from page addresses. Our vendor and delivery
+                portals do the same, and ask you separately.
               </p>
 
               <h3 className="mt-6 font-display text-lg font-semibold text-ink">
