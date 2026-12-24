@@ -22,6 +22,10 @@ on:
         description: Submit the completed build to the configured store
         type: boolean
         default: false
+      vendor_ios_fallback:
+        description: Use GitHub macos-26 for vendor iOS only when Xcode 27 runners are unavailable
+        type: boolean
+        default: false
       builder:
         description: Preview builder (production always runs on GitHub)
         type: choice
@@ -43,13 +47,20 @@ jobs:
       matrix:
         app: ${{ inputs.app == 'all' && fromJSON(inputs.profile == 'production' && '["customer","vendor","admin"]' || '["customer","vendor","delivery","admin"]') || fromJSON(format('["{0}"]', inputs.app)) }}
         platform: ${{ inputs.profile == 'production' && inputs.platform == 'all' && fromJSON('["ios","android"]') || fromJSON(format('["{0}"]', inputs.platform)) }}
-    runs-on: ${{ inputs.profile == 'production' && matrix.platform == 'ios' && 'xcode-27' || inputs.profile != 'production' && inputs.builder == 'github-ios-simulator' && 'macos-latest' || 'ubuntu-latest' }}
+    runs-on: ${{ inputs.vendor_ios_fallback && inputs.app == 'vendor' && inputs.platform == 'ios' && inputs.profile == 'production' && 'macos-26' || inputs.profile == 'production' && matrix.platform == 'ios' && 'xcode-27' || inputs.profile != 'production' && inputs.builder == 'github-ios-simulator' && 'macos-latest' || 'ubuntu-latest' }}
     timeout-minutes: 120
+    env:
+      EXPECTED_IOS_SDK: ${{ inputs.vendor_ios_fallback && inputs.app == 'vendor' && inputs.platform == 'ios' && inputs.profile == 'production' && '26' || '27' }}
     steps:
       # Same toolchain as Mark8ly mobile-admin-ios-release / expo-ios-release v2.4.0.
       # Fe3dr's EAS pre-install hook also needs package access during the archive.
+      - name: Select vendor fallback Xcode
+        if: env.EXPECTED_IOS_SDK == '26'
+        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
+        with:
+          xcode-version: "26.6"
       - name: Select release Xcode
-        if: inputs.profile == 'production' && matrix.platform == 'ios'
+        if: env.EXPECTED_IOS_SDK == '27' && inputs.profile == 'production' && matrix.platform == 'ios'
         uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
         with:
           xcode-version: "27.2"
@@ -63,8 +74,11 @@ jobs:
           if [[ "$PROFILE" == production ]]; then
             [[ "$GITHUB_REF" == refs/heads/main ]] || exit 1
             if [[ "$PLATFORM" == ios ]]; then
+              if [[ "$EXPECTED_IOS_SDK" == 26 ]]; then
+                [[ "$(date -u +%Y%m%d)" -lt 20270401 ]] || exit 1
+              fi
               xcodebuild -version
-              [[ "$(xcrun --sdk iphoneos --show-sdk-version)" == 27.* ]] || exit 1
+              [[ "$(xcrun --sdk iphoneos --show-sdk-version)" == "$EXPECTED_IOS_SDK".* ]] || exit 1
             fi
             exit 0
           fi
@@ -151,7 +165,7 @@ jobs:
             info="${apps[0]}/Info.plist"
             sdk=$(plutil -extract DTSDKName raw "$info")
             echo "Signed with $sdk"
-            [[ "$sdk" == iphoneos27.* ]]
+            [[ "$sdk" == "iphoneos$EXPECTED_IOS_SDK".* ]]
             [[ "$(plutil -extract CFBundleIdentifier raw "$info")" == "$(node -p 'require("./app.json").expo.ios.bundleIdentifier')" ]]
           else
             node -e 'if (require("./eas.json").submit.production.android.track !== "internal") process.exit(1)'
@@ -197,6 +211,9 @@ jobs:
               export PATH="$JAVA_HOME/bin:$PATH"
               output="$GITHUB_WORKSPACE/artifacts/mobile-${{ matrix.app }}-preview.apk"
             else
+              if [[ "$EXPECTED_IOS_SDK" == 26 ]]; then
+                [[ "$(date -u +%Y%m%d)" -lt 20270401 ]] || exit 1
+              fi
               xcodebuild -version
               fastlane --version
               output="$GITHUB_WORKSPACE/artifacts/mobile-${{ matrix.app }}-simulator.tar.gz"
