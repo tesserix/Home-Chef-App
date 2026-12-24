@@ -1,3 +1,7 @@
+variables {
+  adopt_ocr_worker = false
+}
+
 mock_provider "cloudflare" {}
 mock_provider "aws" {
   mock_resource "aws_sesv2_email_identity" {
