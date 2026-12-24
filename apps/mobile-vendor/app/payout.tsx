@@ -1,3 +1,4 @@
+import { BankStatement } from '../components/vendor/BankStatement';
 /**
  * PayoutScreen — chef payout details (bank transfer only).
  *
@@ -380,6 +381,7 @@ export default function PayoutScreen() {
             />
           </View>
 
+          <BankStatement />
           <View style={styles.helperBlock}>
             <Text style={styles.helperHeadline}>How payouts work</Text>
             <Text style={styles.helperBody}>

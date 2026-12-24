@@ -350,8 +350,8 @@ export default function ReviewScreen() {
             payout.configured
               ? payout.summary
               : market.payoutRail === 'stripe'
-                ? `Stripe (${market.currency}) — connect from More → Payout after submitting`
-                : 'Skipped — payouts stay on hold until bank details are added'
+                ? `Stripe (${market.currency}) — connect from More → Payout after approval`
+                : 'Add bank details in More → Payout after approval'
           }
           isLast
         />

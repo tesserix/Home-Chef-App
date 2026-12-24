@@ -453,7 +453,7 @@ function AppNavigator() {
   //
   // Status → screen rules:
   // - verified                            → tabs
-  // - pending_review / submitted          → /pending (real "under review")
+  // - pending_review / submitted          → signed-in review home
   // - not_started / in_progress / rejected
   //   / info_requested                    → wizard, resuming at the
   //                                         next incomplete step.

@@ -151,7 +151,7 @@ The API and sidecar scale together from one to three tasks, targeting 50% CPU an
 
 ## Vendor review and reminders
 
-Only the final confirmation submits an application. Document uploads create a placeholder as needed. The web portal and vendor tab root render a signed-in review home for pending_review and submitted. The home refreshes every 30 seconds. Only verified kitchens have access to menu tools. The API checks verification in addition to role membership, since a role can be assigned at submission.
+Only the final confirmation submits an application. Document uploads create a placeholder as needed. The web portal and vendor tab root render a signed-in review home for pending_review and submitted. The home refreshes every 30 seconds. Only verified kitchens have access to menu tools. Bank or Stripe setup and optional bank statements are available in More → Payout after approval. The API checks verification in addition to role membership, since a role can be assigned at submission.
 
 The vendor can ask for a draft after selecting a cuisine. An empty tap directs the vendor to cuisine choices. If generation fails, the UI labels the editable local template. No automatic acceptance or retry is performed. Back saves partial kitchen entries independently of validation.
 
