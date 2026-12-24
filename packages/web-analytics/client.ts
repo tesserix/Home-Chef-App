@@ -80,7 +80,9 @@ export function createAnalytics(app: string, auth: AuthStore) {
         opt_out_capturing_by_default: true,
         before_send: (event) =>
           // reset() forgets the SDK's opt-out, so our stored choice is the gate.
-          event && consented()
+          event && consented() &&
+          !/\/(?:onboarding|staff|auth)(?:[/?#]|$)/i.test(location.pathname) &&
+          !/\/(?:onboarding|staff|auth)(?:[/?#]|$)/i.test(String(event.properties?.$current_url ?? ''))
             ? ({
               ...event,
               properties: { ...(scrub(event.properties) as object), environment, app },

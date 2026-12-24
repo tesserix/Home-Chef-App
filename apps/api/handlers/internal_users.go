@@ -312,8 +312,7 @@ func (h *InternalUsersHandler) handleDeletedAccount(c *gin.Context, email string
 		if err := h.DB.Unscoped().Model(&models.User{}).
 			Where("id = ?", ghost.ID).
 			UpdateColumns(map[string]any{"email": tombstone, "email_bidx": ""}).Error; err != nil {
-			log.Printf("internal-users: could not release email for expired ghost user=%s: %v",
-				ghost.ID, err)
+			log.Print("internal-users: could not release email for expired account")
 			return false // fall through; a duplicate-key error is still surfaced below
 		}
 		return false // slot released — fall through and create a fresh account

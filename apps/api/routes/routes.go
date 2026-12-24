@@ -131,7 +131,7 @@ func SetupRouter() *gin.Engine {
 	// logger is replaced by middleware.RequestLogger (structured JSON), and
 	// gin.Recovery stays as the outermost panic backstop.
 	r := gin.New()
-	r.Use(gin.Recovery())
+	r.Use(gin.RecoveryWithWriter(nil))
 	r.Use(middleware.BodyLimit(64 << 20))
 
 	// Trust only proxies on the loopback / private mesh addresses so c.ClientIP()
@@ -145,7 +145,20 @@ func SetupRouter() *gin.Engine {
 	// OpenTelemetry span per request (extracts inbound traceparent), then
 	// bridge the trace id into the logging/audit context. No-ops cleanly
 	// when tracing is disabled (no GCP project / creds).
-	r.Use(otelgin.Middleware("homechef-api"))
+	// Never attach raw request metadata to onboarding traces or error reports.
+	traceable := func(c *gin.Context) bool {
+		path := c.FullPath()
+		if path == "" {
+			return false
+		}
+		for _, segment := range []string{"/chef/", "/customer/", "/driver/", "/delivery/", "/admin/", "/auth/", "/users/", "/profile", "/onboarding"} {
+			if strings.Contains(path, segment) {
+				return false
+			}
+		}
+		return true
+	}
+	r.Use(otelgin.Middleware("homechef-api", otelgin.WithGinFilter(traceable)))
 	r.Use(middleware.TraceContext())
 
 	// Structured access log (JSON) carrying the correlation id + trace id.
@@ -155,7 +168,14 @@ func SetupRouter() *gin.Engine {
 	// handlers can attach user context. Comes before the business
 	// middleware so anything that panics downstream lands in Sentry.
 	// No-ops cleanly when SENTRY_DSN_API is unset.
-	r.Use(services.SentryGinMiddleware())
+	report := services.SentryGinMiddleware()
+	r.Use(func(c *gin.Context) {
+		if traceable(c) {
+			report(c)
+		} else {
+			c.Next()
+		}
+	})
 
 	// Prometheus metrics middleware
 	r.Use(middleware.PrometheusMiddleware())
@@ -594,6 +614,7 @@ func SetupRouter() *gin.Engine {
 		chefOnboarding := v1.Group("/chef")
 		chefOnboarding.Use(bffAuth(bffKey, bffWindow), middleware.RequirePool(models.PoolBusiness))
 		{
+			chefOnboarding.POST("/onboarding/assist", handlers.OnboardingAssist("chef"))
 			chefOnboarding.GET("/onboarding/status", uploadHandler.GetOnboardingStatus)
 			chefOnboarding.POST("/onboarding", uploadHandler.Onboarding)
 			chefOnboarding.POST("/documents", uploadHandler.UploadDocument)
@@ -1107,6 +1128,7 @@ func SetupRouter() *gin.Engine {
 		driver.Use(bffAuth(bffKey, bffWindow), middleware.RequireDelivery())
 		{
 			driverDPDPHandler := handlers.NewDriverDPDPHandler()
+			driver.POST("/onboarding/assist", handlers.OnboardingAssist("vehicle"))
 			driver.GET("/me/export", driverDPDPHandler.ExportMyData)
 			driver.POST("/me/delete", accountLifecycle.DeleteAccount)
 			driver.GET("/me/deletion-eligibility", accountLifecycle.DeletionEligibility)
@@ -1175,6 +1197,7 @@ func SetupRouter() *gin.Engine {
 		admin.Use(bffAuth(bffKey, bffWindow), middleware.RequirePool(models.PoolInternal), middleware.RequireAdmin())
 		{
 			// Dashboard
+			admin.POST("/onboarding/assist", middleware.RequireStaffPermission(models.SPInviteStaff), handlers.OnboardingAssist("staff"))
 			admin.GET("/stats", adminHandler.GetStats)
 			admin.GET("/activities", adminHandler.GetActivities)
 			admin.GET("/analytics", adminHandler.GetAnalytics)
@@ -1540,6 +1563,7 @@ func SetupRouter() *gin.Engine {
 			customer.PUT("/profile", customerHandler.UpdateCustomerProfile)
 			customer.POST("/avatar", customerHandler.UploadAvatar)
 			customer.PUT("/currency", currencyHandler.SetPreferredCurrency)
+			customer.POST("/onboarding/assist", middleware.RequirePool(models.PoolCustomer), handlers.OnboardingAssist("customer"))
 			customer.GET("/onboarding/status", customerHandler.GetOnboardingStatus)
 			customer.POST("/onboarding/complete", customerHandler.CompleteOnboarding)
 			customer.POST("/onboarding/skip", customerHandler.SkipOnboarding)

@@ -16,7 +16,7 @@ var quietPaths = map[string]bool{
 }
 
 // RequestLogger emits one structured (JSON) access-log line per request,
-// carrying the correlation id from context plus method, route, status, and
+// carrying only method, route, status, and
 // latency. Replaces gin's default text logger so prod logs are machine-parsable
 // in Cloud Logging. Probe paths are skipped to keep the log readable.
 func RequestLogger() gin.HandlerFunc {
@@ -26,22 +26,21 @@ func RequestLogger() gin.HandlerFunc {
 
 		path := c.FullPath()
 		if path == "" {
-			path = c.Request.URL.Path
+			path = "unmatched"
 		}
 		if quietPaths[path] {
 			return
 		}
 
-		l := logger.FromContext(c.Request.Context())
+		l := logger.L()
 		args := []any{
 			"method", c.Request.Method,
 			"path", path,
 			"status", c.Writer.Status(),
 			"latency_ms", time.Since(start).Milliseconds(),
-			"ip", c.ClientIP(),
 		}
 		if len(c.Errors) > 0 {
-			l.Error("http_request", append(args, "errors", c.Errors.String())...)
+			l.Error("http_request", args...)
 			return
 		}
 		l.Info("http_request", args...)
