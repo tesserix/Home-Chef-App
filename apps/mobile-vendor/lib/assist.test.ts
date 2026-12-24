@@ -23,3 +23,12 @@ test('deduplicates and restricts suggestions to available choices', () => {
     ),
   ).toEqual(['Italian']);
 });
+
+test('offers a basic editable introduction when drafting fails, without asserting specialties', async () => {
+  const { kitchenStarter } = await import('../../../packages/chef-assist/onboarding');
+  const starter = kitchenStarter(['Indian', 'Thai']);
+  expect(starter.description).toContain('Indian');
+  expect(starter.description).toContain('Thai');
+  expect(starter.description.length).toBeGreaterThanOrEqual(50);
+  expect(starter.tags).toEqual([]);
+});
