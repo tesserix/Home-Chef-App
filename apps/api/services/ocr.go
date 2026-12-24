@@ -20,11 +20,21 @@ const OCRDeadline = 20 * time.Second
 
 // ocrClient reads documents through the shared Document Intelligence service.
 // Initialised at startup via InitOCR.
-var ocrClient *docintel.Client
+var ocrClient interface {
+	Text(context.Context, []byte, string) (string, error)
+}
 
 // InitOCR configures the Document Intelligence client. Callers should treat a
 // failure as non-fatal — OCR is a convenience (pre-fill), never a hard dependency.
 func InitOCR() error {
+	if os.Getenv("FE3DR_PRIVATE_OCR") == "enabled" {
+		reader, err := newPrivateReader()
+		if err != nil {
+			return err
+		}
+		ocrClient = reader
+		return nil
+	}
 	secret, err := hex.DecodeString(strings.TrimSpace(os.Getenv("OCR_KEY_SECRET")))
 	if err != nil {
 		return fmt.Errorf("OCR_KEY_SECRET must be hex: %w", err)

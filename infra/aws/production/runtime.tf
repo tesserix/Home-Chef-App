@@ -93,6 +93,7 @@ resource "aws_ecs_task_definition" "application" {
         CHEF_AGENT_URL              = "http://127.0.0.1:8080"
         FE3DR_LEGACY_PRICE_CLIENTS  = "true"
         FE3DR_MARKET_SEARCH         = "true"
+        FE3DR_PRIVATE_OCR           = var.ocr_image == null ? "disabled" : "enabled"
         EMAIL_PROVIDER              = "ses"
         FROM_EMAIL                  = "noreply@${local.domain}"
         FROM_NAME                   = "Fe3dr"

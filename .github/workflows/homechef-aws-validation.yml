@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'infra/aws/**'
+      - 'apps/api/services/ocr*.go'
       - 'apps/api/database/**'
       - 'apps/api/models/loyalty_batch.go'
       - '.github/workflows/homechef-aws-validation.yml'
@@ -11,6 +12,24 @@ on:
 permissions:
   contents: read
 jobs:
+  document-ocr:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
+        with:
+          terraform_version: 1.14.3
+      - working-directory: infra/aws/production
+        run: |
+          terraform init -backend=false -lockfile=readonly
+          terraform validate
+          terraform test
+      - working-directory: apps/api
+        env:
+          GOTOOLCHAIN: go1.27.5
+        run: go test -race ./services -run 'OCR|DocumentFields|AssessDocument' -count=1
   access-and-plan-policy:
     runs-on: ubuntu-latest
     steps:

@@ -211,3 +211,14 @@ run "transactional_mail" {
     error_message = "Use Fe3dr's own SES identity and three unproxied DKIM records."
   }
 }
+
+run "isolated_ocr" {
+  command = plan
+  variables {
+    ocr_image = "838547582458.dkr.ecr.ap-south-1.amazonaws.com/roamie-production-api@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+  assert {
+    condition     = aws_lambda_function.ocr[0].timeout == 12 && length(aws_lambda_function.ocr[0].environment) == 0 && aws_lambda_function.ocr[0].function_name == "fe3dr-production-document-ocr"
+    error_message = "Fe3dr must use a dedicated worker without a result cache."
+  }
+}
