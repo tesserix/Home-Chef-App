@@ -77,7 +77,7 @@ resource "aws_ecs_task_definition" "application" {
   requires_compatibilities = ["FARGATE"]
   network_mode             = "awsvpc"
   cpu                      = "256"
-  memory                   = "1024"
+  memory                   = "512"
   execution_role_arn       = aws_iam_role.execution.arn
   task_role_arn            = aws_iam_role.runtime.arn
   runtime_platform {
@@ -87,7 +87,7 @@ resource "aws_ecs_task_definition" "application" {
   container_definitions = jsonencode([
     {
       name              = "api", image = "${aws_ecr_repository.images["api"].repository_url}@${local.images["api"]}", essential = true,
-      memoryReservation = 512, portMappings = [{ containerPort = 8000 }], logConfiguration = local.log_configuration,
+      memoryReservation = 320, portMappings = [{ containerPort = 8000 }], logConfiguration = local.log_configuration,
       environment = [for key, value in {
         EMAIL_PROVIDER              = "ses"
         FROM_EMAIL                  = "noreply@${local.domain}"
@@ -98,8 +98,8 @@ resource "aws_ecs_task_definition" "application" {
         ENVIRONMENT                 = "production", PORT = "8000", DB_HOST = data.aws_ssm_parameter.endpoint.value, DB_PORT = "5432", DB_NAME = "fe3dr_production", DB_USER = "fe3dr_app",
         DB_SSLMODE                  = "verify-full", PGSSLROOTCERT = "/app/certs/rds-global-bundle.pem", DB_MAX_OPEN_CONNS = "4", DB_MAX_IDLE_CONNS = "2",
         STORAGE_PROVIDER            = "s3", S3_PUBLIC_BUCKET = aws_s3_bucket.files["assets"].id, S3_PRIVATE_BUCKET = aws_s3_bucket.files["documents"].id,
-        S3_PUBLIC_BASE_URL          = "https://api.${local.domain}/assets", AWS_REGION = local.region, REDIS_URL = "redis://127.0.0.1:6379",
-        NATS_URL                    = "nats://127.0.0.1:4222", NATS_STREAM_REPLICAS = "1",
+        S3_PUBLIC_BASE_URL          = "https://api.${local.domain}/assets", AWS_REGION = local.region, REDIS_URL = "redis://${local.coordination_host}:6379",
+        NATS_URL                    = "nats://${local.coordination_host}:4222", NATS_STREAM_REPLICAS = "1",
         POSTHOG_API_KEY             = "phc_r5ckz2krfR22o73Bq842LHGn9gXLoAMdyFBdNLPqUp9Z",
         CORS_ORIGINS                = join(",", [for host in local.hosts : "https://${host}"])
       } : { name = key, value = value }],
@@ -119,14 +119,6 @@ resource "aws_ecs_task_definition" "application" {
       } : { name = key, value = value }],
       secrets = [for field, env in { session_encrypt_key = "SESSION_ENCRYPT_KEY", bff_hmac_key = "BFF_INTERNAL_HMAC_KEY" } : { name = env, valueFrom = "${aws_secretsmanager_secret.runtime.arn}:${field}::" }]
     },
-    {
-      name    = "cache", image = "valkey/valkey:9-alpine@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a", essential = false, memoryReservation = 128,
-      command = ["valkey-server", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru", "--save", "", "--appendonly", "no"], logConfiguration = local.log_configuration
-    },
-    {
-      name    = "events", image = "nats:2-alpine@sha256:558394a23dd3c36f2d3a64b51865fd09908010e80a542cea5e75c2af543ed62a", essential = false, memoryReservation = 64,
-      command = ["-js", "-m", "8222", "--store_dir", "/tmp/nats"], logConfiguration = local.log_configuration
-    }
   ])
 }
 
@@ -158,18 +150,20 @@ variable "database_ready" {
   description = "Enable the private service after the dedicated database, credentials and migration approval are verified."
 }
 resource "aws_ecs_service" "application" {
-  count                 = var.database_ready ? 1 : 0
-  name                  = local.name
-  cluster               = aws_ecs_cluster.application.id
-  task_definition       = aws_ecs_task_definition.application.arn
-  launch_type           = "FARGATE"
-  desired_count         = 1
-  wait_for_steady_state = true
+  count                              = var.database_ready ? 1 : 0
+  name                               = local.name
+  cluster                            = aws_ecs_cluster.application.id
+  task_definition                    = aws_ecs_task_definition.application.arn
+  launch_type                        = "FARGATE"
+  desired_count                      = local.api_min_tasks
+  deployment_minimum_healthy_percent = 100
+  deployment_maximum_percent         = 200
+  wait_for_steady_state              = true
   deployment_circuit_breaker {
     enable   = true
-    rollback = false
+    rollback = true
   }
-  depends_on                        = [aws_lb_listener_rule.session, aws_lb_listener_rule.guest, aws_lb_listener_rule.authenticated]
+  depends_on                        = [aws_ecs_service.coordination, aws_lb_listener_rule.session, aws_lb_listener_rule.guest, aws_lb_listener_rule.authenticated]
   health_check_grace_period_seconds = 180
   dynamic "load_balancer" {
     for_each = local.targets
@@ -181,8 +175,12 @@ resource "aws_ecs_service" "application" {
   }
   network_configuration {
     subnets          = split(",", data.aws_ssm_parameter.subnets.value)
-    security_groups  = [aws_security_group.egress.id, data.aws_ssm_parameter.database_client.value]
+    security_groups  = [aws_security_group.egress.id, data.aws_ssm_parameter.database_client.value, aws_security_group.coordination_client[0].id]
     assign_public_ip = false
   }
-  lifecycle { prevent_destroy = true }
+  lifecycle {
+    prevent_destroy = true
+    # Application Auto Scaling owns desired count after creation.
+    ignore_changes = [desired_count]
+  }
 }
