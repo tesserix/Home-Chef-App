@@ -2,6 +2,8 @@
 
 **Status:** Draft for review · **Principle (non-negotiable):** *HomeChef Wallet is a ledger, not a balance.* PostgreSQL owns financial truth; Temporal owns orchestration; NATS distributes facts.
 
+> Temporal has since been removed ([ADR-0006](adr/0006-replace-temporal-with-sqs-and-postgres.md)); read the workflow phases below as not yet designed.
+
 This plan adapts the target wallet-ledger architecture to the **actual HomeChef codebase** (`apps/api`, Go 1.26 / Gin / GORM / PostgreSQL / Temporal / NATS JetStream). It is grounded in what exists today, calls out the migration risk of a **live money system**, and sequences the work so nothing money-critical is rewritten in a big bang.
 
 **Shipped so far (all behind `LEDGER_SHADOW_ENABLED`, default off — zero behaviour change until the ledger schema is deployed and the flag is on):**

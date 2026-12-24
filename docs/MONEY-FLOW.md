@@ -54,7 +54,7 @@ payment lifecycle and the cancellation/refund policy.
 1. **Delivered.** The delivered transition parks the hold:
    `SetOrderHoldAwaitingConfirmation` (own-fleet `handlers/delivery.go`, chef
    self-delivery `handlers/chefs.go`, 3PL `services/shadowfax_webhook.go` /
-   `services/provider.go`, Temporal `services/temporal_order.go`). Delivered no
+   `services/provider.go`). Delivered no
    longer means paid.
 2. **Confirmed.** The customer confirms, or the confirm window lapses and the
    auto-confirm sweep advances it (`services/payout_auto_confirm_cron.go`,
