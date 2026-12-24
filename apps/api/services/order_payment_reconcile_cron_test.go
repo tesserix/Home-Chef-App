@@ -40,6 +40,11 @@ func setupReconcileDB(t *testing.T) *gorm.DB {
 	// has no payment_method column — CompleteCashfreeOrderTx
 	// stamp it alongside payment_status=completed.
 	require.NoError(t, db.Exec(`ALTER TABLE orders ADD COLUMN payment_method TEXT DEFAULT ''`).Error)
+	for _, col := range []string{"stripe_payment_intent_id", "currency"} {
+		if !db.Migrator().HasColumn("orders", col) {
+			require.NoError(t, db.Exec(`ALTER TABLE orders ADD COLUMN `+col+` TEXT DEFAULT ''`).Error)
+		}
+	}
 	require.NoError(t, db.Exec(`CREATE TABLE chef_profiles (timezone text DEFAULT '',
 		id TEXT PRIMARY KEY, user_id TEXT, business_name TEXT DEFAULT '',
 		payment_provider TEXT DEFAULT 'cashfree', payout_country TEXT DEFAULT '', created_at DATETIME, updated_at DATETIME
@@ -80,7 +85,7 @@ func TestOrderPaymentReconcile_Cashfree_CapturedAndMatches_Settles(t *testing.T)
 		_, _ = w.Write([]byte(`[{"cf_payment_id":777,"order_id":"cf_order_match","payment_status":"SUCCESS","payment_amount":300.00,"payment_group":"upi"}]`))
 	})
 
-	settled := reconcileOrderPayments(db, now)
+	settled := reconcileOrderPayments(t.Context(), db, now)
 	require.Equal(t, 1, settled)
 
 	paymentStatus, gatewayPaymentID := reconcilePaymentRow(t, db, o.ID)
@@ -89,7 +94,7 @@ func TestOrderPaymentReconcile_Cashfree_CapturedAndMatches_Settles(t *testing.T)
 
 	// Idempotency (query-level): the row is now payment_status=completed, so a
 	// second scan never re-selects it.
-	settled = reconcileOrderPayments(db, now)
+	settled = reconcileOrderPayments(t.Context(), db, now)
 	require.Equal(t, 0, settled, "already settled — not re-selected on the next tick")
 	paymentStatus2, gatewayPaymentID2 := reconcilePaymentRow(t, db, o.ID)
 	require.Equal(t, paymentStatus, paymentStatus2)
@@ -111,7 +116,7 @@ func TestOrderPaymentReconcile_Cashfree_PaymentBoundToDifferentOrder_NeverSettle
 		_, _ = w.Write([]byte(`[{"cf_payment_id":888,"order_id":"cf_order_someone_elses","payment_status":"SUCCESS","payment_amount":300.00,"payment_group":"upi"}]`))
 	})
 
-	settled := reconcileOrderPayments(db, now)
+	settled := reconcileOrderPayments(t.Context(), db, now)
 	require.Equal(t, 0, settled)
 
 	paymentStatus, _ := reconcilePaymentRow(t, db, o.ID)
@@ -130,13 +135,13 @@ func TestOrderPaymentReconcile_Cashfree_GatewayError_SkippedAndRetried(t *testin
 		_, _ = w.Write([]byte(`{"error":"boom"}`))
 	})
 
-	settled := reconcileOrderPayments(db, now)
+	settled := reconcileOrderPayments(t.Context(), db, now)
 	require.Equal(t, 0, settled)
 	paymentStatus, _ := reconcilePaymentRow(t, db, o.ID)
 	require.Equal(t, string(models.PaymentPending), paymentStatus)
 
 	// Retried on the next tick against the same still-failing gateway.
-	settled = reconcileOrderPayments(db, now)
+	settled = reconcileOrderPayments(t.Context(), db, now)
 	require.Equal(t, 0, settled)
 	paymentStatus, _ = reconcilePaymentRow(t, db, o.ID)
 	require.Equal(t, string(models.PaymentPending), paymentStatus)
@@ -156,7 +161,7 @@ func TestOrderPaymentReconcile_InsideGraceWindow_NeverAsksTheGateway(t *testing.
 		_, _ = w.Write([]byte(`[{"cf_payment_id":999,"order_id":"cf_order_fresh","payment_status":"SUCCESS","payment_amount":300.00,"payment_group":"upi"}]`))
 	})
 
-	settled := reconcileOrderPayments(db, now)
+	settled := reconcileOrderPayments(t.Context(), db, now)
 	require.Equal(t, 0, settled, "inside the grace window — the SQL filter excludes it before any gateway call")
 	require.Equal(t, int32(0), atomic.LoadInt32(&hits), "zero gateway hits proves the created_at filter, not just a would-have-rejected check")
 
@@ -178,7 +183,7 @@ func TestOrderPaymentReconcile_CashfreeOrder_SettlesOnCashfree(t *testing.T) {
 		_, _ = w.Write([]byte(`[{"cf_payment_id":1010,"order_id":"cf_order_routing","payment_status":"SUCCESS","payment_amount":300.00,"payment_group":"upi"}]`))
 	})
 
-	settled := reconcileOrderPayments(db, now)
+	settled := reconcileOrderPayments(t.Context(), db, now)
 	require.Equal(t, 1, settled)
 	require.Equal(t, int32(1), atomic.LoadInt32(&cashfreeHits))
 
@@ -208,7 +213,7 @@ func TestOrderPaymentReconcile_CancelledOrder_NeverSelectedZeroGatewayHits(t *te
 		_, _ = w.Write([]byte(`[{"cf_payment_id":777,"order_id":"order_legacy_cancelled_backfill","payment_status":"SUCCESS","payment_amount":300.00,"payment_group":"upi"}]`))
 	})
 
-	settled := reconcileOrderPayments(db, now)
+	settled := reconcileOrderPayments(t.Context(), db, now)
 	require.Equal(t, 0, settled)
 	require.Equal(t, int32(0), atomic.LoadInt32(&hits), "excluded by the query predicate before any gateway call — never merely skipped after asking")
 
@@ -233,7 +238,7 @@ func TestOrderPaymentReconcile_RetiredGatewayOrder_LeftAloneWithZeroGatewayHits(
 		_, _ = w.Write([]byte(`[]`))
 	})
 
-	settled := reconcileOrderPayments(db, now)
+	settled := reconcileOrderPayments(t.Context(), db, now)
 	require.Equal(t, 0, settled)
 	require.Equal(t, int32(0), atomic.LoadInt32(&cashfreeHits), "a retired-gateway order is never cross-checked on Cashfree")
 

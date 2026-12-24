@@ -201,10 +201,7 @@ func (h *ChefOrderCancelHandler) CancelOrder(c *gin.Context) {
 				log.Printf("chef cancel: gateway refund failed for order %s (%d paise); deferring to the retry cron: %v", order.ID, cardPaise, err)
 			} else {
 				refundID = refundResp.RefundID
-				// Guarded replace: swap the sentinel for the real gateway id ONLY if it's
-				// still there — a concurrent cron/Temporal completion that already replaced
-				// it first is a harmless no-op (mirrors retryOneDeferredCancelRefund's
-				// guarded UPDATE in deferred_cancel_refund.go).
+				// Guarded swap: a cron retry that already stored the real id makes this a no-op.
 				if uErr := database.DB.Model(&models.Order{}).
 					Where("id = ? AND refund_id LIKE ?", order.ID, services.DeferredCancelRefundPrefix+"%").
 					Update("refund_id", refundID).Error; uErr != nil {
@@ -214,11 +211,6 @@ func (h *ChefOrderCancelHandler) CancelOrder(c *gin.Context) {
 		}
 	}
 	if deferred {
-		// Fire the durable Temporal retry immediately instead of waiting for the next
-		// RetryDeferredCancelRefunds cron tick (up to ~12 minutes) — that cron still
-		// backstops if Temporal is down or this workflow never completes. Both paths
-		// call the gateway with the SAME idempotency key, so they can never double-refund.
-		services.StartDeferredRefundFlow(order.ID, order.GatewayRefundReference(), cardPaise)
 	}
 	// Cross-guard the payout hold (#457) — the customer was fully refunded, so the
 	// chef must not be paid. Best-effort; never fail the cancel on a hold-drive error.

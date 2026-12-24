@@ -30,8 +30,7 @@ import (
 // limit given the sweep is capped at 200 batches per run.
 const payoutStatusInterval = 2 * time.Minute
 
-// StartPayoutStatusCron is the in-process fallback used when Temporal Schedules
-// are not driving the crons.
+// StartPayoutStatusCron is the in-process ticker.
 func StartPayoutStatusCron(ctx context.Context) {
 	go func() {
 		runPayoutStatusScan(ctx)

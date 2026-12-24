@@ -45,11 +45,7 @@ type ApprovalRequest struct {
 	Description   string                `gorm:"type:text" json:"description"`
 	SubmittedData string                `gorm:"type:jsonb" json:"submittedData"`
 	AdminNotes    string                `gorm:"type:text" json:"adminNotes,omitempty"`
-	// ApprovedMode records whether an admin approved this kitchen as live or as
-	// a test (sandbox) kitchen. Persisted on the approval rather than passed
-	// through the activation call so the choice survives a crash: the durable
-	// Temporal activation reads it back here on retry, and the workflow's input
-	// struct — and therefore its determinism — is untouched.
+	// ApprovedMode is the admin's live/test choice, persisted so activation can read it back.
 	ApprovedMode string     `gorm:"type:varchar(4);default:'live'" json:"approvedMode,omitempty"`
 	ReviewedAt   *time.Time `json:"reviewedAt,omitempty"`
 	ExpiresAt    *time.Time `json:"expiresAt,omitempty"`

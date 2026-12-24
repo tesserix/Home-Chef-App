@@ -25,17 +25,19 @@ func setupStuckRefundDB(t *testing.T) *gorm.DB {
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{Logger: gormlogger.Default.LogMode(gormlogger.Silent)})
 	require.NoError(t, err)
 	for _, s := range []string{
+		`CREATE TABLE refund_transactions (id TEXT PRIMARY KEY, order_id TEXT, scope_id TEXT, status TEXT, provider_amount REAL DEFAULT 0)`,
 		`CREATE TABLE orders (timezone text DEFAULT '', mode text DEFAULT 'live', test_session_id text, cloned_from_id text, delivery_address_line1_enc text DEFAULT '', delivery_address_line2_enc text DEFAULT '', id TEXT PRIMARY KEY, order_number TEXT DEFAULT '', customer_id TEXT, chef_id TEXT,
 			status TEXT, payment_status TEXT, payment_provider TEXT DEFAULT 'cashfree', total REAL DEFAULT 0,
 			wallet_applied REAL DEFAULT 0, refund_amount REAL DEFAULT 0, refund_id TEXT DEFAULT '', refund_reason TEXT,
 			refund_initiated_by TEXT, refunded_at DATETIME, payout_hold_status TEXT DEFAULT '',
-			gateway_order_id TEXT DEFAULT '', created_at DATETIME, updated_at DATETIME, deleted_at DATETIME)`,
-		`CREATE TABLE order_items (mode text DEFAULT 'live', test_session_id text, cloned_from_id text, id TEXT PRIMARY KEY, order_id TEXT, is_cancelled BOOLEAN DEFAULT 0, refund_amount REAL DEFAULT 0)`,
+			gateway_order_id TEXT DEFAULT '', delivery_slot TEXT DEFAULT '', scheduled_for DATETIME, delivered_at DATETIME, created_at DATETIME, updated_at DATETIME, deleted_at DATETIME)`,
+		`CREATE TABLE order_items (mode text DEFAULT 'live', test_session_id text, cloned_from_id text, id TEXT PRIMARY KEY, order_id TEXT, is_cancelled BOOLEAN DEFAULT 0, refund_amount REAL DEFAULT 0, menu_item_id TEXT, quantity INTEGER DEFAULT 0, deleted_at DATETIME)`,
 		`CREATE TABLE meal_plan_days (mode text DEFAULT 'live', test_session_id text, cloned_from_id text, id TEXT PRIMARY KEY, order_id TEXT)`,
 		`CREATE TABLE group_orders (mode text DEFAULT 'live', test_session_id text, cloned_from_id text, delivery_address_line1_enc text DEFAULT '', delivery_address_line2_enc text DEFAULT '', id TEXT PRIMARY KEY, order_id TEXT)`,
 	} {
 		require.NoError(t, db.Exec(s).Error)
 	}
+	createTablesFor(t, db, &models.OutboxEvent{}, &models.LoyaltyEarnBatch{})
 	prev := database.DB
 	database.DB = db
 	t.Cleanup(func() { database.DB = prev })
@@ -46,7 +48,7 @@ func seedStuckOrder(t *testing.T, db *gorm.DB, total, refundAmount float64, upda
 	t.Helper()
 	id := uuid.New()
 	require.NoError(t, db.Exec(`INSERT INTO orders (id, order_number, customer_id, chef_id, status, payment_status,
-		total, refund_amount, refunded_at, updated_at) VALUES (?,?,?,?,?,?,?,?,NULL,?)`,
+		total, refund_amount, refunded_at, updated_at, delivered_at, created_at) VALUES (?,?,?,?,?,?,?,?,NULL,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`,
 		id.String(), "ORD-S", uuid.NewString(), uuid.NewString(), "delivered", string(models.PaymentRefunded),
 		total, refundAmount, updatedAt).Error)
 	return id
@@ -169,4 +171,30 @@ func TestFinalizeStuckRefund_SecondCallNoOp(t *testing.T) {
 
 	_, healed2, _ := finalizeStuckRefund(id) // already reverted to completed → not stuck
 	require.False(t, healed2, "a second finalize is a no-op")
+}
+
+func TestReconcileStuckRefunds_SkipsUnconfirmedGatewayRefund(t *testing.T) {
+	db := setupStuckRefundDB(t)
+	id := seedStuckOrder(t, db, 500, 500, time.Now().Add(-time.Hour))
+	require.NoError(t, db.Exec(`INSERT INTO refund_transactions (id, order_id, scope_id, status) VALUES ('a', ?, 'direct', 'pending')`, id.String()).Error)
+	require.Zero(t, reconcileStuckRefunds())
+}
+
+func TestReconcileStuckRefunds_SkipsUnconfirmedCancellationRefund(t *testing.T) {
+	db := setupStuckRefundDB(t)
+	id := seedStuckOrder(t, db, 500, 100, time.Now().Add(-time.Hour))
+	require.NoError(t, db.Exec(`INSERT INTO refund_transactions (id, order_id, scope_id, status, provider_amount) VALUES ('b', ?, 'full', 'pending', 100)`, id.String()).Error)
+	require.Zero(t, reconcileStuckRefunds())
+}
+
+func TestReconcileStuckRefunds_EmitsRefundedEventOnce(t *testing.T) {
+	db := setupStuckRefundDB(t)
+	seedStuckOrder(t, db, 500, 500, time.Now().Add(-time.Hour))
+
+	require.Equal(t, 1, reconcileStuckRefunds())
+	require.Equal(t, 0, reconcileStuckRefunds())
+
+	var events []models.OutboxEvent
+	require.NoError(t, db.Where("subject = ?", "orders.refunded").Find(&events).Error)
+	require.Len(t, events, 1)
 }

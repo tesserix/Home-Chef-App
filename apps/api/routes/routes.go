@@ -1363,6 +1363,9 @@ func SetupRouter() *gin.Engine {
 			admin.PUT("/payment-gateway/cashfree/keys", adminHandler.UpdateCashfreeGatewayKeys)
 
 			// Payment gateway — Stripe (international)
+			admin.GET("/payment-providers", adminHandler.ListPaymentProviders)
+			admin.POST("/payment-providers/:provider/activate", adminHandler.ActivatePaymentProvider)
+			admin.POST("/payment-providers/:provider/disable", adminHandler.DisablePaymentProvider)
 			admin.GET("/payment-gateway/stripe/status", adminHandler.GetStripeGatewayStatus)
 			admin.PUT("/payment-gateway/stripe/keys", adminHandler.UpdateStripeGatewayKeys)
 

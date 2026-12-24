@@ -180,6 +180,12 @@ type Config struct {
 
 	// NATS
 	NATSURL string
+	// JobsQueueURL moves scheduled jobs from in-process tickers to SQS.
+	JobsQueueURL string
+
+	// StripeWeeklyPayouts keeps chef shares on the platform until the payout day.
+	StripeWeeklyPayouts bool
+	StripePayoutWeekday string
 	// NATSCreds is the path to a NATS user credentials (.creds) file. Empty for
 	// anonymous connections (current default); set once the cluster enforces
 	// operator/JWT auth so this service authenticates as its account. See
@@ -240,12 +246,6 @@ type Config struct {
 	// admin pay to wallet or original method, and the fee/GST-excluded refund base.
 	// Default OFF — the current skip/cancel behaviour is unchanged until this is on.
 	MealPlanRefundFlowV2Enabled bool
-	// WalletPaymentFlowEnabled gates the durable mixed wallet + external payment
-	// Temporal workflow (docs/wallet-ledger-plan.md, Phase 5): reserve the wallet
-	// portion as a ledger hold, await the gateway leg, then capture on success or
-	// release on failure/timeout. Default OFF — it settles LEDGER holds, so it is
-	// inert until the ledger is live (also requires LedgerShadowEnabled + Temporal).
-	WalletPaymentFlowEnabled bool
 	// MealSubscriptionAutoActivate gates whether a new tiffin subscription starts
 	// ACTIVE (so the daily-order generator + pause/resume/skip work end-to-end) vs
 	// TRIALING. Default OFF: real recurring CHARGING (UPI-Autopay mandate,
@@ -268,49 +268,7 @@ type Config struct {
 	// the request → quote → accept flow works without it; flip on only after the
 	// deposit path is sandbox-verified (#218).
 	CateringDepositEnabled bool
-	// OrderSagaEnabled gates orchestrating the post-payment order lifecycle as a
-	// durable Temporal saga (#122): notify chef → await accept → await ready →
-	// dispatch → await delivered → settle, with refund compensation. Default OFF —
-	// the existing synchronous handlers are authoritative until ops validates the
-	// saga end-to-end on the cluster; the saga's activities are idempotent so
-	// enabling it never double-acts alongside residual handler logic.
-	OrderSagaEnabled bool
 
-	// PaymentResolutionEnabled gates the durable per-order payment poll
-	// (temporal/workflows/payment_resolution.go). Default OFF: with it off the
-	// reconcile + stale sweeps are unchanged and authoritative.
-	PaymentResolutionEnabled bool
-	// ConfirmReceiptFlowEnabled gates running the auto-confirm-delivery reminder
-	// flow as a durable Temporal workflow: up to 3 reminders (10 min apart) after
-	// a delivery, then auto-confirms on the customer's behalf via the existing
-	// ConfirmOrderHold transition. Default OFF — the existing 24h
-	// payout-auto-confirm cron remains the fallback either way; this flow only
-	// shortens the wait when Temporal + this flag are both on.
-	ConfirmReceiptFlowEnabled bool
-	// PickupReadyFlowEnabled gates the durable ready-to-collect flow for PICKUP
-	// orders (temporal/workflows/pickup.go): the ready notice, then up to 3
-	// reminders 20 min apart, then an escalation to the chef if the food was never
-	// collected. Default ON — unlike the delivery flows this one has no cron
-	// fallback to fall back TO (there was never any follow-up for an uncollected
-	// pickup at all), and it only ever sends messages, so the blast radius of it
-	// running is a few extra notifications. Set PICKUP_READY_FLOW_ENABLED=false to
-	// hard-disable; the ordinary `ready` status push is unaffected either way.
-	PickupReadyFlowEnabled bool
-	// DeferredRefundFlowEnabled gates firing the durable Temporal retry
-	// (workflows.DeferredRefundWorkflow) the instant a chef-cancel gateway
-	// refund is deferred (gateway unreachable/erroring), instead of waiting
-	// for the next services.RetryDeferredCancelRefunds cron tick (up to ~12
-	// minutes). On by default; set DEFERRED_REFUND_FLOW_ENABLED=false to
-	// hard-disable. The cron sweep remains the fallback either way, so
-	// disabling this only slows down (never breaks) a deferred refund.
-	DeferredRefundFlowEnabled bool
-	// OnboardingWorkflowEnabled gates running chef-onboarding activation as a
-	// durable Temporal workflow (#126) instead of the inline approval side
-	// effects. Default OFF — the inline activation stays authoritative until ops
-	// validates the workflow; the activation op is idempotent so the durable path
-	// re-runs safely. Closes the gap where a crash mid-approval left a chef
-	// "approved" but never actually verified/activated.
-	OnboardingWorkflowEnabled bool
 	// PIIEncryptionEnabled gates application-level encryption of PII columns
 	// (#710) via GCP KMS envelope + AES-GCM, with blind indexes for searchable
 	// fields. Default OFF — EncryptedString is a pass-through until this is on AND
@@ -418,19 +376,12 @@ func Load() {
 	loyaltyCheckout, _ := strconv.ParseBool(getEnv("LOYALTY_CHECKOUT_ENABLED", "true"))
 	mealPlanEscrow, _ := strconv.ParseBool(getEnv("MEAL_PLAN_ESCROW_ENABLED", "false"))
 	ledgerShadow, _ := strconv.ParseBool(getEnv("LEDGER_SHADOW_ENABLED", "false"))
-	walletPaymentFlow, _ := strconv.ParseBool(getEnv("WALLET_PAYMENT_FLOW_ENABLED", "false"))
 	mealPlanRefundV2, _ := strconv.ParseBool(getEnv("MEALPLAN_REFUND_FLOW_V2_ENABLED", "false"))
 	mealSubAutoActivate, _ := strconv.ParseBool(getEnv("MEAL_SUBSCRIPTION_AUTO_ACTIVATE", "false"))
 	mealSubsEnabled, _ := strconv.ParseBool(getEnv("MEAL_SUBSCRIPTIONS_ENABLED", "false"))
 	groupOrders, _ := strconv.ParseBool(getEnv("GROUP_ORDERS_ENABLED", "false"))
 	orderPayoutAutoRelease, _ := strconv.ParseBool(getEnv("ORDER_PAYOUT_AUTO_RELEASE_ENABLED", "false"))
 	cateringDeposit, _ := strconv.ParseBool(getEnv("CATERING_DEPOSIT_ENABLED", "false"))
-	orderSaga, _ := strconv.ParseBool(getEnv("ORDER_SAGA_ENABLED", "false"))
-	paymentResolution, _ := strconv.ParseBool(getEnv("PAYMENT_RESOLUTION_ENABLED", "false"))
-	confirmReceiptFlow, _ := strconv.ParseBool(getEnv("CONFIRM_RECEIPT_FLOW_ENABLED", "true"))
-	pickupReadyFlow, _ := strconv.ParseBool(getEnv("PICKUP_READY_FLOW_ENABLED", "true"))
-	deferredRefundFlow, _ := strconv.ParseBool(getEnv("DEFERRED_REFUND_FLOW_ENABLED", "true"))
-	onboardingWorkflow, _ := strconv.ParseBool(getEnv("ONBOARDING_WORKFLOW_ENABLED", "false"))
 	piiEncryption, _ := strconv.ParseBool(getEnv("PII_ENCRYPTION_ENABLED", "false"))
 	emailOTP, _ := strconv.ParseBool(getEnv("EMAIL_OTP_ENABLED", "true"))
 	docAuthenticity, _ := strconv.ParseBool(getEnv("DOC_AUTHENTICITY_ENABLED", "false"))
@@ -601,6 +552,9 @@ func Load() {
 
 		// NATS
 		NATSURL:             getEnv("NATS_URL", "nats://localhost:4222"),
+		JobsQueueURL:        getEnv("JOBS_QUEUE_URL", ""),
+		StripeWeeklyPayouts: getEnv("STRIPE_WEEKLY_PAYOUTS_ENABLED", "false") == "true",
+		StripePayoutWeekday: getEnv("STRIPE_PAYOUT_WEEKDAY", "monday"),
 		NATSCreds:           getEnv("NATS_CREDS", ""),
 		PostHogKey:          getEnv("POSTHOG_API_KEY", ""),
 		NATSStreamReplicas:  getEnvInt("NATS_STREAM_REPLICAS", 1),
@@ -618,7 +572,6 @@ func Load() {
 		LoyaltyCheckoutEnabled:          loyaltyCheckout,
 		MealPlanEscrowEnabled:           mealPlanEscrow,
 		LedgerShadowEnabled:             ledgerShadow,
-		WalletPaymentFlowEnabled:        walletPaymentFlow,
 		MealPlanRefundFlowV2Enabled:     mealPlanRefundV2,
 		MealSubscriptionAutoActivate:    mealSubAutoActivate,
 		MealSubscriptionsEnabled:        mealSubsEnabled,
@@ -634,12 +587,6 @@ func Load() {
 		SLMInferenceModel:               getEnv("SLM_INFERENCE_MODEL", "qwen2.5-1.5b-instruct"),
 		OrderPayoutAutoReleaseEnabled:   orderPayoutAutoRelease,
 		CateringDepositEnabled:          cateringDeposit,
-		OrderSagaEnabled:                orderSaga,
-		PaymentResolutionEnabled:        paymentResolution,
-		ConfirmReceiptFlowEnabled:       confirmReceiptFlow,
-		PickupReadyFlowEnabled:          pickupReadyFlow,
-		DeferredRefundFlowEnabled:       deferredRefundFlow,
-		OnboardingWorkflowEnabled:       onboardingWorkflow,
 		PIIEncryptionEnabled:            piiEncryption,
 		EmailOTPEnabled:                 emailOTP,
 		DocAuthenticityEnabled:          docAuthenticity,

@@ -21,16 +21,19 @@ export interface PlatformConfig {
 /** Matches DefaultPlatformPolicy on the server — used until the config loads. */
 export const DEFAULT_PLATFORM_FEE_PERCENT = 4.99;
 
-export function usePlatformConfig() {
+export function usePlatformConfig(chefId?: string) {
   return useQuery<PlatformConfig>({
-    queryKey: ['platform-config'],
-    queryFn: () => apiClient.get<PlatformConfig>('/platform/config'),
+    queryKey: ['platform-config', chefId ?? ''],
+    queryFn: () =>
+      apiClient.get<PlatformConfig>(
+        chefId ? `/platform/config?chefId=${chefId}` : '/platform/config'
+      ),
     staleTime: 1000 * 60 * 5,
   });
 }
 
 /** The live platform-fee percent, falling back to the server default while loading. */
-export function usePlatformFeePercent(): number {
-  const { data } = usePlatformConfig();
+export function usePlatformFeePercent(chefId?: string): number {
+  const { data } = usePlatformConfig(chefId);
   return data?.platformFeePercent ?? DEFAULT_PLATFORM_FEE_PERCENT;
 }

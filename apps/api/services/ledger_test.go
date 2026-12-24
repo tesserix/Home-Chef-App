@@ -111,7 +111,7 @@ func TestPostLedger_NonPositiveRejected(t *testing.T) {
 	require.ErrorContains(t, err, "positive")
 }
 
-// Idempotency: re-posting the same key credits exactly once (Temporal-retry safety).
+// Re-posting the same key credits exactly once.
 func TestPostLedger_Idempotent(t *testing.T) {
 	db := setupLedgerCoreDB(t)
 	u := uuid.New()

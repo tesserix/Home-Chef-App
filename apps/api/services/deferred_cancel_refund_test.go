@@ -31,7 +31,7 @@ func setupDeferredCancelRefundDB(t *testing.T) *gorm.DB {
 		status TEXT, payment_status TEXT, payment_provider TEXT DEFAULT 'cashfree', total REAL DEFAULT 0,
 		gateway_payment_id TEXT DEFAULT '', refund_amount REAL DEFAULT 0, refund_id TEXT DEFAULT '', refund_reason TEXT,
 		refund_initiated_by TEXT, refunded_at DATETIME, payout_hold_status TEXT DEFAULT '',
-		gateway_order_id TEXT DEFAULT '', created_at DATETIME, updated_at DATETIME, deleted_at DATETIME)`).Error)
+		gateway_order_id TEXT DEFAULT '', stripe_payment_intent_id TEXT DEFAULT '', currency TEXT DEFAULT 'INR', created_at DATETIME, updated_at DATETIME, deleted_at DATETIME)`).Error)
 	prev := database.DB
 	database.DB = db
 	t.Cleanup(func() { database.DB = prev })

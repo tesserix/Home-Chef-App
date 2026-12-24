@@ -54,6 +54,12 @@ func reconcileStuckRefunds() int {
 		if kind, err := TypedRefundOrderKind(database.DB, o.ID); err != nil || kind != "" {
 			continue
 		}
+		// An unconfirmed gateway refund must be resolved first, not assumed to have happened.
+		var unconfirmed int64
+		if err := database.DB.Model(&models.RefundTransaction{}).
+			Where("order_id = ? AND status = ? AND (scope_id = ? OR provider_amount > 0)", o.ID, models.RefundTxnPending, directRefundScope).Count(&unconfirmed).Error; err != nil || unconfirmed > 0 {
+			continue
+		}
 		full, ok, _ := finalizeStuckRefund(o.ID)
 		if !ok {
 			continue
@@ -131,11 +137,35 @@ func finalizeStuckRefund(orderID uuid.UUID) (full, healed bool, refundedPaise in
 			return res.Error
 		}
 		healed = res.RowsAffected == 1
-		return nil
+		if !healed {
+			return nil
+		}
+		return applyRefundSideEffects(tx, orderID, full)
 	})
 	if err != nil {
 		log.Printf("stuck-refund-reconcile: finalize order %s failed: %v", orderID, err)
 		return false, false, 0
 	}
 	return full, healed, refundedPaise
+}
+
+// applyRefundSideEffects does what the request path would have done had its write succeeded.
+func applyRefundSideEffects(tx *gorm.DB, orderID uuid.UUID, full bool) error {
+	var order models.Order
+	if err := tx.Where("id = ?", orderID).First(&order).Error; err != nil {
+		return err
+	}
+	// Delivered dishes were already made, so their capacity stays consumed.
+	if full && order.DeliveredAt == nil && order.Status != models.OrderStatusCancelled {
+		if err := ReleaseOrderCapacity(tx, &order); err != nil {
+			return err
+		}
+	}
+	if err := ReverseOrderLoyalty(tx, orderID); err != nil {
+		return err
+	}
+	return EnqueueEvent(tx, "orders.refunded", "order.refunded", order.CustomerID, map[string]interface{}{
+		"order_id": orderID.String(), "order_number": order.OrderNumber,
+		"refund_amount": order.RefundAmount, "initiated_by": "reconcile", "provider": order.PaymentProvider,
+	})
 }

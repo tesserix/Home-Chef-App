@@ -53,12 +53,6 @@ func runAcceptReminderScan(ctx context.Context) {
 		}
 	}()
 
-	// The saga owns the whole unaccepted-order lifecycle when it is on, reminders
-	// included — don't double up on the nudge any more than on the refund.
-	if sagaActive() {
-		return
-	}
-
 	sent := scanAcceptReminders(ctx, database.DB, time.Now())
 	if sent > 0 {
 		log.Printf("accept-reminder: nudged %d unaccepted order(s) nearing close", sent)
@@ -105,10 +99,7 @@ func scanAcceptReminders(ctx context.Context, db *gorm.DB, now time.Time) int {
 		// the nudge count.
 		newCount := order.AcceptReminderCount + 1
 
-		// Stamp FIRST, guarded on the count we read, and only notify if the stamp
-		// won. Two sweep instances (or a Temporal Schedule plus a stray ticker)
-		// would otherwise both read the same count and both push. The guarded
-		// UPDATE makes exactly one of them win; the loser sends nothing.
+		// Stamp first, guarded on the count read, so concurrent sweeps push once.
 		res := db.Model(&models.Order{}).
 			Where("id = ? AND accept_reminder_count = ?", order.ID, order.AcceptReminderCount).
 			Updates(map[string]any{

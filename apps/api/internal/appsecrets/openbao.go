@@ -171,8 +171,8 @@ func (c *Client) Delete(ctx context.Context, name string) error {
 	if err != nil {
 		return err
 	}
-	if !strings.HasPrefix(name, "prod-homechef-vendor-payment-") && !strings.HasPrefix(name, "prod-homechef-driver-payment-") {
-		return errors.New("deletion limited to payment-owner secrets")
+	if !strings.HasPrefix(name, "prod-homechef-vendor-payment-") && !strings.HasPrefix(name, "prod-homechef-driver-payment-") && !strings.HasPrefix(name, "prod-homechef-stripe-") {
+		return errors.New("deletion limited to payment secrets")
 	}
 	token, err := c.authenticate(ctx)
 	if err != nil {

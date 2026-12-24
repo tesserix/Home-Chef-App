@@ -488,8 +488,7 @@ func ConfirmMealPlanAdvance(db *gorm.DB, plan *models.MealPlan) (bool, error) {
 // confirmMealPlanAdvanceDBTx is the LOCAL-only confirm (no external calls): validate the
 // captured advance, flip awaiting_customer → confirmed + accepted days → confirmed, stamp
 // EscrowPaymentID, and enqueue the confirmed event — all in the caller's tx. Returns
-// confirmed=true only on the single transition it performed. Used by ConfirmMealPlanAdvance
-// and by the Temporal confirm activity.
+// confirmed=true only on the single transition it performed. Used by ConfirmMealPlanAdvance.
 func confirmMealPlanAdvanceDBTx(tx *gorm.DB, plan *models.MealPlan) (bool, error) {
 	// Bind + validate the captured payment to this plan's advance order + amount and
 	// stamp EscrowPaymentID (the anti-under-payment gate). No-op when escrow is off.

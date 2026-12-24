@@ -198,11 +198,6 @@ func (h *PaymentHandler) createCashfreePayment(c *gin.Context, order *models.Ord
 	order.PaymentProvider = models.PaymentProviderCashfree
 	order.GatewaySplitPaise = 0
 
-	// From here the order's fate stops depending on the client coming back:
-	// the durable poll asks the gateway itself until the answer is terminal.
-	// No-op unless PAYMENT_RESOLUTION_ENABLED is on.
-	services.StartPaymentResolution(order.ID)
-
 	h.respondCashfreeSession(c, order, cf, cfOrder, plan.CapturePaise, walletApplied, loyaltyApplied, quote)
 }
 
@@ -538,7 +533,6 @@ func (h *PaymentHandler) handleCashfreePaymentSuccess(payload json.RawMessage, s
 		if err := database.DB.Where(models.GatewayOrderIDColumn+" = ? AND mode = ?", cfOrderID, mode).
 			First(&ord).Error; err == nil {
 			services.MaybeGrantReward(database.DB, ord.ID)
-			services.StartOrderSaga(ord.ID)
 			services.NotifyPaymentSucceeded(database.DB, ord.ID)
 			// The guarded update above makes this the single pending→completed
 			// transition, so the client verify path won't also push. Best-effort.

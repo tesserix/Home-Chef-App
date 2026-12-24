@@ -13,6 +13,7 @@ package orderrefund
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
@@ -328,4 +329,25 @@ func TestCoordinator_RetryAfterGatewayFailure_SameScope_Succeeds(t *testing.T) {
 	require.NoError(t, err, "a retry after a FAILED attempt must be able to refund — otherwise the money is stranded forever")
 	require.Equal(t, 300.0, res.Amount)
 	require.Equal(t, 300.0, f.orderRefundAmount(o.ID), "the money is recorded exactly once")
+}
+
+// A reused row must not look like an old, already-sent attempt to the resolver.
+func TestCoordinator_RetryOfFailedRow_ClearsThePreviousSend(t *testing.T) {
+	f := newFixture(t)
+	o := f.seedPaidOrder(300)
+	f.gateway.err = errors.New("declined")
+	cmd := RefundCommand{OrderID: o.ID, Reason: "r", Actor: "admin", ScopeID: "cancel"}
+	_, err := f.coord.Refund(f.ctx, cmd)
+	require.Error(t, err)
+	require.NoError(t, f.db.Model(&models.RefundTransaction{}).Where("order_id = ?", o.ID).
+		Updates(map[string]any{"provider_amount": 300, "created_at": time.Now().Add(-time.Hour)}).Error)
+
+	f.gateway.err = ErrUnconfirmed
+	_, err = f.coord.Refund(f.ctx, cmd)
+
+	require.ErrorIs(t, err, ErrUnconfirmed)
+	row := f.ledgerRows(o.ID)[0]
+	require.Equal(t, models.RefundTxnPending, row.Status)
+	require.Zero(t, row.ProviderAmount)
+	require.WithinDuration(t, time.Now(), row.CreatedAt, time.Minute)
 }

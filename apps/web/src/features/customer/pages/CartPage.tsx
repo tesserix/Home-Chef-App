@@ -41,7 +41,7 @@ export default function CartPage() {
   const [promoError, setPromoError] = useState<string | null>(null);
   const [applyingPromo, setApplyingPromo] = useState(false);
 
-  const platformFeePercent = usePlatformFeePercent();
+  const platformFeePercent = usePlatformFeePercent(cart.chef?.id);
   const subtotal = cart.getSubtotal();
   const deliveryFee = cart.chef?.deliveryFee || 0;
   // Live policy rate, not a hardcoded guess — checkout prices from the same policy.

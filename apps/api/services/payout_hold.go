@@ -37,8 +37,8 @@ func SetOrderHoldAwaitingConfirmation(db *gorm.DB, orderID uuid.UUID) error {
 		First(&order, "id = ?", orderID).Error; err != nil {
 		return fmt.Errorf("payout-hold: load order %s: %w", orderID, err)
 	}
-	if order.GatewayOrderID == "" {
-		return nil // not a gateway-charged regular order
+	if order.GatewayOrderID == "" && !IsChefTransferDeferred(db, orderID) {
+		return nil // the chef was not held back for this order
 	}
 	res := db.Model(&models.Order{}).
 		Where("id = ? AND payout_hold_status = ?", orderID, models.PayoutHoldNone).

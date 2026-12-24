@@ -489,7 +489,7 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 	policy := services.GetPlatformPolicy()
 	deliveryFee := policy.BaseDeliveryFee
 	deliveryFeeSource := models.DeliveryFeeSourcePlatform
-	platformFee := subtotal * (policy.PlatformFeePercent / 100.0)
+	platformFee := subtotal * (services.PlatformFeePercentFor(database.DB, services.CurrencyForCountry(chef.PayoutCountry), policy.PlatformFeePercent) / 100.0)
 
 	// Tax is resolved per customer country (and state/region when known)
 	// from the tax_rates table rather than the single global TaxPercent.
@@ -674,6 +674,7 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 		ChefID:            chef.ID,
 		PaymentProvider:   orderProvider,
 		Currency:          orderCurrency,
+		CommissionRate:    services.CommissionRateForCurrency(database.DB, orderCurrency),
 		Timezone:          chefLoc.String(),
 		Status:            models.OrderStatusPending,
 		PaymentStatus:     models.PaymentPending,
@@ -1087,11 +1088,6 @@ func (h *OrderHandler) CancelOrder(c *gin.Context) {
 		log.Printf("cancel-refund: customer cancel of order %s failed: %v", order.ID, rErr)
 		services.CaptureBackgroundError(rErr)
 	}
-
-	// A customer cancelling their own pickup order should stop the collection
-	// reminders too — otherwise the app keeps telling them to go and fetch an
-	// order they just cancelled. No-op when no flow is running.
-	services.SignalPickupCancelledFlow(order.ID)
 
 	// Cancel any booked 3PL delivery (no-op if none exists yet). Off the
 	// response path; failure must not fail the order cancellation.

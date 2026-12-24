@@ -72,11 +72,7 @@ func (s BatchState) Transition(to BatchState) (BatchState, error) {
 	return to, nil
 }
 
-// Batch is one payee's payout for one business date.
-//
-// The (tenant, payee, business date) uniqueness is enforced by a database
-// index, not only by Temporal's workflow-ID dedupe. Two independent guarantees
-// are warranted here: a duplicate batch is a duplicate payment.
+// Batch is one payee's payout for one business date; a unique index prevents duplicates.
 type Batch struct {
 	ID       uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
 	TenantID string    `gorm:"type:varchar(64);not null;uniqueIndex:idx_payout_batch_unique" json:"tenantId"`

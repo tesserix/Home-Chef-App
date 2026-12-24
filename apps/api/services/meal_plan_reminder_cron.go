@@ -201,8 +201,7 @@ func runMealPlanChefReminderScan(_ context.Context) {
 	}
 }
 
-// StartMealPlanReminderCron is the legacy in-process fallback (used when Temporal
-// is off): run once, then on a ticker until ctx is cancelled.
+// StartMealPlanReminderCron runs once, then on a ticker until ctx is cancelled.
 func StartMealPlanReminderCron(ctx context.Context) {
 	go func() {
 		runMealPlanChefReminderScan(ctx)

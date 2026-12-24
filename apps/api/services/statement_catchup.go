@@ -220,6 +220,7 @@ func loadCatchupOrders(db *gorm.DB, limit int) ([]catchupRow, error) {
 		Where("o.billed_statement_id IS NULL").
 		Where("o.refunded_at IS NULL").
 		Where("COALESCE(o.gateway_split_paise, 0) = 0").
+		Where("COALESCE(o.stripe_payment_intent_id, '') = ''").
 		Where("COALESCE(o.payout_hold_status, '') IN ?", payableHoldStates()).
 		Limit(limit).
 		Scan(&rows).Error
@@ -403,7 +404,7 @@ func runStatementCatchupScan(_ context.Context) {
 	reconcileStatementCatchup()
 }
 
-// StartStatementCatchupCron is the in-process ticker fallback (Temporal disabled).
+// StartStatementCatchupCron is the in-process ticker.
 func StartStatementCatchupCron(ctx context.Context) {
 	go func() {
 		runStatementCatchupScan(ctx)

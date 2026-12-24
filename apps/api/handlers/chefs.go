@@ -1870,25 +1870,8 @@ func (h *ChefHandler) UpdateOrderStatus(c *gin.Context) {
 		return
 	}
 
-	// Forward the lifecycle transition to the Order saga (#122) when enabled —
-	// the saga awaits these as signals. No-op when ORDER_SAGA_ENABLED is off, so
-	// this is invisible until ops cuts over.
 	switch order.Status {
-	case models.OrderStatusAccepted:
-		services.SignalOrderChefDecision(order.ID, true, "")
-		// The delivery fee is the chef's own published price for the distance and is
-		// settled at checkout — accepting never re-prices it. (Orders placed before
-		// that rule carry delivery_fee_final and are still displayed from it.)
-	case models.OrderStatusReady:
-		services.SignalOrderReady(order.ID)
 	case models.OrderStatusDelivered:
-		services.SignalOrderDelivered(order.ID)
-		// For a pickup order, `delivered` means the customer turned up and took it
-		// — end the collection-reminder loop rather than letting it keep nagging
-		// someone who is already eating.
-		if order.FulfillmentType == models.FulfillmentPickup {
-			services.SignalOrderCollectedFlow(order.ID)
-		}
 		// Self-delivery release: a chef marking their OWN order delivered (tiffin
 		// days are usually chef-delivered) must release any held meal-plan-day /
 		// group-order payout — otherwise release only ever fires from the courier
@@ -1911,25 +1894,14 @@ func (h *ChefHandler) UpdateOrderStatus(c *gin.Context) {
 		// Chef rewards: loyalty points for the delivered order + the referral
 		// milestone check. Both idempotent, never fatal.
 		services.OnChefOrderDelivered(database.DB, order.ID)
-		// Kick off the durable reminder + auto-confirm flow (#auto-confirm). Gated
-		// off by default; no-op until CONFIRM_RECEIPT_FLOW_ENABLED is set.
-		services.StartConfirmReceiptFlow(order.ID)
 	case models.OrderStatusCancelled, models.OrderStatusRejected:
 		// #392: a chef rejecting/cancelling a PAID order must refund the customer in
-		// full (chef's fault). Previously this only signalled the Temporal saga, which
-		// is a no-op when ORDER_SAGA_ENABLED is off (the default) → the customer was
-		// charged and got nothing. RefundOrderForCancellation is idempotent + no-ops an
-		// unpaid order. Both it and the saga's CompensateOrderRefund now claim the SAME
-		// atomic refund mutex (payment_status completed→refunded), so even with the saga
-		// enabled exactly one of them refunds. Best-effort: never fail the status change.
+		// full (chef's fault). RefundOrderForCancellation is idempotent + no-ops an
+		// unpaid order. Best-effort: never fail the status change.
 		if rErr := services.RefundOrderForCancellation(&order, "chef", "chef "+string(order.Status)); rErr != nil {
 			log.Printf("cancel-refund: chef %s of order %s failed: %v", order.Status, order.ID, rErr)
 			services.CaptureBackgroundError(rErr)
 		}
-		services.SignalOrderCancelled(order.ID, "cancelled by chef")
-		// A cancelled pickup order has nothing left to collect — stop the reminders
-		// and the chef escalation. Harmless no-op when no flow is running.
-		services.SignalPickupCancelledFlow(order.ID)
 	}
 
 	// Auto-dispatch a 3PL delivery once the food is ready for pickup. Runs off
@@ -1938,19 +1910,13 @@ func (h *ChefHandler) UpdateOrderStatus(c *gin.Context) {
 	// Pickup orders are collected by the customer; chef_delivery (Phase 2) is
 	// carried by the chef. Neither dispatches a provider.
 	if order.Status == models.OrderStatusReady && order.FulfillmentType == models.FulfillmentDelivery {
-		// Durable dispatch via Temporal when enabled (retries the flaky 3PL
-		// booking, survives crashes); falls back to the inline goroutine
-		// otherwise. Idempotent by order ID, so repeated "ready" updates are safe.
 		services.EnqueueDeliveryDispatch(order.ID)
 	}
 
-	// The pickup counterpart of that dispatch. A delivery order at `ready` hands
-	// off to a carrier that keeps driving it to a conclusion; a pickup order hands
-	// off to a customer who has to remember to turn up, and until now nothing on
-	// the platform followed that up. Starts the durable ready-notice + reminder
-	// flow, idempotent by order ID so a double "Mark ready" never double-notifies.
 	if order.Status == models.OrderStatusReady && order.FulfillmentType == models.FulfillmentPickup {
-		services.StartPickupReadyFlow(order.ID)
+		if err := services.AnnouncePickupReady(database.DB, order.ID); err != nil {
+			log.Printf("pickup: ready notice for order %s failed: %v", order.ID, err)
+		}
 	}
 
 	// Chef view: area-only address, no customer PII (privacy).

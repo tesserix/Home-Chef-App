@@ -37,7 +37,7 @@ func inFlightOrderStatuses() []models.OrderStatus {
 	}
 }
 
-// StartStuckOrderCron is the legacy in-process fallback (used when Temporal is off).
+// StartStuckOrderCron is the in-process ticker.
 func StartStuckOrderCron(ctx context.Context) {
 	go func() {
 		runStuckOrderSweep(ctx)

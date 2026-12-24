@@ -141,7 +141,7 @@ func (h *OrderHandler) QuoteDeliveryFee(c *gin.Context) {
 	pricing := models.ComputeOrderPricing(models.PricingInput{
 		Subtotal:    req.Subtotal,
 		DeliveryFee: effectiveDelivery,
-		PlatformFee: req.Subtotal * (policy.PlatformFeePercent / 100.0),
+		PlatformFee: req.Subtotal * (services.PlatformFeePercentFor(database.DB, services.CurrencyForCountry(chef.PayoutCountry), policy.PlatformFeePercent) / 100.0),
 		Discount:    req.Discount,
 		Tip:         req.Tip,
 		Rates:       taxRule.ComponentRates(services.DeliveryByPlatform(fulfillmentForTax(req.Fulfillment), services.ThirdPartyDeliveryEnabled())),

@@ -12,30 +12,8 @@ import (
 	"github.com/homechef/api/models"
 )
 
-// payout_reconcile_cron.go — the released/reversed-but-unsettled payout reconcile
-// (#459, the #388 follow-up the payout_release.go header flags). ReleaseHold /
-// ReverseHold flip payout_hold_status in a committed tx and only THEN run the money
-// seam post-commit; if that seam fails the row is left released/reversed with money
-// UNMOVED and payout_settled_at NULL, and nothing re-drives it (the auto-confirm
-// sweep only touches awaiting_customer_confirmation). This cron re-drives exactly
-// those drift rows (settled_at IS NULL) through the SAME settleRelease/settleReverse
-// helpers, stamping settled_at on seam success.
-//
-// SAFETY:
-//   - Flag-gated: the whole scan is a pure DB no-op unless payoutMovementEnabled()
-//     || MealPlanEscrowActive(). Both default OFF at launch → nothing runs.
-//   - Never invents a status transition — it only re-drives the seam for a status an
-//     admin/sweep already committed. It cannot double-pay: stampPayoutSettled is a
-//     conditional UPDATE on settled_at IS NULL, ReleaseOrderSplit refuses an
-//     already-split order, and ReleaseDayPayout tolerates a released transfer.
-//   - Bounded (sweepBatchLimit per sweep), recover() at the top, log-and-continue per
-//     row so one bad row can't abort the batch.
-//   - Attempt-capped in the DB (payout_settle_attempts): a permanently-failing
-//     transfer is retried at most payoutReconcileMaxAttempts times, then ALERT-logged
-//     for ops. The column (not an in-memory counter) is deliberate — the cron may run
-//     as a fresh Temporal activity process each tick, where an in-memory map would
-//     never persist and so never cap. Tradeoff: one extra small INT column vs. a
-//     counter that silently fails to cap under the per-activity Temporal model.
+// payout_reconcile_cron.go re-drives released or reversed holds whose money never moved (#459).
+// Safe to repeat; attempts are capped in the database so a failing transfer alerts.
 
 // payoutReconcileInterval is how often the reconcile sweep runs.
 const payoutReconcileInterval = 10 * time.Minute
@@ -48,8 +26,7 @@ const payoutReconcileMaxAttempts = 5
 // / settleReverse both satisfy it, so the sweeps stay status-generic.
 type settleFn func(db *gorm.DB, aggType string, id uuid.UUID) error
 
-// StartPayoutReconcileCron is the legacy in-process fallback (used when Temporal is
-// off): run once, then on a ticker until ctx is cancelled.
+// StartPayoutReconcileCron runs once, then on a ticker until ctx is cancelled.
 func StartPayoutReconcileCron(ctx context.Context) {
 	go func() {
 		runPayoutReconcileScan(ctx)
@@ -70,7 +47,7 @@ func StartPayoutReconcileCron(ctx context.Context) {
 
 // runPayoutReconcileScan re-drives every released/reversed-but-unsettled hold once.
 // Pure no-op while both escrow flags are OFF.
-func runPayoutReconcileScan(_ context.Context) {
+func runPayoutReconcileScan(ctx context.Context) {
 	defer func() {
 		if r := recover(); r != nil {
 			log.Printf("payout-reconcile: panic recovered: %v", r)
@@ -103,6 +80,7 @@ func runPayoutReconcileScan(_ context.Context) {
 	// A refund whose money leg succeeded but whose terminal persist failed is left STUCK at
 	// payment_status=refunded (ledger already correct, #602). Finalizing it is plain DB state
 	// (the money already moved), so it must run with the escrow flags OFF too.
+	ResolvePendingStripeRefunds(ctx, database.DB, time.Now())
 	reconcileStuckRefunds()
 	// A chef cancel whose synchronous gateway refund couldn't be issued leaves a durable
 	// "pending:gateway-retry:<paise>" sentinel in refund_id (the order itself already

@@ -158,9 +158,7 @@ func runMealPlanDayReleaseScan(_ context.Context) {
 	}
 }
 
-// StartMealPlanDayReleaseCron is the legacy in-process fallback ticker (used when
-// Temporal is off): fire the sweep every mealPlanReleaseInterval until ctx is
-// cancelled.
+// StartMealPlanDayReleaseCron runs the release sweep on a ticker until ctx is cancelled.
 func StartMealPlanDayReleaseCron(ctx context.Context) {
 	go func() {
 		t := time.NewTicker(mealPlanReleaseInterval)

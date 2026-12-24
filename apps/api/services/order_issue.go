@@ -27,9 +27,7 @@ var ErrNothingToRefund = errors.New("order has nothing left to refund")
 // clawback.
 var ErrGoodwillFullRefund = errors.New("platform goodwill applies to partial refunds only")
 
-// order_issue.go — the order-issue refund engine (#37). Reuses the wallet
-// (idempotent CreditWallet, source=refund) as the refund sink. The reward grant
-// is a plain in-tx credit — no Temporal.
+// order_issue.go is the order-issue refund engine; refunds go to the wallet idempotently (#37).
 
 // LineRefundAmount is the refundable amount for one order line: its subtotal
 // plus its proportional share of the order's FOOD GST (computed against the

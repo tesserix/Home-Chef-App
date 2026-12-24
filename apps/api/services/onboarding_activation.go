@@ -10,12 +10,7 @@ import (
 	"github.com/homechef/api/models"
 )
 
-// onboarding_activation.go — the chef-onboarding activation, extracted so it can
-// run either inline from the approval handler or as a durable Temporal activity
-// (#126). It is idempotent (every write is a state-set, repeatable safely), so a
-// retried activity converges, and it returns an error so the workflow retries a
-// transient DB failure — closing the gap where a crash mid-approval left a chef
-// "approved" in the ApprovalRequest table but never actually verified/activated.
+// onboarding_activation.go verifies and activates an approved chef; safe to repeat.
 
 // ActivateChefOnboarding verifies + activates the chef behind a kitchen-onboarding
 // approval and promotes their user to the chef role. No-op for any other approval
@@ -30,9 +25,7 @@ func ActivateChefOnboarding(db *gorm.DB, approvalID uuid.UUID, mode string) erro
 	}
 
 	now := time.Now()
-	// An empty mode means "whatever the admin chose at approval time", read back
-	// from the approval row. That is the path the durable Temporal activity
-	// takes, so a retry after a crash still activates into the right world.
+	// An empty mode means the admin's choice, read back from the approval row.
 	if mode == "" {
 		mode = approval.ApprovedMode
 	}

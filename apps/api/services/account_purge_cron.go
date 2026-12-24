@@ -29,9 +29,7 @@ const (
 	accountPurgeBatch = 200
 )
 
-// StartAccountPurgeCron launches the purge sweeper. Returns immediately; lives
-// for the life of ctx. Used only when Temporal Schedules are unavailable — see
-// cronJobs() in cron_temporal.go.
+// StartAccountPurgeCron is the in-process ticker for the purge sweep.
 func StartAccountPurgeCron(ctx context.Context) {
 	go func() {
 		runAccountPurgeScan(ctx)

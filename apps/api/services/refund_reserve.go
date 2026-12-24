@@ -1,16 +1,6 @@
 package services
 
-// refund_reserve.go — thin wrappers over services/refundreserve (#690).
-//
-// The reservation protocol MOVED to refundreserve because it is the cross-path mutex,
-// and services/orderrefund's coordinator must take the same claim as these legacy paths
-// while both are live during #690's migration — but orderrefund cannot import services
-// (services imports orderrefund as call sites migrate), so the protocol had to live below
-// both. See refundreserve/reserve.go for the full #609 rationale.
-//
-// These wrappers keep the existing call sites (cancellation_order_refund, payment.go,
-// chef_order_cancel, temporal_order, order_issue) and their tests unchanged — the move is
-// a pure refactor with no behaviour change.
+// refund_reserve.go wraps services/refundreserve, the cross-path refund mutex (#609, #690).
 
 import (
 	"github.com/google/uuid"

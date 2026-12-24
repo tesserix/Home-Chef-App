@@ -28,6 +28,7 @@ func TestStripeRefundLifecycle_PartialRetryAndRemainingFull(t *testing.T) {
 				require.NoError(t, db.Exec("ALTER TABLE orders ADD COLUMN "+column).Error)
 			}
 			require.NoError(t, db.Exec(chefPayoutsDDL).Error)
+			require.NoError(t, db.Exec(refundTransactionsDDL).Error)
 			require.NoError(t, db.Exec(chefPenaltiesDDL).Error)
 			require.NoError(t, db.Exec("ALTER TABLE order_items ADD COLUMN name text").Error)
 			require.NoError(t, db.Exec("ALTER TABLE order_items ADD COLUMN price real").Error)
@@ -140,4 +141,37 @@ func TestStripeRefundLifecycle_PartialRetryAndRemainingFull(t *testing.T) {
 			require.Len(t, amounts, 2)
 		})
 	}
+}
+
+const refundTransactionsDDL = `CREATE TABLE refund_transactions (id TEXT PRIMARY KEY, order_id TEXT, provider TEXT, provider_payment_id TEXT,
+	provider_refund_id TEXT, amount REAL, currency_code TEXT, provider_amount REAL DEFAULT 0, status TEXT, reason TEXT, idempotency_key TEXT UNIQUE,
+	scope_id TEXT, actor TEXT, failure_reason TEXT, created_at DATETIME, updated_at DATETIME, completed_at DATETIME)`
+
+func TestInitiateRefund_StripeTimeout_KeepsMoneyReserved(t *testing.T) {
+	db := setupPayDB(t)
+	require.NoError(t, db.Exec(refundTransactionsDDL).Error)
+	originalConfig, originalTransport := config.AppConfig, http.DefaultTransport
+	config.AppConfig = &config.Config{Environment: "test", StripeMarkets: map[string]config.StripeMarketSlots{"AU": {Test: config.StripeCredentials{SecretKey: "sk_test_fixture"}}}}
+	services.InvalidateStripe()
+	t.Cleanup(func() {
+		config.AppConfig, http.DefaultTransport = originalConfig, originalTransport
+		services.InvalidateStripe()
+	})
+	http.DefaultTransport = stripeRefundTransport(func(*http.Request) (*http.Response, error) {
+		return nil, fmt.Errorf("deadline exceeded")
+	})
+	customer := payUser(t, db, "customer")
+	chefUser := payUser(t, db, "chef")
+	chef := payChef(t, db, chefUser)
+	order := payOrderOn(t, db, models.PaymentProviderStripe, customer, chef, "completed", 50, "", "")
+	require.NoError(t, db.Exec(`UPDATE orders SET currency='AUD', mode='test', stripe_payment_intent_id='pi_test' WHERE id=?`, order).Error)
+
+	response := callPay(chefUser, http.MethodPost, "/payments/order/"+order.String()+"/refund", regRefund,
+		map[string]any{"amount": 20.0, "reason": "quality"})
+
+	require.Equal(t, http.StatusAccepted, response.Code, response.Body.String())
+	require.Equal(t, 20.0, loadRefundState(t, db, order).RefundAmount)
+	var status string
+	require.NoError(t, db.Raw(`SELECT status FROM refund_transactions WHERE order_id=?`, order.String()).Scan(&status).Error)
+	require.Equal(t, "pending", status)
 }

@@ -194,3 +194,21 @@ func TestLoadStatementOrderRows_SelectsPerSupplyTax(t *testing.T) {
 	assert.Equal(t, 16.00, ChefTaxOf(legacy.Tax, legacy.TaxFood, legacy.TaxService),
 		"an order with no per-supply snapshot must keep the legacy whole-tax behaviour")
 }
+
+// A Stripe order's chef share travels through Stripe, so a statement must not owe it again.
+func TestLoadStatementOrderRows_ExcludesStripeOrders(t *testing.T) {
+	db := setupStatementRowsDB(t)
+	chefID := uuid.New()
+	require.NoError(t, db.Exec(`INSERT INTO chef_profiles (id, user_id, business_name, state) VALUES (?,?,?,?)`,
+		chefID.String(), uuid.New().String(), "Test Kitchen", "NSW").Error)
+	weekStart := time.Date(2026, 7, 27, 0, 0, 0, 0, time.UTC)
+	require.NoError(t, db.Exec(`INSERT INTO orders (id, order_number, chef_id, status, delivered_at, subtotal, total,
+		payout_hold_status, commission_rate, stripe_payment_intent_id) VALUES (?,?,?,?,?,?,?,?,?,?)`,
+		uuid.NewString(), "STRIPE", chefID.String(), "delivered", weekStart.Add(36*time.Hour),
+		50.0, 50.0, "released", 0.025, "pi_1").Error)
+
+	rows, err := loadStatementOrderRows(weekStart, weekStart.AddDate(0, 0, 7))
+
+	require.NoError(t, err)
+	require.Empty(t, rows)
+}

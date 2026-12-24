@@ -1,9 +1,6 @@
 package services
 
-// winback_cron.go — the daily lapse scan that drives the customer-lapse win-back
-// trigger (#42/#275). Reconciles open offers, then issues a win-back to freshly
-// lapsed customers. Mirrors the fssai-reminder cron: in-process ticker fallback +
-// Temporal-schedule activity, panic-safe, Redis SETNX idempotency.
+// winback_cron.go is the daily lapsed-customer win-back scan (#42, #275).
 
 import (
 	"context"
@@ -23,8 +20,7 @@ const winbackScanInterval = 24 * time.Hour
 // first run can't blast the entire lapsed backlog at once.
 const winbackScanLimit = 200
 
-// StartWinbackCron runs the daily scan as an in-process ticker (the Temporal
-// schedule path calls runWinbackScan directly).
+// StartWinbackCron is the in-process ticker.
 func StartWinbackCron(ctx context.Context) {
 	go func() {
 		runWinbackScan(ctx)

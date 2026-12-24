@@ -100,7 +100,7 @@ func newFixture(t *testing.T, opts ...fixtureOpt) *fixture {
 	require.NoError(t, db.Exec(`CREATE TABLE refund_transactions (
 		id TEXT PRIMARY KEY, order_id TEXT NOT NULL, provider TEXT NOT NULL,
 		provider_payment_id TEXT, provider_refund_id TEXT,
-		amount REAL NOT NULL, currency_code TEXT NOT NULL DEFAULT 'INR',
+		amount REAL NOT NULL, currency_code TEXT NOT NULL DEFAULT 'INR', provider_amount REAL DEFAULT 0,
 		status TEXT NOT NULL DEFAULT 'pending', reason TEXT,
 		idempotency_key TEXT NOT NULL UNIQUE, scope_id TEXT NOT NULL,
 		actor TEXT, failure_reason TEXT,

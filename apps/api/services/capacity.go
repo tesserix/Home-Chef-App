@@ -472,3 +472,21 @@ func BuildSlotAvailability(s *models.ChefCapacitySettings, chefID uuid.UUID, now
 	}
 	return out
 }
+
+// ReleaseOrderCapacity frees the daily dish capacity and delivery slot an unmade order held.
+func ReleaseOrderCapacity(tx *gorm.DB, order *models.Order) error {
+	var items []models.OrderItem
+	if err := tx.Where("order_id = ?", order.ID).Find(&items).Error; err != nil {
+		return err
+	}
+	day := CapacityDay(order.CreatedAt, OrderLocation(order))
+	for _, it := range items {
+		if err := ReleaseCapacity(tx, it.MenuItemID, it.Quantity, day); err != nil {
+			return err
+		}
+	}
+	if order.DeliverySlot != "" && order.ScheduledFor != nil {
+		return ReleaseSlot(tx, order.ChefID, order.DeliverySlot, 1, CapacityDay(*order.ScheduledFor, OrderLocation(order)))
+	}
+	return nil
+}

@@ -69,20 +69,8 @@ func Active() bool {
 	return pii.active
 }
 
-// InitIfEnabled is the startup hook EVERY binary that touches the database must
-// call — the API server, the Temporal worker, and any future entrypoint.
-//
-// It exists because "which processes need the key" is not a per-binary decision:
-// the flag is deployment-wide, and any process that GORM-scans a row with an
-// encrypted column needs the key to decrypt it. When the worker skipped this,
-// every activity that loaded an order failed permanently with "encrypted value
-// but crypto not initialized" — a delivery dispatch retried 50+ times and the
-// confirm-receipt reminder/auto-confirm flow could never run at all.
-//
-// Disabled → no-op, so a deployment with the flag off is unaffected. Enabled but
-// failing to initialize is returned as an error for the caller to treat as
-// fatal: continuing would silently write plaintext into columns the rest of the
-// fleet reads as ciphertext.
+// InitIfEnabled must be called by every binary that reads the database.
+// An error means enabled but unusable; callers must treat it as fatal.
 func InitIfEnabled(ctx context.Context, enabled bool, projectID string) error {
 	if !enabled {
 		return nil

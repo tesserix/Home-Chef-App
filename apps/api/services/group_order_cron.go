@@ -9,14 +9,10 @@ import (
 	"github.com/homechef/api/models"
 )
 
-// group_order_cron.go — expires abandoned OPEN group/office carts past their TTL
-// (#46). Only open carts are swept (no money has moved yet — payment happens
-// after lock). A locked-but-unpaid group is left for the host to cancel, which
-// refunds any partial payers. Runs as a durable Temporal Schedule with the
-// in-process ticker as the legacy fallback.
+// group_order_cron.go expires abandoned open group carts past their TTL (#46).
 const groupOrderSweepInterval = 30 * time.Minute
 
-// StartGroupOrderCron is the legacy in-process fallback (Temporal off).
+// StartGroupOrderCron is the in-process ticker.
 func StartGroupOrderCron(ctx context.Context) {
 	go func() {
 		runGroupOrderSweep(ctx)

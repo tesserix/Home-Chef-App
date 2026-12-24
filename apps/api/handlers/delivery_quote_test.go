@@ -277,3 +277,14 @@ func TestQuoteEndpoint_RejectsCrossMarketDelivery(t *testing.T) {
 	require.Equal(t, http.StatusUnprocessableEntity, w.Code)
 	require.Contains(t, w.Body.String(), "address_market_mismatch")
 }
+
+func TestQuoteEndpoint_PlatformFeeByMarket(t *testing.T) {
+	db := setupQuoteDB(t)
+	for country, want := range map[string]float64{"AU": 2.99, "IN": 4.99} {
+		chefID := uuid.New()
+		require.NoError(t, db.Exec(`INSERT INTO chef_profiles (id, user_id, offers_pickup, payout_country) VALUES (?,?,1,?)`,
+			chefID.String(), uuid.NewString(), country).Error)
+		out := quote(t, chefID, `{"country":"`+country+`","subtotal":100,"fulfillment":"pickup"}`)
+		require.Equal(t, want, out["platformFee"], country)
+	}
+}

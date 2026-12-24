@@ -60,6 +60,8 @@ type RefundTransaction struct {
 	// start.
 	Amount       float64 `gorm:"not null" json:"amount"`
 	CurrencyCode string  `gorm:"type:char(3);not null;default:'INR'" json:"currencyCode"`
+	// ProviderAmount is what was sent to the provider, which excludes any wallet share.
+	ProviderAmount float64 `gorm:"default:0" json:"providerAmount"`
 
 	Status RefundTxnStatus `gorm:"type:varchar(16);not null;default:'pending';index" json:"status"`
 	Reason string          `gorm:"type:varchar(200)" json:"reason,omitempty"`

@@ -305,11 +305,7 @@ func SettleCashfreeOrder(order *models.Order) (bool, string, error) {
 			fmt.Errorf("%w: %v", ErrPaymentSettlementPending, err)
 	} else {
 		MaybeGrantReward(database.DB, order.ID)
-		StartOrderSaga(order.ID)
 		NotifyPaymentSucceeded(database.DB, order.ID)
-		// End the durable payment poll now rather than on its next tick.
-		// Best-effort: the poll reaches the same answer by itself.
-		SignalPaymentResolved(order.ID)
 	}
 
 	// Debit the applied store credit and burn the loyalty points now that the

@@ -100,6 +100,7 @@ resource "aws_ecs_task_definition" "application" {
         STORAGE_PROVIDER            = "s3", S3_PUBLIC_BUCKET = aws_s3_bucket.files["assets"].id, S3_PRIVATE_BUCKET = aws_s3_bucket.files["documents"].id,
         S3_PUBLIC_BASE_URL          = "https://api.${local.domain}/assets", AWS_REGION = local.region, REDIS_URL = "redis://${local.coordination_host}:6379",
         NATS_URL                    = "nats://${local.coordination_host}:4222", NATS_STREAM_REPLICAS = "1",
+        JOBS_QUEUE_URL              = aws_sqs_queue.jobs.url,
         POSTHOG_API_KEY             = "phc_r5ckz2krfR22o73Bq842LHGn9gXLoAMdyFBdNLPqUp9Z",
         CORS_ORIGINS                = join(",", [for host in local.hosts : "https://${host}"])
       } : { name = key, value = value }],

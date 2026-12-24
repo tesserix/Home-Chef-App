@@ -22,7 +22,7 @@ import (
 // generation and completed once every day reaches a terminal state.
 const mealPlanFulfillmentInterval = 15 * time.Minute
 
-// StartMealPlanFulfillmentCron is the legacy in-process fallback (Temporal off).
+// StartMealPlanFulfillmentCron is the in-process ticker.
 func StartMealPlanFulfillmentCron(ctx context.Context) {
 	go func() {
 		runMealPlanFulfillment(ctx)

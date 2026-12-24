@@ -23,8 +23,7 @@ const payoutAutoConfirmInterval = 15 * time.Minute
 // sweepBatchLimit bounds one scan so a large backlog cannot run unboundedly.
 const sweepBatchLimit = 500
 
-// StartPayoutAutoConfirmCron is the legacy in-process fallback (used when Temporal
-// is off): run once, then on a ticker until ctx is cancelled.
+// StartPayoutAutoConfirmCron runs once, then on a ticker until ctx is cancelled.
 func StartPayoutAutoConfirmCron(ctx context.Context) {
 	go func() {
 		runPayoutAutoConfirmScan(ctx)

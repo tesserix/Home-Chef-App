@@ -665,7 +665,6 @@ func (h *DeliveryHandler) UpdateDeliveryStatus(c *gin.Context) {
 		if err := services.SetOrderHoldAwaitingConfirmation(database.DB, delivery.OrderID); err != nil {
 			log.Printf("payout-hold: park order %s on courier delivery failed: %v", delivery.OrderID, err)
 		}
-		services.StartConfirmReceiptFlow(delivery.OrderID)
 		// Chef rewards: loyalty points + referral milestone check (idempotent).
 		services.OnChefOrderDelivered(database.DB, delivery.OrderID)
 		// Update partner stats

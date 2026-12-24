@@ -19,8 +19,7 @@ import (
 
 const mealSubOrderScanInterval = 1 * time.Hour
 
-// StartMealSubscriptionOrderCron runs the order-generation scan as an in-process
-// ticker (the Temporal-schedule path calls runMealSubscriptionDailyOrders directly).
+// StartMealSubscriptionOrderCron is the in-process ticker for order generation.
 func StartMealSubscriptionOrderCron(ctx context.Context) {
 	go func() {
 		runMealSubscriptionDailyOrders(ctx)

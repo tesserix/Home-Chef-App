@@ -12,14 +12,10 @@ import (
 	"github.com/homechef/api/models"
 )
 
-// meal_plan_cron.go — sweeps the negotiation cutoffs for the tiffin meal-plan
-// (#197). Registered in cronJobs() so it runs as a durable Temporal Schedule
-// (exactly-once, leader-elected) with the in-process ticker as the legacy
-// fallback. A lapsed chef-respond-by or customer-approve-by expires the plan
-// (and, once escrow is enabled (#194), fully refunds it).
+// meal_plan_cron.go expires meal-plan negotiations past their cutoffs (#197).
 const mealPlanSweepInterval = 5 * time.Minute
 
-// StartMealPlanCron is the legacy in-process fallback (used when Temporal is off).
+// StartMealPlanCron is the in-process ticker.
 func StartMealPlanCron(ctx context.Context) {
 	go func() {
 		runMealPlanSweep(ctx)

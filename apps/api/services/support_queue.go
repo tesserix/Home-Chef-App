@@ -1,9 +1,4 @@
-// Support-chat staff queue bridge. Otto (support-platform) publishes queue
-// transitions to NATS (otto.support.<tenant>.<event>, see the SUPPORT
-// stream); this consumer turns them into the SupportQueueWorkflow SLA loop:
-// created/escalated SignalWithStart the per-conversation workflow, and
-// accepted/closed signal it to stop. When Temporal is disabled the first
-// notice still goes out inline so staff never miss a waiting chat.
+// Staff support-chat queue: first notice on arrival, later ones from the reminder sweep.
 package services
 
 import (
@@ -18,10 +13,43 @@ import (
 	"github.com/homechef/api/config"
 	"github.com/homechef/api/database"
 	"github.com/homechef/api/models"
-	apitemporal "github.com/homechef/api/temporal"
-	"github.com/homechef/api/temporal/workflows"
-	"go.temporal.io/api/serviceerror"
 )
+
+// Notice kinds sent to the staff mailbox.
+const (
+	SupportNoticeWaiting    = "waiting"
+	SupportNoticeEscalated  = "escalated"
+	SupportNoticeReminder   = "reminder"
+	SupportNoticeUnattended = "unattended"
+)
+
+// SupportQueueNotice is one staff notice about a waiting chat.
+type SupportQueueNotice struct {
+	Kind           string        `json:"kind"`
+	ConversationID string        `json:"conversationId"`
+	TenantID       string        `json:"tenantId"`
+	CaseID         string        `json:"caseId,omitempty"`
+	Subject        string        `json:"subject,omitempty"`
+	IntakeReason   string        `json:"intakeReason,omitempty"`
+	CustomerName   string        `json:"customerName,omitempty"`
+	CustomerEmail  string        `json:"customerEmail,omitempty"`
+	Waiting        time.Duration `json:"waiting"`
+}
+
+// SupportQueueTicketInput describes the ticket raised for an unanswered chat.
+type SupportQueueTicketInput struct {
+	ConversationID, TenantID, CaseID, Subject string
+	IntakeReason, CustomerName, CustomerEmail string
+	WaitedSeconds                             int
+}
+
+func ticketInput(n SupportQueueNotice) SupportQueueTicketInput {
+	return SupportQueueTicketInput{
+		ConversationID: n.ConversationID, TenantID: n.TenantID, CaseID: n.CaseID, Subject: n.Subject,
+		IntakeReason: n.IntakeReason, CustomerName: n.CustomerName, CustomerEmail: n.CustomerEmail,
+		WaitedSeconds: int(n.Waiting.Seconds()),
+	}
+}
 
 // Tenants otto scopes HomeChef conversations to. The vendor tenant keeps
 // chef threads in their own queue lane (see otto TenantReasons).
@@ -72,58 +100,55 @@ func handleOttoQueueEvent(ctx context.Context, subject string, data []byte) erro
 		return nil
 	}
 
-	wfID := "homechef:support-queue:" + ev.ConversationID
-	sig := workflows.SupportQueueSignal{Event: ev.Event, AssigneeName: ev.AssigneeName}
-
 	switch ev.Event {
 	case "created", "escalated":
-		in := workflows.SupportQueueInput{
-			ConversationID: ev.ConversationID,
-			TenantID:       ev.TenantID,
-			CaseID:         ev.CaseID,
-			Subject:        ev.Subject,
-			IntakeReason:   ev.IntakeReason,
-			CustomerName:   ev.CustomerName,
-			CustomerEmail:  ev.CustomerEmail,
-			Escalated:      ev.Event == "escalated",
-		}
-		if temporalRT == nil {
-			// Inline fallback — at least the immediate notice goes out.
-			kind := workflows.SupportNoticeWaiting
-			if in.Escalated {
-				kind = workflows.SupportNoticeEscalated
-			}
-			return SendSupportQueueNotice(ctx, workflows.SupportQueueNotice{
-				Kind:           kind,
-				ConversationID: in.ConversationID,
-				TenantID:       in.TenantID,
-				CaseID:         in.CaseID,
-				Subject:        in.Subject,
-				IntakeReason:   in.IntakeReason,
-				CustomerName:   in.CustomerName,
-			})
-		}
-		return temporalRT.SignalWithStart(ctx, apitemporal.TaskQueueNotifications, wfID,
-			workflows.SupportQueueSignalName, sig, workflows.SupportQueueWorkflow, in)
-
+		return openSupportWait(ctx, ev)
 	case "accepted", "closed":
-		if temporalRT == nil {
-			return nil
-		}
-		err := temporalRT.Signal(ctx, wfID, workflows.SupportQueueSignalName, sig)
-		if _, notFound := err.(*serviceerror.NotFound); notFound {
-			return nil // workflow already completed (or predates this feature)
-		}
-		return err
+		return database.DB.Model(&models.SLATimer{}).
+			Where("kind = ? AND subject_id = ?", slaSupport, ev.ConversationID).
+			Update("active", false).Error
 	default:
 		return nil
 	}
 }
 
+func openSupportWait(ctx context.Context, ev ottoQueueEvent) error {
+	n := SupportQueueNotice{
+		Kind:           SupportNoticeWaiting,
+		ConversationID: ev.ConversationID,
+		TenantID:       ev.TenantID,
+		CaseID:         ev.CaseID,
+		Subject:        ev.Subject,
+		IntakeReason:   ev.IntakeReason,
+		CustomerName:   ev.CustomerName,
+		CustomerEmail:  ev.CustomerEmail,
+	}
+	if ev.Event == "escalated" {
+		n.Kind = SupportNoticeEscalated
+	}
+	timer, err := loadSLATimer(database.DB, slaSupport, ev.ConversationID)
+	if err != nil {
+		return err
+	}
+	if timer == nil || !timer.Active {
+		payload, err := json.Marshal(n)
+		if err != nil {
+			return fmt.Errorf("encode support wait: %w", err)
+		}
+		timer = &models.SLATimer{Kind: slaSupport, SubjectID: ev.ConversationID,
+			Payload: string(payload), Since: time.Now(), Active: true}
+		if err := saveSLATimer(database.DB, timer); err != nil {
+			return err
+		}
+	}
+	claimAndSend(database.DB, claimKey(*timer), "support_"+n.Kind, 0, func() error {
+		return supportNotify(ctx, n)
+	})
+	return nil
+}
+
 // SendSupportQueueNotice emails the staff mailbox about a queue transition.
-// Wired as workflows.SupportQueueNotifyFunc in the worker and used inline
-// when Temporal is off.
-func SendSupportQueueNotice(_ context.Context, n workflows.SupportQueueNotice) error {
+func SendSupportQueueNotice(_ context.Context, n SupportQueueNotice) error {
 	to := config.AppConfig.SupportStaffEmail
 	if to == "" {
 		return nil
@@ -140,13 +165,13 @@ func SendSupportQueueNotice(_ context.Context, n workflows.SupportQueueNotice) e
 
 	var subject, lead string
 	switch n.Kind {
-	case workflows.SupportNoticeEscalated:
+	case SupportNoticeEscalated:
 		subject = fmt.Sprintf("[Support chat] Otto handed off %s — %s waiting", n.CaseID, who)
 		lead = "Otto escalated this chat to a human. The customer is waiting in the live queue."
-	case workflows.SupportNoticeReminder:
+	case SupportNoticeReminder:
 		subject = fmt.Sprintf("[Support chat] Still waiting %s — %s (%s)", n.CaseID, who, waitingLabel(n.Waiting))
 		lead = "This chat has not been accepted yet. Please pick it up from the live-chat inbox."
-	case workflows.SupportNoticeUnattended:
+	case SupportNoticeUnattended:
 		subject = fmt.Sprintf("[Support chat] UNATTENDED %s — waiting %s", n.CaseID, waitingLabel(n.Waiting))
 		lead = "SLA breach: nobody has accepted this chat. It needs attention now."
 	default: // waiting
@@ -179,7 +204,7 @@ func SendSupportQueueNotice(_ context.Context, n workflows.SupportQueueNotice) e
 // RaiseSupportQueueTicket materialises the ticket for a chat that waited past
 // the queue timeout, then emails the staff mailbox with the ticket number.
 // Idempotent on conversation_id — a retry returns the existing ticket.
-func RaiseSupportQueueTicket(_ context.Context, in workflows.SupportQueueTicketInput) (workflows.SupportQueueTicketResult, error) {
+func RaiseSupportQueueTicket(_ context.Context, in SupportQueueTicketInput) error {
 	waited := time.Duration(in.WaitedSeconds) * time.Second
 	who := in.CustomerName
 	if who == "" {
@@ -204,7 +229,7 @@ func RaiseSupportQueueTicket(_ context.Context, in workflows.SupportQueueTicketI
 		Priority:       models.TicketPriorityHigh,
 	})
 	if err != nil {
-		return workflows.SupportQueueTicketResult{}, err
+		return err
 	}
 
 	// Tell the admin a chat fell through to a ticket.
@@ -237,7 +262,7 @@ func RaiseSupportQueueTicket(_ context.Context, in workflows.SupportQueueTicketI
 		}
 	}
 
-	return workflows.SupportQueueTicketResult{TicketNumber: ticket.TicketNumber, Created: created}, nil
+	return nil
 }
 
 func waitingLabel(d time.Duration) string {
