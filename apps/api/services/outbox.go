@@ -166,6 +166,7 @@ func (r *OutboxRelay) dispatchBatch(ctx context.Context) {
 			continue
 		}
 		r.markPublished(e)
+		captureAnalytics(ctx, e.Subject, []byte(e.Payload), e.MsgID, e.CreatedAt)
 	}
 }
 

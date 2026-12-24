@@ -1854,6 +1854,7 @@ func (h *ChefHandler) UpdateOrderStatus(c *gin.Context) {
 			// Carried so the notification consumer can say "ready to collect" vs
 			// "on its way" without re-reading the order.
 			FulfillmentType: string(order.FulfillmentType),
+			Currency:        order.Currency,
 		})
 	}); err != nil {
 		if errors.Is(err, errOrderStatusRaced) {

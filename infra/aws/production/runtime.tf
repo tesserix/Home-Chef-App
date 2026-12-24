@@ -91,6 +91,7 @@ resource "aws_ecs_task_definition" "application" {
         STORAGE_PROVIDER            = "s3", S3_PUBLIC_BUCKET = aws_s3_bucket.files["assets"].id, S3_PRIVATE_BUCKET = aws_s3_bucket.files["documents"].id,
         S3_PUBLIC_BASE_URL          = "https://api.${local.domain}/assets", AWS_REGION = local.region, REDIS_URL = "redis://127.0.0.1:6379",
         NATS_URL                    = "nats://127.0.0.1:4222", NATS_STREAM_REPLICAS = "1",
+        POSTHOG_API_KEY             = "phc_r5ckz2krfR22o73Bq842LHGn9gXLoAMdyFBdNLPqUp9Z",
         CORS_ORIGINS                = join(",", [for host in local.hosts : "https://${host}"])
       } : { name = key, value = value }],
       secrets = concat([{ name = "SLACK_SIGNUP_WEBHOOK", valueFrom = local.signup_parameter_arn }], [for field, env in { db_password = "DB_PASSWORD", bff_hmac_key = "BFF_INTERNAL_HMAC_KEY" } : { name = env, valueFrom = "${aws_secretsmanager_secret.runtime.arn}:${field}::" }])
