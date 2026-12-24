@@ -1,0 +1,24 @@
+diff --git a/apps/api/main.go b/apps/api/main.go
+--- a/apps/api/main.go
++++ b/apps/api/main.go
+@@ -303,6 +303,20 @@
+ 	// the legacy in-process tickers run unchanged. See #116 / #125.
+ 	services.StartCronJobs(cronCtx)
++	go func() {
++		ticker := time.NewTicker(time.Minute)
++		defer ticker.Stop()
++		for {
++			select {
++			case <-cronCtx.Done():
++				return
++			case now := <-ticker.C:
++				if err := services.SweepKitchenReviews(database.DB.WithContext(cronCtx), now); err != nil {
++					println("kitchen review sweep failed")
++				}
++			}
++		}
++	}()
+ 
+ 	// Keep the homechef_fssai_locked_chefs gauge current (#94) — recounts
+ 	// locked chefs every 10 min so dashboards/alerts can watch the lockout.
+ 	// (Prometheus gauge updater, not a Temporal-scheduled job.)

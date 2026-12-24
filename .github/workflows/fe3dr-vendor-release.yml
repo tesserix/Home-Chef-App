@@ -1,0 +1,78 @@
+name: Fe3dr vendor review release
+on:
+  pull_request:
+    paths:
+      - .github/workflows/fe3dr-vendor-release.yml
+      - infra/aws/production/vendor-release/**
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Current production task revision
+        required: true
+        default: '17'
+permissions:
+  contents: read
+concurrency:
+  group: vendor-review-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash infra/aws/production/vendor-release/prepare.sh
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
+      - working-directory: apps/api
+        run: |
+          go test ./handlers -run 'TestKitchenCheckpoints|TestRemind|TestOnboarding'
+          go test ./...
+          go vet ./...
+  portal:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@v6
+      - name: Build and test the portal
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          printf '//npm.pkg.github.com/:_authToken=%s\n' "$NODE_AUTH_TOKEN" >> ~/.npmrc
+          pnpm install --frozen-lockfile
+          pnpm --dir apps/vendor-portal test
+          pnpm --dir apps/vendor-portal build
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: vendor
+          path: apps/vendor-portal/dist
+          retention-days: 1
+  release:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: [verify, portal]
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      REVISION: ${{ inputs.revision }}
+      AWS_REGION: ap-south-1
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash infra/aws/production/vendor-release/prepare.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: vendor
+          path: ${{ runner.temp }}/vendor
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: arn:aws:iam::838547582458:role/fe3dr-vendor-release-ci
+          aws-region: ap-south-1
+          allowed-account-ids: '838547582458'
+      - uses: aws-actions/amazon-ecr-login@v2
+      - run: bash infra/aws/production/vendor-release/deploy.sh
