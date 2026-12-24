@@ -159,3 +159,26 @@ def test_reject_private_or_unsupported_claims(phrase):
 
     with pytest.raises(ValueError):
         Draft(description="Welcome to my kitchen. " + phrase, tags=[])
+
+
+def test_app_identities():
+    from chef_agent.draft import Choices, writer
+
+    cases = [
+        ("bakery", "vendor"),
+        ("mixed", "vendor"),
+        ("kitchen", "vendor"),
+        ("customer", "customer"),
+        ("staff", "admin"),
+        ("vehicle", "delivery"),
+    ]
+    for kind, app in cases:
+        data = (
+            {"option": "support"}
+            if kind == "staff"
+            else {"option": "car"}
+            if kind == "vehicle"
+            else {"cuisines": ["Italian"]}
+        )
+        assert Choices(vertical=kind, **data).app == app
+        assert writer("vertex-chat", app).agent.name == f"fe3dr-{app}-onboarding"

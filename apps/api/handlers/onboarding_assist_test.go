@@ -75,14 +75,14 @@ func TestAssistBoundaries(t *testing.T) {
 	}
 	t.Setenv("CHEF_AGENT_URL", "http://127.0.0.1:8080")
 	t.Setenv("CHEF_AGENT_TOKEN", "internal")
-	for _, n := range []int64{0, 13, 61, 2001} {
+	for _, n := range []int64{0, 13, 16, 501, 61, 2001} {
 		calls := 0
 		f := assist("chef", func(_ context.Context, key string, _ time.Duration) (int64, error) {
 			calls++
 			if n == 0 {
 				return 0, fmt.Errorf("unavailable")
 			}
-			if (calls == 2 && n == 13) || (calls == 3 && n == 61) || (calls == 4 && n == 2001) {
+			if (calls == 2 && n == 13) || (calls == 3 && n == 16) || (calls == 4 && n == 501) || (calls == 5 && n == 61) || (calls == 6 && n == 2001) {
 				return n, nil
 			}
 			return 1, nil
@@ -98,5 +98,31 @@ func TestAssistBoundaries(t *testing.T) {
 		} else {
 			require.Equal(t, 429, w.Code)
 		}
+	}
+}
+
+func TestAssistRoleBudget(t *testing.T) {
+	t.Setenv("CHEF_AGENT_TOKEN", "internal")
+	t.Setenv("CHEF_AGENT_URL", "http://127.0.0.1:8080")
+	for _, test := range []struct{ task, body string }{
+		{"chef", `{"vertical":"kitchen","cuisines":["Indian"]}`},
+		{"customer", `{"vertical":"customer","cuisines":["Italian"]}`},
+		{"staff", `{"vertical":"staff","option":"support"}`},
+		{"vehicle", `{"vertical":"vehicle","option":"bike"}`},
+	} {
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Set("userID", uuid.New())
+		c.Request = httptest.NewRequest("POST", "/", strings.NewReader(test.body))
+		c.Request.Header.Set("X-Client-App", "spoof")
+		assist(test.task, func(_ context.Context, key string, _ time.Duration) (int64, error) {
+			require.NotContains(t, key, "spoof")
+			if strings.Contains(key, ":app:"+test.task+":") {
+				return 16, nil
+			}
+			return 1, nil
+		})(c)
+		c.Writer.WriteHeaderNow()
+		require.Equal(t, 429, w.Code)
 	}
 }

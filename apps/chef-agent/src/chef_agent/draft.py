@@ -63,6 +63,12 @@ class Choices(BaseModel):
             raise ValueError
         return self
 
+    @property
+    def app(self) -> str:
+        return {"staff": "admin", "vehicle": "delivery", "customer": "customer"}.get(
+            self.vertical, "vendor"
+        )
+
     def prompt(self):
         if self.option:
             return f"{self.vertical.title()}: {self.option}."
@@ -94,10 +100,10 @@ class Draft(BaseModel):
         return self
 
 
-def writer(model):
+def writer(model: str, app: str):
     return AgentDefinition.declared(
         agent=Agent(
-            name="fe3dr-onboarding",
+            name=f"fe3dr-{app}-onboarding",
             version="1.0.0",
             model=model,
             instructions=PROMPT,
