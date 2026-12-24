@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/fe3dr-reviewer-pages.yml'
+      - '.github/scripts/check-reviewer-pages.sh'
       - 'infra/aws/sst/sites/**'
       - 'packages/mobile-shared/src/*.json'
   workflow_dispatch:
@@ -16,54 +17,43 @@ jobs:
         with:
           persist-credentials: false
       - run: node --test infra/aws/sst/sites/edge.test.mjs infra/aws/sst/sites/legal/pages.test.mjs
-  build-site:
-    needs: public-pages
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-      - uses: pnpm/action-setup@v6
-      - env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: |
-          printf '//npm.pkg.github.com/:_authToken=%s\n' "$NODE_AUTH_TOKEN" >> ~/.npmrc
-          pnpm install --filter @homechef/web... --frozen-lockfile
-          rm -f ~/.npmrc
       - run: |
-          export VITE_POSTHOG_KEY=$(sed -n 's/^  posthog=(VITE_POSTHOG_KEY=\([^)]*\))$/\1/p' infra/aws/sst/sites/publish.sh)
-          test -n "$VITE_POSTHOG_KEY"
-          VITE_MOCK_MODE=false VITE_BFF_URL='' VITE_API_URL=/api/v1 pnpm --dir apps/web build
-          node infra/aws/sst/sites/legal/pages.mjs apps/web/dist
-          bash -n infra/aws/sst/sites/legal/publish.sh
-      - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
-        with:
-          name: customer-site
-          path: |
-            apps/web/dist/assets
-            apps/web/dist/*.html
-          retention-days: 1
+          node infra/aws/sst/sites/legal/pages.mjs "$RUNNER_TEMP/site"
+          bash .github/scripts/check-reviewer-pages.sh "$RUNNER_TEMP/site"
   publish:
-    needs: build-site
-    runs-on: ubuntu-24.04
-    environment: fe3dr-reviewer-pages
+    needs: public-pages
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
-    timeout-minutes: 10
+    environment: fe3dr-reviewer-pages
+    timeout-minutes: 5
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: customer-site
-          path: site
-      - env:
+      - run: node infra/aws/sst/sites/legal/pages.mjs "$RUNNER_TEMP/site"
+      - name: Update only public reviewer HTML
+        env:
           AWS_REGION: ap-south-1
           AWS_ACCESS_KEY_ID: ${{ secrets.PAGES_ACCESS_KEY }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.PAGES_SECRET_KEY }}
           AWS_SESSION_TOKEN: ${{ secrets.PAGES_SESSION }}
-        run: bash infra/aws/sst/sites/legal/publish.sh
+        run: |
+          set -euo pipefail
+          [[ $(aws sts get-caller-identity --query Account --output text) == 838547582458 ]]
+          [[ $(git ls-remote origin refs/heads/main | cut -f1) == "$GITHUB_SHA" ]]
+          for page in privacy terms support account-deletion; do
+            aws s3api put-object --bucket fe3dr-production-portals-838547582458 \
+              --key "fe3dr.com/$page.html" --body "$RUNNER_TEMP/site/$page.html" \
+              --cache-control 'no-store, no-transform' --content-type 'text/html; charset=utf-8' --query VersionId
+          done
+          aws cloudfront create-invalidation --distribution-id E2J6XN98F8OSNU \
+            --paths '/privacy*' '/support*' '/terms*' '/account-deletion*' \
+              '/fe3dr.com/privacy.html' '/fe3dr.com/support.html' '/fe3dr.com/terms.html' '/fe3dr.com/account-deletion.html' --query Invalidation.Id
+  verify-live:
+    needs: publish
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: bash .github/scripts/check-reviewer-pages.sh
