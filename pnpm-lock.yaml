@@ -512,6 +512,9 @@ importers:
       nativewind:
         specifier: 4.2.7
         version: 4.2.7(d34a102e30b27275a12e608401a15816)
+      posthog-react-native:
+        specifier: 5.2.1
+        version: 5.2.1(efdd507f0275b677d2518813cf18534d)
       react:
         specifier: 19.3.0
         version: 19.3.0
@@ -681,6 +684,9 @@ importers:
       nativewind:
         specifier: 4.2.7
         version: 4.2.7(d34a102e30b27275a12e608401a15816)
+      posthog-react-native:
+        specifier: 5.2.1
+        version: 5.2.1(efdd507f0275b677d2518813cf18534d)
       react:
         specifier: 19.3.0
         version: 19.3.0
@@ -1037,6 +1043,9 @@ importers:
       nativewind:
         specifier: 4.2.7
         version: 4.2.7(d34a102e30b27275a12e608401a15816)
+      posthog-react-native:
+        specifier: 5.2.1
+        version: 5.2.1(efdd507f0275b677d2518813cf18534d)
       react:
         specifier: 19.3.0
         version: 19.3.0
@@ -1257,7 +1266,7 @@ importers:
         version: 8.4.2(@types/node@26.6.12)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@31.2.0)(vite@8.4.2(@types/node@26.6.12)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+        version: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@31.2.0)(vite@8.4.2(@types/node@26.6.12)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
 
   apps/web:
     dependencies:
@@ -1444,16 +1453,16 @@ importers:
     dependencies:
       '@openpanel/nextjs':
         specifier: ^1.6.0
-        version: 1.6.0(next@16.5.1(@babel/core@7.29.17(supports-color@8.1.1))(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 1.6.0(next@16.5.1(@babel/core@7.29.17(supports-color@8.1.1))(@types/node@26.6.12)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tesserix/web':
         specifier: ^2.1.0
         version: 2.1.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(framer-motion@12.43.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)
       geist:
         specifier: ^1.10.0
-        version: 1.10.0(next@16.5.1(@babel/core@7.29.17(supports-color@8.1.1))(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
+        version: 1.10.0(next@16.5.1(@babel/core@7.29.17(supports-color@8.1.1))(@types/node@26.6.12)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
       next:
         specifier: ^16.5.1
-        version: 16.5.1(@babel/core@7.29.17(supports-color@8.1.1))(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 16.5.1(@babel/core@7.29.17(supports-color@8.1.1))(@types/node@26.6.12)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -1540,6 +1549,9 @@ importers:
       axios:
         specifier: ^1.22.0
         version: 1.22.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+      posthog-react-native:
+        specifier: 5.2.1
+        version: 5.2.1(efdd507f0275b677d2518813cf18534d)
       react:
         specifier: 19.3.0
         version: 19.3.0
@@ -1551,7 +1563,7 @@ importers:
         version: 6.0.3
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@31.2.0)(vite@8.4.2(@types/node@26.6.12)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+        version: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@31.2.0)(vite@8.4.2(@types/node@26.6.12)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -3247,10 +3259,6 @@ packages:
 
   '@openpanel/web@1.5.0':
     resolution: {integrity: sha512-S8wSHCTpVso5aeSiMjVXxjaTdSawI+7LVFEUo7D+uGW5PEgIpZFZlAePnCVeUjRGVFfLQE66b2ZD9s7U/mF1pQ==}
-
-  '@opentelemetry/api@1.10.0':
-    resolution: {integrity: sha512-lMkyes8iHrG+mk6WH7X70MdCLI2RS0FwNBY1PyQ8UemaijE2m5mv5A0Niy3HtbYTFrgkUEQjFMXmSAk2hQDuPQ==}
-    engines: {node: '>=8.0.0'}
 
   '@oxc-project/types@0.154.0':
     resolution: {integrity: sha512-KYOUGQFlLWR+s4QMV2Q9ko38TZm7EdO87Qm7rvZLqk/webse/cDjtyxKhg/47l0byCbs/k46LT8qc4PKjAikzA==}
@@ -7594,6 +7602,56 @@ packages:
       react:
         optional: true
 
+  posthog-react-native@5.2.1:
+    resolution: {integrity: sha512-CW1Q8yslGyHWjs0xZCSbVrt7ViqRBe2LHh+UCNaHco1wmMAVv5Nfu0dCt0KdLhSdtLTmzSom+OqThFda7axgTw==}
+    hasBin: true
+    peerDependencies:
+      '@posthog/react-native-plugin': ^3.0.0
+      '@react-native-async-storage/async-storage': '>=1.0.0'
+      '@react-navigation/native': '>= 5.0.0'
+      expo-application: '>= 4.0.0'
+      expo-device: '>= 4.0.0'
+      expo-file-system: '>= 13.0.0'
+      expo-localization: '>= 11.0.0'
+      expo-updates: '>= 0.25.0'
+      metro: '*'
+      react: '*'
+      react-native: '*'
+      react-native-device-info: '>= 10.0.0'
+      react-native-localize: '>= 3.0.0'
+      react-native-navigation: '>= 6.0.0'
+      react-native-safe-area-context: '>= 4.0.0'
+      react-native-svg: '>= 15.0.0'
+    peerDependenciesMeta:
+      '@posthog/react-native-plugin':
+        optional: true
+      '@react-native-async-storage/async-storage':
+        optional: true
+      '@react-navigation/native':
+        optional: true
+      expo-application:
+        optional: true
+      expo-device:
+        optional: true
+      expo-file-system:
+        optional: true
+      expo-localization:
+        optional: true
+      expo-updates:
+        optional: true
+      metro:
+        optional: true
+      react-native-device-info:
+        optional: true
+      react-native-localize:
+        optional: true
+      react-native-navigation:
+        optional: true
+      react-native-safe-area-context:
+        optional: true
+      react-native-svg:
+        optional: true
+
   preact@10.29.8:
     resolution: {integrity: sha512-ej2aVZ+vZ8WO7tvlQWRM9N63A0KzF9q4mWJfDUHgYaIofWY9hu74QdnQrjoPMmZi2/nZ5gN0bJCQF49xQqx09Q==}
     peerDependencies:
@@ -11138,10 +11196,10 @@ snapshots:
   '@noxcturnal/noxcturnal-win32-x64-msvc@0.2.3':
     optional: true
 
-  '@openpanel/nextjs@1.6.0(next@16.5.1(@babel/core@7.29.17(supports-color@8.1.1))(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@openpanel/nextjs@1.6.0(next@16.5.1(@babel/core@7.29.17(supports-color@8.1.1))(@types/node@26.6.12)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@openpanel/web': 1.5.0
-      next: 16.5.1(@babel/core@7.29.17(supports-color@8.1.1))(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      next: 16.5.1(@babel/core@7.29.17(supports-color@8.1.1))(@types/node@26.6.12)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
@@ -11152,8 +11210,6 @@ snapshots:
       '@openpanel/sdk': 1.4.0
       '@rrweb/types': 2.0.0-alpha.20
       rrweb: 2.0.0-alpha.20
-
-  '@opentelemetry/api@1.10.0': {}
 
   '@oxc-project/types@0.154.0': {}
 
@@ -15603,9 +15659,9 @@ snapshots:
 
   function-bind@1.1.2: {}
 
-  geist@1.10.0(next@16.5.1(@babel/core@7.29.17(supports-color@8.1.1))(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)):
+  geist@1.10.0(next@16.5.1(@babel/core@7.29.17(supports-color@8.1.1))(@types/node@26.6.12)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)):
     optionalDependencies:
-      next: 16.5.1(@babel/core@7.29.17(supports-color@8.1.1))(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      next: 16.5.1(@babel/core@7.29.17(supports-color@8.1.1))(@types/node@26.6.12)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
 
   gensync@1.0.0-beta.2: {}
 
@@ -16864,7 +16920,7 @@ snapshots:
 
   negotiator@1.0.0: {}
 
-  next@16.5.1(@babel/core@7.29.17(supports-color@8.1.1))(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  next@16.5.1(@babel/core@7.29.17(supports-color@8.1.1))(@types/node@26.6.12)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       '@next/env': 16.5.1
       '@next/safe-image-optimization': 0.0.5
@@ -16884,7 +16940,6 @@ snapshots:
       '@next/swc-linux-x64-musl': 16.5.1
       '@next/swc-win32-arm64-msvc': 16.5.1
       '@next/swc-win32-x64-msvc': 16.5.1
-      '@opentelemetry/api': 1.10.0
       babel-plugin-react-compiler: 1.0.0
       sharp: 0.35.6(@types/node@26.6.12)
     transitivePeerDependencies:
@@ -17117,6 +17172,24 @@ snapshots:
       react: 19.3.1
     transitivePeerDependencies:
       - preact-render-to-string
+
+  posthog-react-native@5.2.1(efdd507f0275b677d2518813cf18534d):
+    dependencies:
+      '@babel/runtime': 7.29.7
+      '@posthog/core': 1.74.2
+      '@posthog/types': 1.430.2
+      react: 19.3.0
+      react-native: 0.88.2(@babel/core@7.29.17(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1)
+    optionalDependencies:
+      '@react-native-async-storage/async-storage': 2.2.0(react-native@0.88.2(@babel/core@7.29.17(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))
+      expo-application: 58.1.2(992c021a87e0621b5b67351922bd902a)
+      expo-device: 58.0.5(992c021a87e0621b5b67351922bd902a)
+      expo-file-system: 58.0.18(992c021a87e0621b5b67351922bd902a)
+      expo-localization: 58.0.5(992c021a87e0621b5b67351922bd902a)
+      expo-updates: 58.0.25(e1cae987b56d686f80874c1feeb3d5cd)
+      metro: 0.88.2(supports-color@8.1.1)
+      react-native-safe-area-context: 5.11.1(react-native@0.88.2(@babel/core@7.29.17(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
+      react-native-svg: 15.15.5(react-native@0.88.2(@babel/core@7.29.17(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
 
   preact@10.29.8: {}
 
@@ -18257,30 +18330,6 @@ snapshots:
       napi-windows-process-start-time: 0.1.0
       terser: 5.51.4
       yaml: 2.9.1
-
-  vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@31.2.0)(vite@8.4.2(@types/node@26.6.12)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)):
-    dependencies:
-      '@types/chai': 5.2.3
-      '@vitest/mocker': 5.1.2(vite@8.4.2(@types/node@26.6.12)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
-      chai: 6.3.0
-      es-module-lexer: 2.3.2
-      expect-type: 1.4.0
-      magic-string: 1.4.5
-      obug: 3.0.0
-      picomatch: 4.0.4
-      std-env: 4.3.0
-      tinybench: 6.2.5
-      tinyexec: 1.5.1
-      tinyglobby: 0.2.17
-      vite: 8.4.2(@types/node@26.6.12)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
-      why-is-node-running: 3.2.1
-    optionalDependencies:
-      '@opentelemetry/api': 1.10.0
-      '@types/node': 26.6.12
-      '@vitest/coverage-v8': 5.1.2(vitest@5.1.2)
-      jsdom: 31.2.0
-    transitivePeerDependencies:
-      - msw
 
   vitest@5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@31.2.0)(vite@8.4.2(@types/node@26.6.12)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)):
     dependencies:

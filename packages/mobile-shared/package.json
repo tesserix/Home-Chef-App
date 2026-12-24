@@ -6,6 +6,7 @@
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
+    "./analytics": "./src/analytics/index.tsx",
     ".": "./src/index.ts",
     "./api": "./src/api/index.ts",
     "./auth": "./src/auth/index.ts",
@@ -39,10 +40,12 @@
     "expo-notifications": ">=58.0.0 <59",
     "expo-secure-store": ">=58.0.0 <59",
     "expo-web-browser": ">=58.0.0 <59",
+    "posthog-react-native": "^5.2.1",
     "react": "19.3.0",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "posthog-react-native": "5.2.1",
     "@babel/core": "^7.29.17",
     "@hookform/resolvers": "^7.0.13",
     "@types/react": "^19.3.3",

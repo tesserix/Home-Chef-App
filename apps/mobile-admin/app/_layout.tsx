@@ -2,7 +2,7 @@ import '../global.css';
 
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
-import { Stack, router, usePathname } from 'expo-router';
+import { Stack, router, usePathname, useSegments } from 'expo-router';
 import { OfflineBanner } from '@homechef/mobile-shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -10,6 +10,8 @@ import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { AuthProvider, ensureFreshInstallReset } from '@homechef/mobile-shared/auth';
 import { MFAGateProvider } from '@homechef/mobile-shared/mfa';
 import { api as apiClient } from '../lib/api';
+import { analytics } from '../lib/analytics';
+import { useAnalytics } from '@homechef/mobile-shared/analytics';
 import { useBiometricLock } from '@homechef/mobile-shared/hooks';
 import { DialogProvider, ToastProvider, UndoSnackbarProvider } from '@homechef/mobile-shared/ui';
 import { theme } from '@homechef/mobile-shared/theme';
@@ -40,6 +42,7 @@ function AppNavigator() {
   });
 
   const { isAuthenticated, isLoading, hydrateFromStorage } = useAuthStore();
+  const segments = useSegments();
 
   useEffect(() => {
     // Fresh-install guard MUST finish before hydrateFromStorage reads the
@@ -55,6 +58,7 @@ function AppNavigator() {
   // Wipe the React Query cache whenever the signed-in identity changes so the
   // previous admin's data never leaks into the next session.
   const userId = useAuthStore((s) => s.user?.id ?? null);
+  useAnalytics(analytics, isLoading ? undefined : userId, segments);
   const prevUserIdRef = useRef<string | null>(userId);
   useEffect(() => {
     if (prevUserIdRef.current !== userId) {

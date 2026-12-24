@@ -15,6 +15,8 @@ import {
 import { AuthProvider, ensureFreshInstallReset } from '@homechef/mobile-shared/auth';
 import { MFAGateProvider } from '@homechef/mobile-shared/mfa';
 import { api as apiClient } from '../lib/api';
+import { analytics } from '../lib/analytics';
+import { useAnalytics } from '@homechef/mobile-shared/analytics';
 import { useAuthStore } from '../store/auth-store';
 import { useBiometricLock } from '@homechef/mobile-shared/hooks';
 import { getRawFCMToken, registerDeviceTokenSafe } from '@homechef/mobile-shared/hooks';
@@ -124,6 +126,7 @@ export default function RootLayout() {
   // profile/orders/addresses leak into the next session until staleTime expires
   // — e.g. log out as A, sign up as B, and B briefly sees A's account.
   const userId = useAuthStore((s) => s.user?.id ?? null);
+  useAnalytics(analytics, isLoading ? undefined : userId, segments);
   const prevUserIdRef = useRef<string | null>(userId);
   useEffect(() => {
     if (prevUserIdRef.current !== userId) {
