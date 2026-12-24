@@ -1,0 +1,48 @@
+name: Activate Fe3dr private OCR
+on:
+  pull_request:
+    paths:
+      - .github/workflows/fe3dr-ocr-activation.yml
+      - infra/aws/production/ocr-activation/**
+  workflow_dispatch:
+    inputs:
+      worker_run:
+        description: Successful Fe3dr OCR bootstrap run ID
+        required: true
+permissions:
+  contents: read
+  actions: read
+concurrency: vendor-review-${{ github.ref }}
+jobs:
+  verify-task:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: |
+          bash -n infra/aws/production/ocr-activation/deploy.sh
+          bash infra/aws/production/ocr-activation/task.test.sh
+      - if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WORKER_RUN: ${{ inputs.worker_run }}
+        run: |
+          [[ $WORKER_RUN =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$WORKER_RUN" | jq -e '
+            .head_branch == "main" and .event == "workflow_dispatch" and
+            .path == ".github/workflows/fe3dr-ocr-bootstrap.yml" and .conclusion == "success"'
+  deploy:
+    needs: verify-task
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
+        with:
+          role-to-assume: arn:aws:iam::838547582458:role/fe3dr-vendor-release-ci
+          aws-region: ap-south-1
+          allowed-account-ids: '838547582458'
+      - run: bash infra/aws/production/ocr-activation/deploy.sh
