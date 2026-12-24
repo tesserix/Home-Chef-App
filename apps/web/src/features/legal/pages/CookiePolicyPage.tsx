@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { openCookiePreferences } from '@/shared/components/cookie-banner/CookieBanner';
 import { AlertTriangle, Cookie, Mail, ExternalLink } from 'lucide-react';
 import { Badge, Card } from '@/shared/components/ui';
 
@@ -539,6 +540,13 @@ export default function CookiePolicyPage() {
                 delete any non-essential cookies the next time you load a
                 page, and we won&apos;t set new ones in those categories.
               </p>
+              <button
+                type="button"
+                onClick={openCookiePreferences}
+                className="mt-4 rounded-md border border-ink/20 px-4 py-2 text-sm font-medium text-ink hover:bg-bone focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-herb/40"
+              >
+                Cookie preferences
+              </button>
               <p className="mt-4 text-ink-soft">
                 Withdrawing consent doesn&apos;t affect anything
                 we&apos;ve already done lawfully under your earlier

@@ -3,6 +3,7 @@ import { useAuthStore } from '@/app/store/auth-store';
 
 export const CONSENT_KEY = 'cookie-consent-v2';
 export const CONSENT_EVENT = 'fe3dr:cookie-consent';
+const USER_KEY = 'fe3dr.analytics-user';
 
 let client: PostHog | null = null;
 
@@ -27,9 +28,18 @@ function scrub(value: unknown): unknown {
   return value;
 }
 
-function identify(): void {
-  const id = useAuthStore.getState().user?.id;
-  if (id) client?.identify(id);
+// The stored id lets a session that ended while the site was closed still be reset.
+function identify(signedOut = false): void {
+  const { user, isLoading } = useAuthStore.getState();
+  if (!client || (!user && isLoading && !signedOut)) return;
+  const previous = localStorage.getItem(USER_KEY);
+  if (previous && previous !== user?.id) client.reset();
+  if (!user) {
+    localStorage.removeItem(USER_KEY);
+    return;
+  }
+  localStorage.setItem(USER_KEY, user.id);
+  client.identify(user.id);
 }
 
 async function applyConsent(key: string): Promise<void> {
@@ -56,7 +66,13 @@ async function applyConsent(key: string): Promise<void> {
       disable_surveys: true,
       disable_external_dependency_loading: true,
       before_send: (event) =>
-        event && ({ ...event, properties: { ...(scrub(event.properties) as object), environment, app: 'web' } } as CaptureResult),
+        event &&
+        ({
+          ...event,
+          properties: { ...(scrub(event.properties) as object), environment, app: 'web' },
+          $set: scrub(event.$set),
+          $set_once: scrub(event.$set_once),
+        } as CaptureResult),
     });
     client = posthog;
   }
@@ -68,10 +84,11 @@ export function startPostHog(): void {
   const key = import.meta.env.VITE_POSTHOG_KEY;
   if (!key) return;
   window.addEventListener(CONSENT_EVENT, () => void applyConsent(key));
+  window.addEventListener('storage', (event) => {
+    if (event.key === CONSENT_KEY) void applyConsent(key);
+  });
   useAuthStore.subscribe((state, previous) => {
-    if (state.user?.id === previous.user?.id) return;
-    if (previous.user?.id) client?.reset();
-    identify();
+    if (state.user?.id !== previous.user?.id || state.isLoading !== previous.isLoading) identify(!!previous.user && !state.user);
   });
   void applyConsent(key);
 }

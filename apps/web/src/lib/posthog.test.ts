@@ -97,8 +97,30 @@ describe('posthog', () => {
         $referrer: 'https://x.test/a?email=SECRET',
         $set_once: { $initial_current_url: 'https://fe3dr.com/?token=SECRET' },
       },
+      $set: { $current_url: 'https://fe3dr.com/?token=SECRET' },
+      $set_once: { $initial_pathname: '/group/SECRET' },
     });
     expect(JSON.stringify(sent)).not.toContain('SECRET');
     expect(sent.properties).toMatchObject({ environment: 'production', app: 'web', $pathname: '/group/:token' });
+  });
+
+  it('resets an identity whose session ended while the site was closed', async () => {
+    localStorage.setItem('fe3dr.analytics-user', 'u1');
+    consent(true);
+    const { useAuthStore } = await load();
+    await vi.waitFor(() => expect(ph.init).toHaveBeenCalled());
+    expect(ph.reset).not.toHaveBeenCalled();
+    useAuthStore.getState().clearAuth();
+    useAuthStore.getState().setLoading(false);
+    expect(ph.reset).toHaveBeenCalledTimes(1);
+  });
+
+  it('applies a withdrawal made in another tab', async () => {
+    await load();
+    consent(true);
+    await vi.waitFor(() => expect(ph.init).toHaveBeenCalled());
+    localStorage.setItem('cookie-consent-v2', JSON.stringify({ analytics: false }));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'cookie-consent-v2' }));
+    expect(ph.opt_out_capturing).toHaveBeenCalled();
   });
 });

@@ -60,6 +60,12 @@ function CookieCategory({
   );
 }
 
+const OPEN_EVENT = 'fe3dr:open-cookie-preferences';
+
+export function openCookiePreferences(): void {
+  window.dispatchEvent(new Event(OPEN_EVENT));
+}
+
 export function CookieBanner() {
   const [visible, setVisible] = useState(false);
   const [showCustomize, setShowCustomize] = useState(false);
@@ -81,6 +87,23 @@ export function CookieBanner() {
     } catch {
       setVisible(true);
     }
+  }, []);
+
+  useEffect(() => {
+    const reopen = (): void => {
+      try {
+        const saved = JSON.parse(localStorage.getItem(CONSENT_KEY) ?? '{}');
+        setFunctional(saved.functional === true);
+        setAnalytics(saved.analytics === true);
+        setMarketing(saved.marketing === true);
+      } catch {
+        // Unreadable storage: show everything as off.
+      }
+      setVisible(true);
+      setShowCustomize(true);
+    };
+    window.addEventListener(OPEN_EVENT, reopen);
+    return () => window.removeEventListener(OPEN_EVENT, reopen);
   }, []);
 
   // Esc closes the customize panel (returning to the compact view), or
