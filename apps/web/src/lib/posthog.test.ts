@@ -123,4 +123,26 @@ describe('posthog', () => {
     window.dispatchEvent(new StorageEvent('storage', { key: 'cookie-consent-v2' }));
     expect(ph.opt_out_capturing).toHaveBeenCalled();
   });
+
+  it('stays silent after withdrawal, even across sign-out and sign-in', async () => {
+    const { useAuthStore } = await load();
+    useAuthStore.getState().setSession(user as never);
+    consent(true);
+    await vi.waitFor(() => expect(ph.identify).toHaveBeenCalled());
+    consent(false);
+    ph.identify.mockClear();
+    useAuthStore.getState().clearAuth();
+    useAuthStore.getState().setSession({ id: 'u2', email: 'c@d.test' } as never);
+    expect(ph.identify).not.toHaveBeenCalled();
+    const { before_send } = ph.init.mock.calls[0]![1] as { before_send: (e: unknown) => unknown };
+    expect(before_send({ event: 'x', properties: {} })).toBeNull();
+  });
+
+  it('does not start if consent is withdrawn while loading', async () => {
+    await load();
+    consent(true);
+    consent(false);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(ph.init).not.toHaveBeenCalled();
+  });
 });

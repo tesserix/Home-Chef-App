@@ -39,7 +39,7 @@ function identify(signedOut = false): void {
     return;
   }
   localStorage.setItem(USER_KEY, user.id);
-  client.identify(user.id);
+  if (consented()) client.identify(user.id);
 }
 
 async function applyConsent(key: string): Promise<void> {
@@ -53,6 +53,8 @@ async function applyConsent(key: string): Promise<void> {
       import('posthog-js/dist/web-vitals'),
       import('posthog-js/dist/exception-autocapture'),
     ]);
+    // Consent can be withdrawn while the library is still downloading.
+    if (!consented()) return;
     const environment = import.meta.env.VITE_POSTHOG_ENVIRONMENT || 'development';
     posthog.init(key, {
       api_host: 'https://eu.i.posthog.com',
@@ -65,14 +67,17 @@ async function applyConsent(key: string): Promise<void> {
       disable_session_recording: true,
       disable_surveys: true,
       disable_external_dependency_loading: true,
+      opt_out_capturing_by_default: true,
       before_send: (event) =>
-        event &&
-        ({
-          ...event,
-          properties: { ...(scrub(event.properties) as object), environment, app: 'web' },
-          $set: scrub(event.$set),
-          $set_once: scrub(event.$set_once),
-        } as CaptureResult),
+        // reset() forgets the SDK's opt-out, so our stored choice is the gate.
+        event && consented()
+          ? ({
+            ...event,
+            properties: { ...(scrub(event.properties) as object), environment, app: 'web' },
+            $set: scrub(event.$set),
+            $set_once: scrub(event.$set_once),
+          } as CaptureResult)
+          : null,
     });
     client = posthog;
   }
