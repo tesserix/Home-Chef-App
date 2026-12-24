@@ -68,7 +68,9 @@ export function createAnalytics({ PostHog: Client, storage, key, app, platform, 
         await storage.setItem(USER_KEY, id);
         if (!off) client?.identify(id);
       }),
-    screen: (name: string) => run(() => void (!off && client?.screen(name))),
+    screen: (name: string) => run(() => {
+      if (!off && !/(onboarding|staff|\(auth\))/.test(name)) client?.screen(name);
+    }),
     capture: (event: string, properties?: Record<string, string | number | boolean>) =>
       run(() => void (!off && client?.capture(event, properties))),
     isEnabled: () => queue.then(() => !off),

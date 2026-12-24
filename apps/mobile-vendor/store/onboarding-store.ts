@@ -23,6 +23,7 @@ interface KitchenDetails {
   // One store, both shelves (#1065) — a meals kitchen that also sells bakes.
   sellsBakery: boolean;
   cuisines: string[];
+  specialties?: string[];
   description: string;
   addressLine1: string;
   addressLine2: string;
