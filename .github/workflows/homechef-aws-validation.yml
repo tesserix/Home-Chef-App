@@ -23,7 +23,9 @@ jobs:
           terraform_version: 1.14.3
       - working-directory: infra/aws/production
         run: |
-          terraform init -backend=false -lockfile=readonly
+          terraform init -backend=false
+          # Allow only platform-specific unpacked hashes after signed archive verification.
+          git diff --exit-code -I '^    "h1:' -- .terraform.lock.hcl
           terraform validate
           terraform test
       - working-directory: apps/api
