@@ -21,10 +21,12 @@ RUN go mod download || go mod tidy
 
 COPY . .
 RUN go mod tidy \
- && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/main .
+ && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/main . \
+ && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/menu-market ./cmd/menu-market
 
 # ─── runtime ────────────────────────────────────────────────────────────
 FROM ghcr.io/tesserix/base-distroless-static:latest AS runtime
 COPY --from=builder --chown=10001:10001 /out/main /usr/local/bin/main
+COPY --from=builder --chown=10001:10001 /out/menu-market /usr/local/bin/menu-market
 EXPOSE 8080
 CMD ["/usr/local/bin/main"]

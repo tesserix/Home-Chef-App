@@ -20,7 +20,7 @@ resource "aws_iam_role_policy" "execution" {
     { Effect = "Allow", Action = ["ecr:BatchCheckLayerAvailability", "ecr:GetDownloadUrlForLayer", "ecr:BatchGetImage"], Resource = [for repo in aws_ecr_repository.images : repo.arn] },
     { Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"], Resource = "${aws_cloudwatch_log_group.runtime.arn}:*" },
     { Effect = "Allow", Action = "ssm:GetParameters", Resource = local.signup_parameter_arn },
-    { Effect = "Allow", Action = "secretsmanager:GetSecretValue", Resource = aws_secretsmanager_secret.runtime.arn }
+    { Effect = "Allow", Action = "secretsmanager:GetSecretValue", Resource = [aws_secretsmanager_secret.runtime.arn, aws_secretsmanager_secret.chef_agent.arn] }
   ] })
 }
 resource "aws_iam_role" "runtime" {
@@ -50,8 +50,9 @@ locals {
   account = "838547582458"
   hosts   = keys(local.sites)
   images = {
-    api      = "sha256:86135a8701e9fb90c68a70c831632587374918fd0b552bba0f11b6567586bd35"
-    auth-bff = "sha256:833a14d107efdd5f6c7c0a23a082b8be0a3408bbec61e7401772449ac96084de"
+    api        = "sha256:d195a7271bea72627dc897d39397383534faa55a827012db045076db9d60a563"
+    chef-agent = "sha256:4af2d1d9a97f22233978600bff351ed819e37ffe4aef3be3fe64aaf363e3672c"
+    auth-bff   = "sha256:833a14d107efdd5f6c7c0a23a082b8be0a3408bbec61e7401772449ac96084de"
   }
   signup_parameter_arn = "arn:aws:ssm:ap-south-1:838547582458:parameter/fe3dr/production/slack/signup-webhook"
   issuer               = "https://${aws_cognito_user_pool.users.endpoint}"
@@ -77,7 +78,7 @@ resource "aws_ecs_task_definition" "application" {
   requires_compatibilities = ["FARGATE"]
   network_mode             = "awsvpc"
   cpu                      = "256"
-  memory                   = "512"
+  memory                   = "1024"
   execution_role_arn       = aws_iam_role.execution.arn
   task_role_arn            = aws_iam_role.runtime.arn
   runtime_platform {
@@ -89,6 +90,9 @@ resource "aws_ecs_task_definition" "application" {
       name              = "api", image = "${aws_ecr_repository.images["api"].repository_url}@${local.images["api"]}", essential = true,
       memoryReservation = 320, portMappings = [{ containerPort = 8000 }], logConfiguration = local.log_configuration,
       environment = [for key, value in {
+        CHEF_AGENT_URL              = "http://127.0.0.1:8080"
+        FE3DR_LEGACY_PRICE_CLIENTS  = "true"
+        FE3DR_MARKET_SEARCH         = "true"
         EMAIL_PROVIDER              = "ses"
         FROM_EMAIL                  = "noreply@${local.domain}"
         FROM_NAME                   = "Fe3dr"
@@ -104,7 +108,7 @@ resource "aws_ecs_task_definition" "application" {
         POSTHOG_API_KEY             = "phc_r5ckz2krfR22o73Bq842LHGn9gXLoAMdyFBdNLPqUp9Z",
         CORS_ORIGINS                = join(",", [for host in local.hosts : "https://${host}"])
       } : { name = key, value = value }],
-      secrets = concat([{ name = "SLACK_SIGNUP_WEBHOOK", valueFrom = local.signup_parameter_arn }], [for field, env in { db_password = "DB_PASSWORD", bff_hmac_key = "BFF_INTERNAL_HMAC_KEY" } : { name = env, valueFrom = "${aws_secretsmanager_secret.runtime.arn}:${field}::" }])
+      secrets = concat([{ name = "CHEF_AGENT_TOKEN", valueFrom = "${aws_secretsmanager_secret.chef_agent.arn}:token::" }, { name = "SLACK_SIGNUP_WEBHOOK", valueFrom = local.signup_parameter_arn }], [for field, env in { db_password = "DB_PASSWORD", bff_hmac_key = "BFF_INTERNAL_HMAC_KEY" } : { name = env, valueFrom = "${aws_secretsmanager_secret.runtime.arn}:${field}::" }])
     },
     {
       name              = "auth-bff", image = "${aws_ecr_repository.images["auth-bff"].repository_url}@${local.images["auth-bff"]}", essential = true,
@@ -120,6 +124,20 @@ resource "aws_ecs_task_definition" "application" {
       } : { name = key, value = value }],
       secrets = [for field, env in { session_encrypt_key = "SESSION_ENCRYPT_KEY", bff_hmac_key = "BFF_INTERNAL_HMAC_KEY" } : { name = env, valueFrom = "${aws_secretsmanager_secret.runtime.arn}:${field}::" }]
     },
+    {
+      name              = "chef-agent"
+      image             = "${aws_ecr_repository.images["chef-agent"].repository_url}@${local.images["chef-agent"]}"
+      memoryReservation = 256
+      memory            = 512
+      essential         = false
+      restartPolicy     = { enabled = true, restartAttemptPeriod = 60 }
+      logConfiguration  = local.log_configuration
+      environment = [
+        { name = "FE3DR_GATEWAY_URL", value = "https://agentgateway.tesserix.app/v1" },
+        { name = "FE3DR_GATEWAY_MODEL", value = "vertex-chat" }
+      ]
+      secrets = [for field, env in { token = "CHEF_AGENT_TOKEN", client_id = "FE3DR_CLIENT_ID", client_secret = "FE3DR_CLIENT_SECRET" } : { name = env, valueFrom = "${aws_secretsmanager_secret.chef_agent.arn}:${field}::" }]
+    }
   ])
 }
 
@@ -164,7 +182,7 @@ resource "aws_ecs_service" "application" {
     enable   = true
     rollback = true
   }
-  depends_on                        = [aws_ecs_service.coordination, aws_lb_listener_rule.session, aws_lb_listener_rule.guest, aws_lb_listener_rule.authenticated]
+  depends_on                        = [aws_iam_role_policy.execution, aws_ecs_service.coordination, aws_lb_listener_rule.session, aws_lb_listener_rule.guest, aws_lb_listener_rule.authenticated]
   health_check_grace_period_seconds = 180
   dynamic "load_balancer" {
     for_each = local.targets

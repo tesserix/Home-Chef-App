@@ -71,6 +71,7 @@ export default function EditMenuItemScreen() {
       setInitialValues({
         name: item.name ?? '',
         description: item.description ?? '',
+        portionSize: item.portionSize,
         price: String(item.price ?? 0),
         categoryId: item.categoryId ?? '',
         isVeg: item.isVeg ?? true,
@@ -143,6 +144,8 @@ export default function EditMenuItemScreen() {
         payload: {
           name: values.name,
           description: values.description,
+          portionSize: values.portionSize,
+          priceReview: values.priceReview,
           price: Number(values.price),
           categoryId: values.categoryId,
           isVeg: values.isVeg,

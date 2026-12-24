@@ -1,0 +1,60 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Fe3dr market worker wake-ups. Only Postgres contains job inputs.
+Parameters:
+  ScheduleState:
+    Type: String
+    AllowedValues: [ENABLED, DISABLED]
+    Default: DISABLED
+Resources:
+  FailedTicks:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 1209600
+      SqsManagedSseEnabled: true
+  Ticks:
+    Type: AWS::SQS::Queue
+    Properties:
+      VisibilityTimeout: 120
+      MessageRetentionPeriod: 3600
+      SqsManagedSseEnabled: true
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt FailedTicks.Arn
+        maxReceiveCount: 4
+  TickRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: scheduler.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+              ArnEquals:
+                aws:SourceArn: !Sub arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule-group/default
+      Policies:
+        - PolicyName: SendTick
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: sqs:SendMessage
+                Resource: [!GetAtt Ticks.Arn, !GetAtt FailedTicks.Arn]
+  MinuteTick:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      ScheduleExpression: rate(1 minute)
+      FlexibleTimeWindow: {Mode: 'OFF'}
+      State: !Ref ScheduleState
+      Target:
+        Arn: !GetAtt Ticks.Arn
+        RoleArn: !GetAtt TickRole.Arn
+        Input: '{"version":1}'
+        DeadLetterConfig: {Arn: !GetAtt FailedTicks.Arn}
+        RetryPolicy: {MaximumRetryAttempts: 2, MaximumEventAgeInSeconds: 120}
+Outputs:
+  QueueUrl: {Value: !Ref Ticks}
+  QueueArn: {Value: !GetAtt Ticks.Arn}
+  DeadLetterQueueArn: {Value: !GetAtt FailedTicks.Arn}

@@ -106,7 +106,7 @@ run "private_service_after_initialization" {
   assert {
     condition = (
       aws_ecs_task_definition.application.cpu == "256" &&
-      aws_ecs_task_definition.application.memory == "512" &&
+      aws_ecs_task_definition.application.memory == "1024" &&
       aws_ecs_service.application[0].desired_count == 1 &&
       aws_ecs_service.application[0].deployment_minimum_healthy_percent == 100 &&
       aws_ecs_service.application[0].deployment_circuit_breaker[0].rollback &&
@@ -195,7 +195,7 @@ run "serverless_web" {
     values = { value = "prod-postgres.cp20a0gocbpb.ap-south-1.rds.amazonaws.com" }
   }
   assert {
-    condition     = alltrue([for host in keys(local.sites) : cloudflare_dns_record.origin[host].content == "d1rptvmfjf9to0.cloudfront.net"]) && aws_ecs_task_definition.application.cpu == "256" && aws_ecs_task_definition.application.memory == "512"
+    condition     = alltrue([for host in keys(local.sites) : cloudflare_dns_record.origin[host].content == "d1rptvmfjf9to0.cloudfront.net"]) && aws_ecs_task_definition.application.cpu == "256" && aws_ecs_task_definition.application.memory == "1024"
     error_message = "Use CloudFront for portals and a bounded backend task."
   }
 }

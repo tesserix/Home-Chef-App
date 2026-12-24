@@ -617,7 +617,7 @@ func Load() {
 //
 // Logged unconditionally in every environment, not gated on IsProduction():
 // this fires once at process startup (config.Load is called only from
-// main.go and cmd/worker/main.go, never per-request or per-test), matching
+// main.go, never per-request or per-test), matching
 // the unconditional style of the malformed-key warning above, and
 // store-readiness should be visible from local/staging startup logs too —
 // not discovered for the first time against production.

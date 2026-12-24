@@ -12,6 +12,8 @@ see `apps/web/SUNSET.md`). Deployed on AWS (see Deployment).
 
 ---
 
+[Fe3dr chef onboarding assistant — design, AWS runtime, safeguards and rollout](docs/chef-assist.md)
+
 ## Stack at a glance
 
 | Layer          | Tech                                                        |
