@@ -768,6 +768,10 @@ func (h *MenuHandler) UploadMenuItemImage(c *gin.Context) {
 		return
 	}
 
+	if _, ok := inspectUpload(c, file); !ok {
+		return
+	}
+	contentType = sniffed
 	// Upload to public bucket: chefs/{chefID}/menu/{itemID}/{uuid}.{ext}
 	folder := fmt.Sprintf("chefs/%s/menu/%s", chef.ID.String(), item.ID.String())
 	fileURL, err := services.UploadPublicFile(c.Request.Context(), folder, header.Filename, file, contentType)

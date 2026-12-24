@@ -132,8 +132,7 @@ func main() {
 		defer services.CloseStorage()
 	}
 
-	// Document Intelligence OCR — non-fatal. Powers document pre-fill (FSSAI
-	// number + expiry); the chef always confirms, so the app works without it.
+	// Private OCR failures block uploads without taking unrelated endpoints offline.
 	if err := services.InitOCR(); err != nil {
 		log.Printf("Warning: Document Intelligence OCR unavailable: %v", err)
 	}

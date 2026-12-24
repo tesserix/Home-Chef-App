@@ -251,6 +251,9 @@ func (h *AdminFssaiHandler) UploadFssaiLicense(c *gin.Context) {
 	}
 
 	folder := fmt.Sprintf("chefs/%s/fssai/%s/license", row.ChefID.String(), row.ID.String())
+	if _, ok := inspectUpload(c, file); !ok {
+		return
+	}
 	objectPath, uerr := services.UploadPrivateFile(
 		c.Request.Context(), folder, fssaiFileExtension(contentType), file, contentType)
 	if uerr != nil {

@@ -211,3 +211,51 @@ run "transactional_mail" {
     error_message = "Use Fe3dr's own SES identity and three unproxied DKIM records."
   }
 }
+
+run "isolated_ocr" {
+  override_data {
+    target = data.aws_ssm_parameter.endpoint
+    values = { value = "prod-postgres.cp20a0gocbpb.ap-south-1.rds.amazonaws.com" }
+  }
+  command = plan
+  variables {
+    ocr_image = "838547582458.dkr.ecr.ap-south-1.amazonaws.com/roamie-production-api@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+  assert {
+    condition     = aws_lambda_function.ocr.timeout == 12 && length(aws_lambda_function.ocr.environment) == 0 && aws_lambda_function.ocr.function_name == "fe3dr-production-document-ocr"
+    error_message = "Fe3dr must use a dedicated worker without a result cache."
+  }
+}
+
+run "ocr_runtime_permissions" {
+  command = plan
+  override_data {
+    target = data.aws_ssm_parameter.endpoint
+    values = { value = "prod-postgres.cp20a0gocbpb.ap-south-1.rds.amazonaws.com" }
+  }
+  override_resource {
+    target          = aws_cloudwatch_log_group.ocr
+    values          = { arn = "arn:aws:logs:ap-south-1:838547582458:log-group:/fe3dr/production/document-ocr" }
+    override_during = plan
+  }
+  override_resource {
+    target          = aws_lambda_function.ocr
+    values          = { arn = "arn:aws:lambda:ap-south-1:838547582458:function:fe3dr-production-document-ocr" }
+    override_during = plan
+  }
+  assert {
+    condition = (
+      aws_iam_role.ocr.name == "fe3dr-production-document-ocr" &&
+      aws_iam_role.ocr.name != aws_iam_role.runtime.name &&
+      jsondecode(aws_iam_role_policy.ocr.policy).Statement == [{
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+        Resource = "arn:aws:logs:ap-south-1:838547582458:log-group:/fe3dr/production/document-ocr:*"
+      }] &&
+      jsondecode(aws_iam_role_policy.invoke_ocr.policy).Statement == [{
+        Effect = "Allow", Action = "lambda:InvokeFunction", Resource = "arn:aws:lambda:ap-south-1:838547582458:function:fe3dr-production-document-ocr"
+      }]
+    )
+    error_message = "Only invoke the Fe3dr worker and grant it only its own log streams."
+  }
+}

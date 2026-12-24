@@ -171,6 +171,10 @@ func (h *OrderIssueHandler) ReportIssue(c *gin.Context) {
 			// signed URLs at read time (see signIssuePhotoURLs). PhotoURLs holds
 			// the object PATH, not a public URL.
 			folder := fmt.Sprintf("order_issues/%s", order.ID.String())
+			if _, ok := inspectUpload(c, file); !ok {
+				file.Close()
+				return
+			}
 			objectPath, uerr := services.UploadPrivateFile(c.Request.Context(), folder, header.Filename, file, ct)
 			file.Close()
 			if uerr != nil {

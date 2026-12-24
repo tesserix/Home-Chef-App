@@ -93,6 +93,7 @@ resource "aws_ecs_task_definition" "application" {
         CHEF_AGENT_URL              = "http://127.0.0.1:8080"
         FE3DR_LEGACY_PRICE_CLIENTS  = "true"
         FE3DR_MARKET_SEARCH         = "true"
+        FE3DR_PRIVATE_OCR           = "enabled"
         EMAIL_PROVIDER              = "ses"
         FROM_EMAIL                  = "noreply@${local.domain}"
         FROM_NAME                   = "Fe3dr"
@@ -182,7 +183,7 @@ resource "aws_ecs_service" "application" {
     enable   = true
     rollback = true
   }
-  depends_on                        = [aws_iam_role_policy.execution, aws_ecs_service.coordination, aws_lb_listener_rule.session, aws_lb_listener_rule.guest, aws_lb_listener_rule.authenticated]
+  depends_on                        = [aws_iam_role_policy.invoke_ocr, aws_iam_role_policy.execution, aws_ecs_service.coordination, aws_lb_listener_rule.session, aws_lb_listener_rule.guest, aws_lb_listener_rule.authenticated]
   health_check_grace_period_seconds = 180
   dynamic "load_balancer" {
     for_each = local.targets

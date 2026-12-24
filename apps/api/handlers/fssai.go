@@ -317,6 +317,9 @@ func (h *FssaiHandler) UploadFssaiDocument(c *gin.Context) {
 	// an extension derived from the SNIFFED type, so the uploader's filename
 	// never builds a path or chooses its own extension.
 	folder := fmt.Sprintf("chefs/%s/fssai/%s", chef.ID.String(), row.ID.String())
+	if _, ok := inspectUpload(c, file); !ok {
+		return
+	}
 	objectPath, uerr := services.UploadPrivateFile(
 		c.Request.Context(), folder, fssaiFileExtension(contentType), file, contentType)
 	if uerr != nil {

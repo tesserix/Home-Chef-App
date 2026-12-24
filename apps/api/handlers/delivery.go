@@ -1624,6 +1624,9 @@ func (h *DeliveryHandler) UploadPartnerDocument(c *gin.Context) {
 	}
 	contentType = sniffed
 
+	if _, ok := inspectUpload(c, file); !ok {
+		return
+	}
 	// Upload to storage — photos go to public bucket, verification docs to private
 	folder := fmt.Sprintf("delivery-partners/%s/%s", partner.ID, docType)
 	var uploadedPath string

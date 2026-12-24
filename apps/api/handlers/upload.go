@@ -169,6 +169,7 @@ func (h *UploadHandler) UploadDocument(c *gin.Context) {
 		return
 	}
 
+	contentType = sniffed
 	// Genuineness + reuse gate: for identity/licence images, confirm the upload
 	// looks like a real document of the claimed type and isn't a document already
 	// submitted by another account. Returns the image's perceptual hash to store.
@@ -298,6 +299,10 @@ func (h *UploadHandler) UploadProfileImage(c *gin.Context) {
 		return
 	}
 
+	if _, ok := inspectUpload(c, file); !ok {
+		return
+	}
+	contentType = sniffed
 	// Per-chef directory: chefs/{chefID}/avatar/{uuid}.{ext}
 	folder := fmt.Sprintf("chefs/%s/avatar", chef.ID.String())
 	fileURL, err := services.UploadPublicFile(c.Request.Context(), folder, header.Filename, file, contentType)
@@ -347,6 +352,10 @@ func (h *UploadHandler) UploadBannerImage(c *gin.Context) {
 		return
 	}
 
+	if _, ok := inspectUpload(c, file); !ok {
+		return
+	}
+	contentType = sniffed
 	folder := fmt.Sprintf("chefs/%s/banner", chef.ID.String())
 	fileURL, err := services.UploadPublicFile(c.Request.Context(), folder, header.Filename, file, contentType)
 	if err != nil {
@@ -391,6 +400,10 @@ func (h *UploadHandler) UploadKitchenPhoto(c *gin.Context) {
 	// Videos (a ~30s kitchen walkthrough) legitimately exceed the photo cap,
 	// so allow them a larger ceiling while keeping images at 5 MB.
 	if isVideo {
+		if !kitchenVideoMatches(file, contentType) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "File contents don't match the video type."})
+			return
+		}
 		if header.Size > 50*1024*1024 {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Video too large. Maximum 50 MB."})
 			return
@@ -404,14 +417,15 @@ func (h *UploadHandler) UploadKitchenPhoto(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid file type. Allowed: JPEG, PNG, WebP, MP4."})
 			return
 		}
-		// Byte-sniff images so a spoofed Content-Type can't slip a payload
-		// through. mp4 magic-byte detection in Go is unreliable, so videos
-		// are validated on their declared type only (checked above).
 		sniffed, serr := sniffContentType(file)
 		if serr != nil || !services.IsImageContentType(sniffed) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "File contents don't match an allowed image type."})
 			return
 		}
+		if _, ok := inspectUpload(c, file); !ok {
+			return
+		}
+		contentType = sniffed
 	}
 
 	folder := fmt.Sprintf("chefs/%s/kitchen", chef.ID.String())
@@ -1412,6 +1426,12 @@ func (h *UploadHandler) ReplaceDocument(c *gin.Context) {
 		return
 	}
 
+	contentType = sniffed
+	imagePHash, ok := h.runDocChecks(c, file, sniffed, doc.Type, chef.ID)
+	if !ok {
+		return
+	}
+
 	// Upload the replacement to the same bucket the original lived in.
 	// We don't delete the previous GCS object — keeping it around lets
 	// support investigate any approval dispute against the prior file.
@@ -1436,8 +1456,9 @@ func (h *UploadHandler) ReplaceDocument(c *gin.Context) {
 	// land together, so a half-saved doc never gets shown as still
 	// "approved" with the wrong file backing it.
 	updates := map[string]interface{}{
-		"file_name": header.Filename,
-		"file_path": newFilePath,
+		"file_name":   header.Filename,
+		"file_path":   newFilePath,
+		"image_phash": imagePHash,
 		// NOTE: no "file_url" — ChefDocument.FileURL is `gorm:"-"` (computed
 		// at read time by signing file_path), so there is no file_url column.
 		// Writing it via a raw update map throws SQLSTATE 42703 and fails the
@@ -1495,31 +1516,26 @@ func (h *UploadHandler) ReplaceDocument(c *gin.Context) {
 	c.JSON(http.StatusOK, doc.ToResponse())
 }
 
-// runDocChecks computes an identity/licence image's perceptual hash, blocks
-// documents already submitted by another account, and — when
-// DOC_AUTHENTICITY_ENABLED — blocks images that don't look like a genuine
-// document of the claimed type. The hash is always computed (cheap, no network)
-// so reuse detection works even with enforcement off; OCR genuineness runs only
-// when enforcing. Any decode/OCR failure fails open. Returns (phashHex, proceed).
+// runDocChecks inspects every upload, then applies type-specific document
+// checks. Only confirmed text can reject a document.
 func (h *UploadHandler) runDocChecks(c *gin.Context, file multipart.File, sniffed string, docType models.DocumentType, chefID uuid.UUID) (string, bool) {
-	if !docverify.IsVerifiable(string(docType)) || !services.IsImageContentType(sniffed) {
-		return "", true // nothing to check (non-image / PDF / unsupported type)
+	text, ok := inspectUpload(c, file)
+	if !ok {
+		return "", false
 	}
-	if _, err := file.Seek(0, io.SeekStart); err != nil {
+	if !docverify.IsVerifiable(string(docType)) {
 		return "", true
 	}
 	data, err := io.ReadAll(file)
-	if err != nil {
-		return "", true
+	_, seekErr := file.Seek(0, io.SeekStart)
+	if err != nil || seekErr != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Could not read file"})
+		return "", false
 	}
-	if _, err := file.Seek(0, io.SeekStart); err != nil {
-		return "", true // rewind so the full file still uploads
-	}
-
 	enforce := config.AppConfig != nil && config.AppConfig.DocAuthenticityEnabled
 
 	var phash string
-	if hv, err := docverify.DHash(data); err == nil {
+	if hv, err := docverify.DHash(data); err == nil && services.IsImageContentType(sniffed) {
 		phash = docverify.HashHex(hv)
 		if _, found := findReusedDocument(chefID, hv); found {
 			log.Print("doc-authenticity: document flagged")
@@ -1530,15 +1546,15 @@ func (h *UploadHandler) runDocChecks(c *gin.Context, file multipart.File, sniffe
 		}
 	}
 
-	if enforce {
-		// One OCR read feeds both the genuineness verdict and the
-		// address-proof recency guardrail.
+	if enforce && !services.PrivateOCREnabled() && services.IsImageContentType(sniffed) {
 		holdForOCR(c)
-		text, err := services.DetectText(c.Request.Context(), data)
+		text, err = services.DetectText(c.Request.Context(), data)
 		if err != nil {
-			log.Print("doc-authenticity: OCR failed (fail-open)")
+			log.Print("doc-authenticity: optional OCR unavailable")
 			return phash, true
 		}
+	}
+	if enforce && text != "" {
 		verdict := docverify.Assess(string(docType), text)
 		if verdict.Status == docverify.StatusRejected {
 			log.Print("doc-authenticity: document flagged")
