@@ -132,3 +132,53 @@ def test_kitchen(monkeypatch):
         assert r.status_code == 200
         assert r.json()["tags"] == ["Cakes", "Biscuits"]
         assert len(calls) == 1
+
+
+@pytest.mark.parametrize(
+    ("kind", "choice"),
+    [("staff", "support"), ("vehicle", "scooter")],
+)
+def test_choice_boundaries(kind, choice):
+    from chef_agent.draft import Choices
+
+    assert (
+        Choices(vertical=kind, option=choice).prompt() == f"{kind.title()}: {choice}."
+    )
+    with pytest.raises(ValueError):
+        Choices(vertical=kind, option=choice, cuisines=["Indian"])
+    with pytest.raises(ValueError):
+        Choices(vertical=kind, option="private@example.test")
+
+
+@pytest.mark.parametrize(
+    "phrase",
+    ["contact@example.test", "www.example.test", "certified", "call 123456789"],
+)
+def test_reject_private_or_unsupported_claims(phrase):
+    from chef_agent.draft import Draft
+
+    with pytest.raises(ValueError):
+        Draft(description="Welcome to my kitchen. " + phrase, tags=[])
+
+
+def test_app_identities():
+    from chef_agent.draft import Choices, writer
+
+    cases = [
+        ("bakery", "vendor"),
+        ("mixed", "vendor"),
+        ("kitchen", "vendor"),
+        ("customer", "customer"),
+        ("staff", "admin"),
+        ("vehicle", "delivery"),
+    ]
+    for kind, app in cases:
+        data = (
+            {"option": "support"}
+            if kind == "staff"
+            else {"option": "car"}
+            if kind == "vehicle"
+            else {"cuisines": ["Italian"]}
+        )
+        assert Choices(vertical=kind, **data).app == app
+        assert writer("vertex-chat", app).agent.name == f"fe3dr-{app}-onboarding"

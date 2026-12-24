@@ -6,39 +6,37 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from tesserix_adk.core import Agent, AgentDefinition, BudgetLimits, Owner
 
-CUISINES = set(
-    [
-        "Indian",
-        "North Indian",
-        "South Indian",
-        "Chinese",
-        "Continental",
-        "Bakery",
-        "Snacks",
-        "Beverages",
-        "Other",
-        "Thai",
-        "Italian",
-        "Middle Eastern",
-        "Pacific",
-        "Bengali",
-        "Gujarati",
-        "Rajasthani",
-        "Punjabi",
-        "Mughlai",
-        "Kerala",
-        "Hyderabadi",
-        "Street Food",
-        "Maharashtrian",
-        "Bihari",
-        "Chettinad",
-        "Awadhi",
-        "Konkani",
-        "Andhra",
-        "Healthy",
-        "Desserts",
-    ]
-)
+CUISINES = {
+    "Indian",
+    "North Indian",
+    "South Indian",
+    "Chinese",
+    "Continental",
+    "Bakery",
+    "Snacks",
+    "Beverages",
+    "Other",
+    "Thai",
+    "Italian",
+    "Middle Eastern",
+    "Pacific",
+    "Bengali",
+    "Gujarati",
+    "Rajasthani",
+    "Punjabi",
+    "Mughlai",
+    "Kerala",
+    "Hyderabadi",
+    "Street Food",
+    "Maharashtrian",
+    "Bihari",
+    "Chettinad",
+    "Awadhi",
+    "Konkani",
+    "Andhra",
+    "Healthy",
+    "Desserts",
+}
 PROMPT = """Fe3dr kitchen editor. Write plain English for one onboarding task. No links, contacts, prices, dietary or safety claims, credentials, legal advice or invented facts. No markdown. Return description and tags only.
 Kitchen: Write a warm first-person customer-facing introduction of 80 to 250 characters based only on the kitchen type and cuisines. Mixed means meals and baking. Do not name specific dishes in the introduction. Separately propose three short plausible dish names as optional specialty tags for the chef to confirm.
 Customer: Briefly explain a food pairing and suggest up to three complementary unselected cuisine tags from North Indian, South Indian, Chinese, Continental, Italian, Street Food, Desserts. Never infer allergies or diet.
@@ -64,6 +62,12 @@ class Choices(BaseModel):
         elif self.option or not self.cuisines or not set(self.cuisines) <= CUISINES:
             raise ValueError
         return self
+
+    @property
+    def app(self) -> str:
+        return {"staff": "admin", "vehicle": "delivery", "customer": "customer"}.get(
+            self.vertical, "vendor"
+        )
 
     def prompt(self):
         if self.option:
@@ -96,10 +100,10 @@ class Draft(BaseModel):
         return self
 
 
-def writer(model):
+def writer(model: str, app: str):
     return AgentDefinition.declared(
         agent=Agent(
-            name="fe3dr-onboarding",
+            name=f"fe3dr-{app}-onboarding",
             version="1.0.0",
             model=model,
             instructions=PROMPT,
