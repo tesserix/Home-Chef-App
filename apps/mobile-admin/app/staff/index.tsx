@@ -1,3 +1,6 @@
+import { OnboardingHelp } from '../../../../packages/chef-assist/OnboardingHelp';
+import type { Draft } from '../../../../packages/chef-assist/onboarding';
+import { api } from '../../lib/api';
 import { useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -164,6 +167,8 @@ export default function StaffScreen() {
             />
             <Text style={styles.label}>Role</Text>
             <FilterChips options={roleOptions} value={role} onChange={setRole} />
+            {open&&FALLBACK_ROLES.includes(role)&&<OnboardingHelp label="Suggest job titles with AI" input={{vertical:'staff',option:role}} pick={setTitle}
+              request={async(body,signal)=>(await api.post<Draft>('/admin/onboarding/assist',body,{signal,timeout:20000})).data}/>}
             <Text style={styles.label}>Title (optional)</Text>
             <TextInput
               value={title}

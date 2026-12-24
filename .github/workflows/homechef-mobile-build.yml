@@ -22,8 +22,8 @@ on:
         description: Submit the completed build to the configured store
         type: boolean
         default: false
-      vendor_ios_fallback:
-        description: Use GitHub macos-26 for vendor iOS only when Xcode 27 runners are unavailable
+      ios_fallback:
+        description: Use GitHub macos-26 for iOS only when Xcode 27 runners are unavailable
         type: boolean
         default: false
       builder:
@@ -45,16 +45,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: ${{ inputs.app == 'all' && fromJSON(inputs.profile == 'production' && '["customer","vendor","admin"]' || '["customer","vendor","delivery","admin"]') || fromJSON(format('["{0}"]', inputs.app)) }}
+        app: ${{ inputs.app == 'all' && fromJSON(inputs.profile == 'production' && inputs.platform != 'ios' && '["customer","vendor","admin"]' || '["customer","vendor","delivery","admin"]') || fromJSON(format('["{0}"]', inputs.app)) }}
         platform: ${{ inputs.profile == 'production' && inputs.platform == 'all' && fromJSON('["ios","android"]') || fromJSON(format('["{0}"]', inputs.platform)) }}
-    runs-on: ${{ inputs.vendor_ios_fallback && inputs.app == 'vendor' && inputs.platform == 'ios' && inputs.profile == 'production' && 'macos-26' || inputs.profile == 'production' && matrix.platform == 'ios' && 'xcode-27' || inputs.profile != 'production' && inputs.builder == 'github-ios-simulator' && 'macos-latest' || 'ubuntu-latest' }}
+    runs-on: ${{ inputs.ios_fallback && inputs.platform == 'ios' && inputs.profile == 'production' && 'macos-26' || inputs.profile == 'production' && matrix.platform == 'ios' && 'xcode-27' || inputs.profile != 'production' && inputs.builder == 'github-ios-simulator' && 'macos-latest' || 'ubuntu-latest' }}
     timeout-minutes: 120
     env:
-      EXPECTED_IOS_SDK: ${{ inputs.vendor_ios_fallback && inputs.app == 'vendor' && inputs.platform == 'ios' && inputs.profile == 'production' && '26' || '27' }}
+      EXPECTED_IOS_SDK: ${{ inputs.ios_fallback && inputs.platform == 'ios' && inputs.profile == 'production' && '26' || '27' }}
     steps:
       # Same toolchain as Mark8ly mobile-admin-ios-release / expo-ios-release v2.4.0.
       # Fe3dr's EAS pre-install hook also needs package access during the archive.
-      - name: Select vendor fallback Xcode
+      - name: Select fallback Xcode
         if: env.EXPECTED_IOS_SDK == '26'
         uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
         with:
