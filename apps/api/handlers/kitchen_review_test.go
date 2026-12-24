@@ -1,12 +1,15 @@
 package handlers
 
 import (
+	"net/http/httptest"
 	"testing"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
+	"github.com/homechef/api/middleware"
 	"github.com/homechef/api/models"
 	"github.com/homechef/api/services"
 )
@@ -41,4 +44,25 @@ func TestKitchenCheckpoints(t *testing.T) {
 	require.NoError(t, services.SweepKitchenReviews(db, start.Add(32*time.Hour)))
 	require.Error(t, services.RemindKitchen(db, id, user, start.Add(32*time.Hour)))
 	require.Zero(t, loadApproval(t, db, id).ReminderCount)
+}
+
+func TestKitchenToolsRequireApproval(t *testing.T) {
+	db, owner, chef := setupRemindDB(t)
+	require.NoError(t, db.Exec("ALTER TABLE chef_profiles ADD COLUMN is_verified boolean DEFAULT false").Error)
+	for _, guard := range []gin.HandlerFunc{middleware.RequireChef(), middleware.RequireVerifiedKitchen()} {
+		require.NoError(t, db.Exec("UPDATE chef_profiles SET is_verified = false").Error)
+		r := gin.New()
+		r.POST("/tool", func(c *gin.Context) {
+			c.Set("userID", owner)
+			c.Set("userRole", models.RoleChef)
+		}, guard, func(c *gin.Context) { c.Status(204) })
+		request := func() int {
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, httptest.NewRequest("POST", "/tool", nil))
+			return w.Code
+		}
+		require.Equal(t, 403, request())
+		require.NoError(t, db.Exec("UPDATE chef_profiles SET is_verified = true WHERE id = ?", chef).Error)
+		require.Equal(t, 204, request())
+	}
 }

@@ -74,3 +74,12 @@ it('returns directly resumed documents to operations without submitting', async 
   expect(router.replace).toHaveBeenCalledWith('/(onboarding)/operations');
   expect(router.push).not.toHaveBeenCalled();
 });
+
+it('does not collect bank details before Indian kitchen approval', async () => {
+  draft('IN');
+  await act(async () => { screen = create(<PayoutStep />); });
+  expect(JSON.stringify(screen.toJSON())).toContain('after approval');
+  expect(screen.root.findAllByType('Input' as never)).toHaveLength(0);
+  await act(async () => { screen.root.findByType('OnboardingScaffold' as never).props.onPrimary(); });
+  expect(router.push).toHaveBeenCalledWith('/(onboarding)/review');
+});
