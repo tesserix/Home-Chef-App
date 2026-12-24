@@ -78,7 +78,7 @@ func getOrCreateChefProfile(userID uuid.UUID) (*models.ChefProfile, error) {
 		if err := database.DB.Create(&chef).Error; err != nil {
 			return nil, fmt.Errorf("failed to create placeholder chef profile: %w", err)
 		}
-		log.Printf("Auto-created placeholder chef profile %s for user %s", chef.ID, userID)
+		log.Print("Auto-created placeholder chef profile")
 	}
 	return &chef, nil
 }
@@ -90,7 +90,7 @@ func (h *UploadHandler) UploadDocument(c *gin.Context) {
 
 	chef, err := getOrCreateChefProfile(userID)
 	if err != nil {
-		log.Printf("Failed to get/create chef profile: %v", err)
+		log.Print("Failed to get/create chef profile")
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to initialize chef profile"})
 		return
 	}
@@ -186,7 +186,7 @@ func (h *UploadHandler) UploadDocument(c *gin.Context) {
 		bucket = config.AppConfig.GCSPrivateBucket
 		filePath, err = services.UploadPrivateFile(c.Request.Context(), folder, header.Filename, file, contentType)
 		if err != nil {
-			log.Printf("Failed to upload private file: %v", err)
+			log.Print("Failed to upload private file")
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to upload file"})
 			return
 		}
@@ -194,7 +194,7 @@ func (h *UploadHandler) UploadDocument(c *gin.Context) {
 		bucket = config.AppConfig.GCSPublicBucket
 		fileURL, err = services.UploadPublicFile(c.Request.Context(), folder, header.Filename, file, contentType)
 		if err != nil {
-			log.Printf("Failed to upload public file: %v", err)
+			log.Print("Failed to upload public file")
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to upload file"})
 			return
 		}
@@ -220,7 +220,7 @@ func (h *UploadHandler) UploadDocument(c *gin.Context) {
 	}
 
 	if err := database.DB.Create(&doc).Error; err != nil {
-		log.Printf("Failed to save document record: %v", err)
+		log.Print("Failed to save document record")
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to save document"})
 		return
 	}
@@ -256,7 +256,7 @@ func (h *UploadHandler) UploadDocument(c *gin.Context) {
 			"chef_id":     chef.ID.String(),
 			"title":       approvalReq.Title,
 		}); err != nil {
-			log.Printf("failed to enqueue approval.created event: %v", err)
+			log.Print("failed to enqueue approval.created event")
 		}
 	}
 
@@ -270,7 +270,7 @@ func (h *UploadHandler) UploadProfileImage(c *gin.Context) {
 
 	chef, err := getOrCreateChefProfile(userID)
 	if err != nil {
-		log.Printf("Failed to get/create chef profile: %v", err)
+		log.Print("Failed to get/create chef profile")
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to initialize chef profile"})
 		return
 	}
@@ -302,7 +302,7 @@ func (h *UploadHandler) UploadProfileImage(c *gin.Context) {
 	folder := fmt.Sprintf("chefs/%s/avatar", chef.ID.String())
 	fileURL, err := services.UploadPublicFile(c.Request.Context(), folder, header.Filename, file, contentType)
 	if err != nil {
-		log.Printf("Failed to upload profile image: %v", err)
+		log.Print("Failed to upload profile image")
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to upload file"})
 		return
 	}
@@ -319,7 +319,7 @@ func (h *UploadHandler) UploadBannerImage(c *gin.Context) {
 
 	chef, err := getOrCreateChefProfile(userID)
 	if err != nil {
-		log.Printf("Failed to get/create chef profile: %v", err)
+		log.Print("Failed to get/create chef profile")
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to initialize chef profile"})
 		return
 	}
@@ -350,7 +350,7 @@ func (h *UploadHandler) UploadBannerImage(c *gin.Context) {
 	folder := fmt.Sprintf("chefs/%s/banner", chef.ID.String())
 	fileURL, err := services.UploadPublicFile(c.Request.Context(), folder, header.Filename, file, contentType)
 	if err != nil {
-		log.Printf("Failed to upload banner image: %v", err)
+		log.Print("Failed to upload banner image")
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to upload file"})
 		return
 	}
@@ -367,7 +367,7 @@ func (h *UploadHandler) UploadKitchenPhoto(c *gin.Context) {
 
 	chef, err := getOrCreateChefProfile(userID)
 	if err != nil {
-		log.Printf("Failed to get/create chef profile: %v", err)
+		log.Print("Failed to get/create chef profile")
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to initialize chef profile"})
 		return
 	}
@@ -417,7 +417,7 @@ func (h *UploadHandler) UploadKitchenPhoto(c *gin.Context) {
 	folder := fmt.Sprintf("chefs/%s/kitchen", chef.ID.String())
 	fileURL, err := services.UploadPublicFile(c.Request.Context(), folder, header.Filename, file, contentType)
 	if err != nil {
-		log.Printf("Failed to upload kitchen photo: %v", err)
+		log.Print("Failed to upload kitchen photo")
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to upload file"})
 		return
 	}
@@ -648,7 +648,7 @@ func (h *UploadHandler) ensureEmailVerified(c *gin.Context, userID uuid.UUID, em
 
 func (h *UploadHandler) Onboarding(c *gin.Context) {
 	userID, _ := middleware.GetUserID(c)
-	log.Printf("[onboarding] POST /chef/onboarding user=%s", userID)
+	log.Print("[onboarding] POST /chef/onboarding")
 
 	// Check if profile already exists (may have been auto-created by upload handler
 	// via document upload, or by a prior partial-save from the wizard's Step 3 hand-off).
@@ -684,7 +684,7 @@ func (h *UploadHandler) Onboarding(c *gin.Context) {
 
 	var req OnboardingRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		log.Printf("[onboarding] bind failed user=%s err=%v", userID, err)
+		log.Print("[onboarding] bind failed")
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
@@ -869,7 +869,7 @@ func (h *UploadHandler) Onboarding(c *gin.Context) {
 		return nil
 	})
 	if err != nil {
-		log.Printf("[onboarding] tx failed user=%s err=%v", userID, err)
+		log.Print("[onboarding] tx failed")
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to submit onboarding. Please try again."})
 		return
 	}
@@ -881,10 +881,10 @@ func (h *UploadHandler) Onboarding(c *gin.Context) {
 		"chef_id":     chef.ID.String(),
 		"title":       approvalReq.Title,
 	}); err != nil {
-		log.Printf("failed to enqueue approval.created event: %v", err)
+		log.Print("failed to enqueue approval.created event")
 	}
 
-	log.Printf("[onboarding] created user=%s chef=%s approval=%s", userID, chef.ID, approvalReq.ID)
+	log.Print("[onboarding] created")
 	c.JSON(http.StatusOK, gin.H{
 		"message": "Onboarding submitted successfully",
 		"chefId":  chef.ID,
@@ -892,11 +892,11 @@ func (h *UploadHandler) Onboarding(c *gin.Context) {
 }
 
 func (h *UploadHandler) updateOnboarding(c *gin.Context, chef *models.ChefProfile) {
-	log.Printf("[onboarding] update user=%s chef=%s", chef.UserID, chef.ID)
+	log.Print("[onboarding] update")
 
 	var req OnboardingRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		log.Printf("[onboarding] bind failed user=%s err=%v", chef.UserID, err)
+		log.Print("[onboarding] bind failed")
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
@@ -1062,13 +1062,13 @@ func (h *UploadHandler) updateOnboarding(c *gin.Context, chef *models.ChefProfil
 				RefereeUserID: chef.UserID,
 				Code:          req.ReferralCode,
 			}); refErr != nil {
-				log.Printf("[onboarding] referral code %q not recorded for chef=%s: %v", req.ReferralCode, chef.ID, refErr)
+				log.Print("[onboarding] referral code")
 			}
 		}
 		return nil
 	})
 	if err != nil {
-		log.Printf("[onboarding] update tx failed user=%s err=%v", chef.UserID, err)
+		log.Print("[onboarding] update tx failed")
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update onboarding. Please try again."})
 		return
 	}
@@ -1079,10 +1079,10 @@ func (h *UploadHandler) updateOnboarding(c *gin.Context, chef *models.ChefProfil
 		"chef_id":     chef.ID.String(),
 		"title":       approvalReq.Title,
 	}); err != nil {
-		log.Printf("failed to enqueue approval.created event: %v", err)
+		log.Print("failed to enqueue approval.created event")
 	}
 
-	log.Printf("[onboarding] updated user=%s chef=%s approval=%s", chef.UserID, chef.ID, approvalReq.ID)
+	log.Print("[onboarding] updated")
 	c.JSON(http.StatusOK, gin.H{
 		"message": "Onboarding updated successfully",
 		"chefId":  chef.ID,
@@ -1176,7 +1176,7 @@ func (h *UploadHandler) GetDocuments(c *gin.Context) {
 			c.Header("Cache-Control", "private, no-store")
 			signedURL, err := services.PrivateDownload(c.Request.Context(), "chefs/"+doc.ChefID.String()+"/"+string(doc.Type), doc.FilePath)
 			if err != nil {
-				log.Printf("Failed to generate signed URL for doc %s: %v", doc.ID, err)
+				log.Print("Failed to generate signed URL for doc")
 				// Don't expose the raw path — just leave URL empty
 			} else {
 				resp.FileURL = signedURL
@@ -1426,7 +1426,7 @@ func (h *UploadHandler) ReplaceDocument(c *gin.Context) {
 		newFilePath = newFileURL
 	}
 	if err != nil {
-		log.Printf("Failed to upload replacement file: %v", err)
+		log.Print("Failed to upload replacement file")
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to upload file"})
 		return
 	}
@@ -1451,7 +1451,7 @@ func (h *UploadHandler) ReplaceDocument(c *gin.Context) {
 		updates["expiry_date"] = newExpiry
 	}
 	if err := database.DB.Model(&doc).Updates(updates).Error; err != nil {
-		log.Printf("Failed to update document record: %v", err)
+		log.Print("Failed to update document record")
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to save document"})
 		return
 	}
@@ -1486,7 +1486,7 @@ func (h *UploadHandler) ReplaceDocument(c *gin.Context) {
 		"title":       approvalReq.Title,
 		"replaced":    true,
 	}); err != nil {
-		log.Printf("failed to enqueue approval.created event: %v", err)
+		log.Print("failed to enqueue approval.created event")
 	}
 
 	// Refresh + return so the client sees the new expiry + status.
@@ -1520,8 +1520,8 @@ func (h *UploadHandler) runDocChecks(c *gin.Context, file multipart.File, sniffe
 	var phash string
 	if hv, err := docverify.DHash(data); err == nil {
 		phash = docverify.HashHex(hv)
-		if owner, found := findReusedDocument(chefID, hv); found {
-			log.Printf("doc-authenticity: %s image reused (matches chef=%s)", docType, owner)
+		if _, found := findReusedDocument(chefID, hv); found {
+			log.Print("doc-authenticity: document flagged")
 			if enforce {
 				c.JSON(http.StatusUnprocessableEntity, gin.H{"error": "This document image has already been submitted by another account.", "field": "file"})
 				return "", false
@@ -1535,12 +1535,12 @@ func (h *UploadHandler) runDocChecks(c *gin.Context, file multipart.File, sniffe
 		holdForOCR(c)
 		text, err := services.DetectText(c.Request.Context(), data)
 		if err != nil {
-			log.Printf("doc-authenticity: OCR failed (fail-open) type=%s: %v", docType, err)
+			log.Print("doc-authenticity: OCR failed (fail-open)")
 			return phash, true
 		}
 		verdict := docverify.Assess(string(docType), text)
 		if verdict.Status == docverify.StatusRejected {
-			log.Printf("doc-authenticity: %s upload rejected: %s", docType, verdict.Reason)
+			log.Print("doc-authenticity: document flagged")
 			c.JSON(http.StatusUnprocessableEntity, gin.H{"error": verdict.Reason, "field": "file", "authenticity": verdict})
 			return "", false
 		}
@@ -1555,7 +1555,7 @@ func (h *UploadHandler) runDocChecks(c *gin.Context, file multipart.File, sniffe
 				msg := fmt.Sprintf(
 					"This bill is dated %s. Address proof must be from the current or the last 3 months — please upload a recent gas or electricity bill.",
 					billDate.Format("January 2006"))
-				log.Printf("doc-authenticity: address_proof too old (%s) chef=%s", billDate.Format("2006-01-02"), chefID)
+				log.Print("doc-authenticity: address_proof too old")
 				c.JSON(http.StatusUnprocessableEntity, gin.H{"error": msg, "field": "file"})
 				return "", false
 			}
@@ -1614,7 +1614,7 @@ func (h *UploadHandler) VerifyDocumentAuthenticity(c *gin.Context) {
 	verdict, err := services.AssessDocumentImage(c.Request.Context(), data, docType)
 	if err != nil {
 		// Soft-fail: treat as "unknown" so the client doesn't hard-block on an OCR outage.
-		log.Printf("doc-authenticity check failed (non-fatal): %v", err)
+		log.Print("doc-authenticity check failed (non-fatal)")
 		c.JSON(http.StatusOK, docverify.Verdict{Status: docverify.StatusUnknown, ClaimedType: docType, Reason: "could not read the document"})
 		return
 	}
@@ -1648,7 +1648,7 @@ func (h *UploadHandler) OCRDocument(c *gin.Context) {
 	res, err := services.DetectDocumentFields(c.Request.Context(), data)
 	if err != nil {
 		// Soft-fail: OCR is a convenience. The chef types the fields manually.
-		log.Printf("OCR failed (non-fatal): %v", err)
+		log.Print("OCR failed (non-fatal)")
 		c.JSON(http.StatusOK, services.OCRResult{})
 		return
 	}
@@ -1658,7 +1658,7 @@ func (h *UploadHandler) OCRDocument(c *gin.Context) {
 // holdForOCR lifts the server-wide write timeout for one request so a document read can finish.
 func holdForOCR(c *gin.Context) {
 	if err := http.NewResponseController(c.Writer).SetWriteDeadline(time.Now().Add(services.OCRDeadline + 5*time.Second)); err != nil {
-		log.Printf("OCR write deadline unchanged: %v", err)
+		log.Print("OCR write deadline unchanged")
 	}
 }
 

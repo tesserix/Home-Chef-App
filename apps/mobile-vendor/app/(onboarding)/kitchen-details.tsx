@@ -1,3 +1,5 @@
+import { OnboardingHelp } from '../../../../packages/chef-assist/OnboardingHelp';
+import type { Draft } from '../../../../packages/chef-assist/onboarding';
 // apps/mobile-vendor/app/(onboarding)/kitchen-details.tsx
 // Step 2/6 — Kitchen name, cuisine multi-select, description, address.
 //
@@ -60,6 +62,7 @@ function buildSchema(country: MarketCode) {
   vertical: z.enum(['kitchen', 'bakery']),
   sellsBakery: z.boolean(),
   businessName: z.string().min(3, 'onboarding.errBusinessNameMin'),
+  specialties: z.array(z.string()),
   cuisines: z.array(z.string()).min(1, 'onboarding.errCuisineMin'),
   description: z
     .string()
@@ -80,7 +83,8 @@ type FormValues = z.infer<ReturnType<typeof buildSchema>>;
 export default function KitchenDetailsScreen() {
   const cancelOnboarding = useCancelOnboarding();
   const { showAlert } = useAlert();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const hindi = i18n.language.startsWith("hi");
   const { kitchenDetails, updateKitchenDetails, setStep } = useVendorOnboardingStore();
   const market = getMarket(kitchenDetails.country);
   const isIndia = market.code === 'IN';
@@ -101,6 +105,7 @@ export default function KitchenDetailsScreen() {
       sellsBakery: kitchenDetails.sellsBakery ?? false,
       businessName: kitchenDetails.businessName,
       cuisines: kitchenDetails.cuisines,
+      specialties: kitchenDetails.specialties ?? [],
       description: kitchenDetails.description,
       addressLine1: kitchenDetails.addressLine1,
       addressLine2: kitchenDetails.addressLine2,
@@ -110,6 +115,8 @@ export default function KitchenDetailsScreen() {
     },
   });
 
+  const specialties = watch('specialties');
+  const [previous, setPrevious] = useReactState<string>();
   const selectedVertical = watch('vertical');
   const alsoBakes = watch('sellsBakery');
   const selectedCuisines = watch('cuisines');
@@ -459,6 +466,19 @@ export default function KitchenDetailsScreen() {
 
         <View style={styles.innerHairline} />
 
+        <OnboardingHelp
+          input={{ vertical: selectedVertical === 'bakery' ? 'bakery' : alsoBakes ? 'mixed' : 'kitchen', cuisines: selectedCuisines }}
+          request={async (body,signal)=>(await api.post<Draft>('/chef/onboarding/assist',body,{signal,timeout:20000})).data}
+          label={hindi?'AI से परिचय लिखवाएँ':'Draft with AI'}
+          hindi={hindi}
+          selected={specialties}
+          current={descriptionValue}
+          apply={text=>{setPrevious(descriptionValue);setValue('description',text,{shouldValidate:true,shouldDirty:true});}}
+          pick={tag=>setValue('specialties',[...specialties,tag],{shouldDirty:true})}
+        />
+        {!!specialties.length&&<View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
+          {specialties.map(tag=><Pressable key={tag} accessibilityRole="button" accessibilityLabel={hindi?tag+' हटाएँ':'Remove '+tag} onPress={()=>setValue('specialties',specialties.filter(t=>t!==tag))}><View style={[styles.chip,styles.chipActive]}><Text style={[styles.chipLabel,styles.chipLabelActive]}>{tag} ×</Text></View></Pressable>)}
+        </View>}
         {/* Description */}
         <View>
           <Controller
@@ -472,12 +492,18 @@ export default function KitchenDetailsScreen() {
                 onChangeText={onChange}
                 value={value}
                 multiline
+                maxLength={500}
                 numberOfLines={4}
                 inputStyle={styles.textArea}
                 error={errors.description?.message ? t(errors.description.message) : undefined}
               />
             )}
           />
+          <View style={{flexDirection:'row',gap:18,flexWrap:'wrap'}}>
+            {previous!==undefined&&<Pressable accessibilityRole="button" style={{paddingVertical:12}} onPress={()=>{setValue('description',previous,{shouldValidate:true});setPrevious(undefined);}}><Text>{hindi?'पहले जैसा करें':'Undo AI draft'}</Text></Pressable>}
+            {!!descriptionValue&&<Pressable accessibilityRole="button" style={{paddingVertical:12}} onPress={()=>{setPrevious(descriptionValue);setValue('description','');}}><Text>{hindi?'हटाएँ':'Clear'}</Text></Pressable>}
+            {descriptionValue.trim().length>=50&&<Pressable accessibilityRole="button" style={{paddingVertical:12}} onPress={()=>{updateKitchenDetails({description:descriptionValue,specialties,cuisines:selectedCuisines,vertical:selectedVertical,sellsBakery:alsoBakes});showToast({message:hindi?'सहेजा गया':'Kitchen draft saved',tone:'success'});}}><Text>{hindi?'मसौदा सहेजें':'Save draft'}</Text></Pressable>}
+          </View>
           <Text style={styles.charCount}>{(descriptionValue ?? '').length} / 500</Text>
         </View>
       </View>

@@ -111,19 +111,19 @@ func (d *Deps) AutoLogin(ctx context.Context, req Request) (*Response, error) {
 	}
 	if (app != nil && app.AllowedEmailsEnv != "") || pool == "internal" || role == "admin" {
 		if app == nil {
-			log.Printf("autologin: no app registered for pool %q — denying admin login for %q", pool, tok.Email)
+			log.Print("autologin: no app registered for pool")
 			return nil, ErrEmailNotAllowed
 		}
 		if allowed, configured := app.IsEmailAllowed(tok.Email); !configured || !allowed {
 			if !configured {
-				log.Printf("autologin: admin allowlist %s unconfigured — denying admin login for %q (set the env to enable admin access)", app.AllowedEmailsEnv, tok.Email)
+				log.Print("autologin: admin allowlist")
 			} else {
-				log.Printf("autologin: rejected admin login for %q — not in %s allowlist", tok.Email, app.AllowedEmailsEnv)
+				log.Print("autologin: rejected admin login")
 			}
 			return nil, ErrEmailNotAllowed
 		}
 		if !tok.EmailVerified {
-			log.Printf("autologin: rejected admin login for %q — email is not verified", tok.Email)
+			log.Print("autologin: rejected admin login")
 			return nil, ErrEmailNotAllowed
 		}
 	}

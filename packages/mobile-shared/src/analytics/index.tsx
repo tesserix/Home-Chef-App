@@ -8,7 +8,8 @@ export { createAnalytics, type Analytics } from './client';
 /** Identifies the signed-in account and records route patterns, never ids in paths. */
 export function useAnalytics(analytics: Analytics, userId: string | null | undefined, segments: readonly string[]) {
   const screen = segments.join('/') || 'index';
-  useEffect(() => void analytics.identify(userId), [analytics, userId]);
+  const privateFlow = /(onboarding|staff|\(auth\))/.test(screen);
+  useEffect(() => void analytics.identify(privateFlow ? null : userId), [analytics, userId, privateFlow]);
   useEffect(() => void analytics.screen(screen), [analytics, screen]);
 }
 

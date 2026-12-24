@@ -145,7 +145,7 @@ func PrometheusMiddleware() gin.HandlerFunc {
 		status := strconv.Itoa(c.Writer.Status())
 		path := c.FullPath()
 		if path == "" {
-			path = c.Request.URL.Path
+			path = "unmatched"
 		}
 
 		// Record metrics

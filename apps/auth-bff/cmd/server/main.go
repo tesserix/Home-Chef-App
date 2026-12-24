@@ -139,7 +139,8 @@ func main() {
 	// Correlation id first, then an OTel span per request, then echo the trace
 	// id — so a login can be followed across auth-bff and the API in Cloud Trace.
 	r.Use(obsmw.RequestID())
-	r.Use(otelgin.Middleware(serviceName))
+	// Authentication and proxied requests can contain private URLs and identities.
+	r.Use(otelgin.Middleware(serviceName, otelgin.WithFilter(func(r *http.Request) bool { return r.URL.Path == "/healthz" })))
 	r.Use(obsmw.TraceContext())
 	r.GET("/healthz", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"ok": true}) })
 
@@ -248,8 +249,14 @@ func oauthScopes() []string { return []string{oidc.ScopeOpenID, "profile", "emai
 
 func newRouter() *gin.Engine {
 	r := gin.New()
-	r.Use(gin.LoggerWithFormatter(func(entry gin.LogFormatterParams) string {
-		return fmt.Sprintf("%s %s %d\n", entry.Method, entry.Request.URL.Path, entry.StatusCode)
-	}), gin.Recovery())
+	out := gin.DefaultWriter
+	r.Use(func(c *gin.Context) {
+		c.Next()
+		path := c.FullPath()
+		if path == "" {
+			path = "unmatched"
+		}
+		fmt.Fprintf(out, "%s %s %d\n", time.Now().UTC().Format(time.RFC3339), path, c.Writer.Status())
+	}, gin.RecoveryWithWriter(nil))
 	return r
 }

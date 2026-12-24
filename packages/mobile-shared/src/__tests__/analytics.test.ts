@@ -93,3 +93,9 @@ describe('mobile analytics', () => {
     expect(sdk.reset).toHaveBeenCalledTimes(1);
   });
 });
+
+it('excludes all onboarding and staff invitation screens', async () => {
+  const analytics = make();
+  for (const screen of ['(onboarding)/kitchen-details','(onboarding)/preferences','(onboarding)/vehicle','staff/index','(auth)/login']) await analytics.screen(screen);
+  expect(sdk.screen).not.toHaveBeenCalled();
+});

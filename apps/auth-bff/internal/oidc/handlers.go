@@ -109,13 +109,13 @@ func (h *Handlers) Callback(c *gin.Context) {
 	}
 	tok, err := cfg.Exchange(c.Request.Context(), c.Query("code"), oauth2.VerifierOption(entry.CodeVerifier))
 	if err != nil {
-		log.Printf("oidc: token exchange failed for app %s: %v", app.Name, err)
+		log.Print("oidc: token exchange failed")
 		c.JSON(http.StatusBadGateway, gin.H{"error": "exchange_failed"})
 		return
 	}
 	rawID, _ := tok.Extra("id_token").(string)
 	if rawID == "" {
-		log.Printf("oidc: token response for app %s has no id_token", app.Name)
+		log.Print("oidc: missing identity token")
 		c.JSON(http.StatusBadGateway, gin.H{"error": "no_id_token"})
 		return
 	}
@@ -156,15 +156,15 @@ func (h *Handlers) issueSession(c *gin.Context, app *productregistry.App, claims
 		email := getStr(claims, "email")
 		if allowed, configured := app.IsEmailAllowed(email); !configured || !allowed {
 			if !configured {
-				log.Printf("oidc: admin allowlist %s unconfigured — denying admin login for %q (set the env to enable admin access)", app.AllowedEmailsEnv, email)
+				log.Print("oidc: admin allowlist")
 			} else {
-				log.Printf("oidc: rejected admin login for %q — not in %s allowlist", email, app.AllowedEmailsEnv)
+				log.Print("oidc: rejected admin login")
 			}
 			c.JSON(http.StatusForbidden, gin.H{"error": "email_not_allowed"})
 			return
 		}
 		if !getBool(claims, "email_verified") {
-			log.Printf("oidc: rejected admin login for %q — email is not verified", email)
+			log.Print("oidc: rejected admin login")
 			c.JSON(http.StatusForbidden, gin.H{"error": "email_not_verified"})
 			return
 		}
@@ -185,7 +185,7 @@ func (h *Handlers) issueSession(c *gin.Context, app *productregistry.App, claims
 		IP:               c.ClientIP(),
 	})
 	if err != nil {
-		log.Printf("oidc: user upsert failed for app %s: %v", app.Name, err)
+		log.Print("oidc: user upsert failed")
 		c.JSON(http.StatusBadGateway, gin.H{"error": "upstream_error"})
 		return
 	}

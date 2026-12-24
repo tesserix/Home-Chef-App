@@ -141,6 +141,7 @@ export default function ReviewScreen() {
         sellsBakery: kitchenDetails.vertical === 'bakery' || kitchenDetails.sellsBakery,
         description: kitchenDetails.description,
         cuisines: kitchenDetails.cuisines,
+        specialties: kitchenDetails.specialties ?? [],
         kitchenAddress: {
           line1: kitchenDetails.addressLine1,
           line2: kitchenDetails.addressLine2,
@@ -278,6 +279,7 @@ export default function ReviewScreen() {
           label={t('onboarding.cuisines')}
           value={kitchenDetails.cuisines.length > 0 ? kitchenDetails.cuisines.join(', ') : '—'}
         />
+        {!!kitchenDetails.specialties?.length&&<RowItem label="Specialties" value={kitchenDetails.specialties.join(', ')} />}
         <RowItem label={t('onboarding.description')} value={kitchenDetails.description || '—'} />
         <RowItem label={t('onboarding.address')} value={fullAddress || '—'} isLast />
       </Section>

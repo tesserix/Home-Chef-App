@@ -1,3 +1,5 @@
+import { OnboardingHelp } from '../../../../packages/chef-assist/OnboardingHelp';
+import type { Draft } from '../../../../packages/chef-assist/onboarding';
 import { useState } from 'react';
 import {
   View,
@@ -122,6 +124,8 @@ export default function VehicleScreen() {
           Vehicle type: <Text className="font-semibold capitalize">{personalInfo.vehicleType}</Text>
         </Text>
 
+        <OnboardingHelp label="AI vehicle checklist" input={{vertical:'vehicle',option:personalInfo.vehicleType}}
+          request={async(body,signal)=>(await api.post<Draft>('/driver/onboarding/assist',body,{signal,timeout:20000})).data}/>
         {fields.map((field) => (
           <View key={field.name} className="mb-4">
             <Text className="text-sm font-medium text-ink-soft mb-1">

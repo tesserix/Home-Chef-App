@@ -50,9 +50,9 @@ locals {
   account = "838547582458"
   hosts   = keys(local.sites)
   images = {
-    api        = "sha256:d195a7271bea72627dc897d39397383534faa55a827012db045076db9d60a563"
-    chef-agent = "sha256:4af2d1d9a97f22233978600bff351ed819e37ffe4aef3be3fe64aaf363e3672c"
-    auth-bff   = "sha256:833a14d107efdd5f6c7c0a23a082b8be0a3408bbec61e7401772449ac96084de"
+    api        = "sha256:5cd7c4fc1edec9efa729a94519c35235896b50bc1e87b895df1cb67edc324e36"
+    chef-agent = "sha256:d7bc39b9881f2a81d9d2cd15a1e380f54ae43b74c1a4e9d435309657358fc6b9"
+    auth-bff   = "sha256:6b18e523ea0345f022918480aac270009482eb9708744ca84a9b810173e225ed"
   }
   signup_parameter_arn = "arn:aws:ssm:ap-south-1:838547582458:parameter/fe3dr/production/slack/signup-webhook"
   issuer               = "https://${aws_cognito_user_pool.users.endpoint}"

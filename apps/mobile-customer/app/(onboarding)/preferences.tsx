@@ -1,3 +1,5 @@
+import { OnboardingHelp } from '../../../../packages/chef-assist/OnboardingHelp';
+import type { Draft } from '../../../../packages/chef-assist/onboarding';
 import { useQueryClient } from '@tanstack/react-query';
 import { cacheOnboardingAddress, type ApiAddress } from '../../hooks/useAddresses';
 import { useState } from 'react';
@@ -244,6 +246,8 @@ export default function PreferencesScreen() {
           })}
         </View>
 
+        <OnboardingHelp label="Suggest cuisines with AI" input={{vertical:'customer',cuisines:selected}} selected={selected} allowed={CUISINE_OPTIONS} pick={toggleChip}
+          request={async(body,signal)=>(await api.post<Draft>('/v1/customer/onboarding/assist',body,{signal,timeout:20000})).data}/>
         {/* ── Diet chips (#912) ── */}
         <SectionHeading
           title="Diet"
