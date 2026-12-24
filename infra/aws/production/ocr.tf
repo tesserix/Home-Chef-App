@@ -18,6 +18,7 @@ resource "aws_iam_role" "ocr" {
   }] })
 }
 resource "aws_iam_role_policy" "ocr" {
+  name = "fe3dr-ocr-logs"
   role = aws_iam_role.ocr.id
   policy = jsonencode({ Version = "2012-10-17", Statement = [{
     Effect   = "Allow"
@@ -40,6 +41,7 @@ resource "aws_lambda_function" "ocr" {
   }
 }
 resource "aws_iam_role_policy" "invoke_ocr" {
+  name = "fe3dr-invoke-ocr"
   role = aws_iam_role.runtime.id
   policy = jsonencode({ Version = "2012-10-17", Statement = [{
     Effect = "Allow", Action = "lambda:InvokeFunction", Resource = aws_lambda_function.ocr.arn

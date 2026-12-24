@@ -1,0 +1,53 @@
+name: Fe3dr OCR worker bootstrap
+on:
+  pull_request:
+    paths:
+      - .github/workflows/fe3dr-ocr-bootstrap.yml
+      - infra/aws/production/ocr-bootstrap/**
+      - infra/aws/production/ocr.tf
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: fe3dr-ocr-worker
+jobs:
+  validate-worker:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
+        with:
+          terraform_version: 1.14.3
+          terraform_wrapper: false
+      - run: |
+          bash infra/aws/production/ocr-bootstrap/prepare.sh
+          bash -n infra/aws/production/ocr-bootstrap/apply.sh
+          cd infra/aws/production/ocr-bootstrap
+          if ! command -v pdfinfo >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y poppler-utils; fi
+          python3 -c 'import smoke,sys;sys.stdout.buffer.write(smoke.fixture())' | pdfinfo - | grep -E '^Pages: +1$'
+          jq -ce '.Statement | length == 6' session.json
+  provision:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: validate-worker
+    environment: fe3dr-ocr-bootstrap
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
+        with:
+          terraform_version: 1.14.3
+          terraform_wrapper: false
+      - run: bash infra/aws/production/ocr-bootstrap/prepare.sh
+      - name: Create only Fe3dr OCR resources and check synthetic PDF
+        env:
+          AWS_REGION: ap-south-1
+          AWS_ACCESS_KEY_ID: ${{ secrets.OCR_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.OCR_SECRET_KEY }}
+          AWS_SESSION_TOKEN: ${{ secrets.OCR_SESSION }}
+        run: |
+          bash infra/aws/production/ocr-bootstrap/apply.sh
+          python3 infra/aws/production/ocr-bootstrap/smoke.py
