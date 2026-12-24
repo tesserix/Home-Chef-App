@@ -12,8 +12,6 @@
         "simulator": true
       },
       "env": {
-        "EXPO_PUBLIC_POSTHOG_KEY": "phc_r5ckz2krfR22o73Bq842LHGn9gXLoAMdyFBdNLPqUp9Z",
-        "EXPO_PUBLIC_POSTHOG_ENVIRONMENT": "development",
         "EXPO_PUBLIC_API_URL": "http://localhost:8090/api/v1",
         "EXPO_PUBLIC_BFF_URL": "http://localhost:8090",
         "RCT_USE_PREBUILT_RNCORE": "0"
@@ -28,7 +26,6 @@
       },
       "env": {
         "EXPO_PUBLIC_POSTHOG_KEY": "phc_r5ckz2krfR22o73Bq842LHGn9gXLoAMdyFBdNLPqUp9Z",
-        "EXPO_PUBLIC_POSTHOG_ENVIRONMENT": "production",
         "EXPO_PUBLIC_API_URL": "https://fe3dr.com/bff/api/v1",
         "EXPO_PUBLIC_BFF_URL": "https://fe3dr.com",
         "EXPO_PUBLIC_AUTH_POOL": "internal",
@@ -46,8 +43,6 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_POSTHOG_KEY": "phc_r5ckz2krfR22o73Bq842LHGn9gXLoAMdyFBdNLPqUp9Z",
-        "EXPO_PUBLIC_POSTHOG_ENVIRONMENT": "development",
         "EXPO_PUBLIC_API_URL": "http://localhost:8090/api/v1",
         "EXPO_PUBLIC_BFF_URL": "http://localhost:8090"
       }
@@ -59,7 +54,6 @@
       },
       "env": {
         "EXPO_PUBLIC_POSTHOG_KEY": "phc_r5ckz2krfR22o73Bq842LHGn9gXLoAMdyFBdNLPqUp9Z",
-        "EXPO_PUBLIC_POSTHOG_ENVIRONMENT": "development",
         "EXPO_PUBLIC_API_URL": "https://admin.fe3dr.com/api/v1",
         "EXPO_PUBLIC_BFF_URL": "https://admin.fe3dr.com"
       }
@@ -71,7 +65,6 @@
       },
       "env": {
         "EXPO_PUBLIC_POSTHOG_KEY": "phc_r5ckz2krfR22o73Bq842LHGn9gXLoAMdyFBdNLPqUp9Z",
-        "EXPO_PUBLIC_POSTHOG_ENVIRONMENT": "production",
         "EXPO_PUBLIC_API_URL": "https://fe3dr.com/bff/api/v1",
         "EXPO_PUBLIC_BFF_URL": "https://fe3dr.com",
         "EXPO_PUBLIC_AUTH_POOL": "internal",

@@ -15,7 +15,6 @@ vi.mock('posthog-js/dist/exception-autocapture', () => ({}));
 async function load(key = 'phc_x') {
   vi.resetModules();
   vi.stubEnv('VITE_POSTHOG_KEY', key);
-  vi.stubEnv('VITE_POSTHOG_ENVIRONMENT', 'production');
   const posthog = await import('./posthog');
   const { useAuthStore } = await import('@/app/store/auth-store');
   posthog.startPostHog();

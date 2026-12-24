@@ -55,7 +55,7 @@ async function applyConsent(key: string): Promise<void> {
     ]);
     // Consent can be withdrawn while the library is still downloading.
     if (!consented()) return;
-    const environment = import.meta.env.VITE_POSTHOG_ENVIRONMENT || 'development';
+    const environment = 'production';
     posthog.init(key, {
       api_host: 'https://eu.i.posthog.com',
       person_profiles: 'identified_only',

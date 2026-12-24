@@ -22,6 +22,49 @@ var analyticsEvents = map[string]string{
 	SubjectOrderCancelled: "order_cancelled",
 	SubjectPaymentSuccess: "payment_succeeded",
 	SubjectPaymentFailed:  "payment_failed",
+
+	signupSubject:                    "signed_up",
+	SubjectReviewPosted:              "review_received",
+	SubjectMealPlanCreated:           "meal_plan_requested",
+	SubjectMealPlanConfirmed:         "meal_plan_confirmed",
+	SubjectCateringRequest:           "catering_confirmed",
+	SubjectCateringQuote:             "catering_quote_accepted",
+	SubjectSubscriptionCreated:       "subscription_created",
+	SubjectGroupOrderPlaced:          "group_order_placed",
+	SubjectChefTipReceived:           "tip_received",
+	SubjectLoyaltyRedeemed:           "loyalty_redeemed",
+	SubjectAccountDeleted:            "account_deletion_requested",
+	SubjectCancellationRequested:     "cancellation_requested",
+	SubjectOrderIssueReported:        "order_issue_reported",
+	SubjectDriverOnboardingSubmitted: "driver_application_submitted",
+	SubjectReferralRewarded:          "referral_rewarded",
+	SubjectApprovalCreated:           "approval_requested",
+	SubjectApprovalApproved:          "approval_approved",
+	SubjectApprovalRejected:          "approval_rejected",
+	SubjectWeeklyMenuPublished:       "weekly_menu_published",
+	SubjectDailyMenuPublished:        "daily_menu_published",
+	SubjectChefPriceChanged:          "menu_price_changed",
+	SubjectChefArticlePublished:      "article_published",
+	SubjectChefAvailabilityChanged:   "kitchen_availability_changed",
+	SubjectOrderReadyForPickup:       "order_ready_for_pickup",
+	SubjectOrderVoided:               "order_voided",
+	SubjectSubscriptionActivated:     "subscription_activated",
+	SubjectSubscriptionCancelled:     "subscription_cancelled",
+	SubjectMealSubscriptionCreated:   "meal_subscription_created",
+	SubjectMealSubscriptionCancelled: "meal_subscription_cancelled",
+	SubjectMealPlanCancelled:         "meal_plan_cancelled",
+	SubjectMealPlanPayoutReleased:    "meal_plan_payout_released",
+}
+
+var orderFields = map[string]string{"order_id": "order_id", "chef_id": "chef_id", "status": "status", "total": "total", "currency": "currency", "fulfillment_type": "fulfillment_type"}
+
+// domainFields lists enums, amounts and ids only; titles, cities and dates stay out.
+var domainFields = map[string]string{
+	"orderId": "order_id", "order_id": "order_id", "chef_id": "chef_id", "amount": "amount", "orderTotal": "total", "total": "total",
+	"currency": "currency", "method": "payment_method", "rating": "rating", "guestCount": "guest_count", "depositAmount": "deposit_amount",
+	"subscriber_type": "subscriber_type", "country_code": "country_code", "day_count": "day_count", "points": "points",
+	"role": "role", "type": "approval_type", "old_price": "old_price", "new_price": "new_price",
+	"cycle_amount": "cycle_amount", "cadence": "cadence",
 }
 
 type analyticsCapture struct {
@@ -42,11 +85,24 @@ func analyticsEvent(subject string, payload []byte, msgID string, at time.Time, 
 	if json.Unmarshal(payload, &raw) != nil {
 		return analyticsCapture{}, false
 	}
-	fields := map[string]string{"order_id": "order_id", "chef_id": "chef_id", "status": "status", "total": "total", "currency": "currency", "fulfillment_type": "fulfillment_type"}
+	fields := orderFields
 	customer := raw["customer_id"]
 	if data, ok := raw["data"].(map[string]any); ok {
-		customer, raw = raw["user_id"], data
-		fields = map[string]string{"orderId": "order_id", "amount": "amount", "orderTotal": "total", "currency": "currency", "method": "payment_method"}
+		customer, raw, fields = raw["user_id"], data, domainFields
+		// Some events are addressed to the chef; the customer is still the actor.
+		if id, ok := data["customer_id"]; ok {
+			customer = id
+		}
+	}
+	switch subject {
+	case signupSubject:
+		customer, fields = raw["id"], map[string]string{"pool": "app_pool"}
+	case SubjectChefAvailabilityChanged:
+		customer, fields = raw["chefId"], map[string]string{"chefId": "chef_id", "acceptingOrders": "accepting_orders"}
+	case SubjectMealPlanCancelled:
+		if _, ok := raw["customer_id"]; !ok {
+			return analyticsCapture{}, false
+		}
 	}
 	distinctID := fmt.Sprint(customer)
 	if customer == nil || distinctID == uuid.Nil.String() {
@@ -57,6 +113,14 @@ func analyticsEvent(subject string, payload []byte, msgID string, at time.Time, 
 		if value, ok := raw[from]; ok {
 			properties[to] = value
 		}
+	}
+	// Elsewhere "reason" is typed by a person.
+	if subject == SubjectOrderIssueReported || subject == SubjectOrderVoided {
+		properties["reason"] = raw["reason"]
+	}
+	// A kitchen id is not a signed-in account.
+	if subject == SubjectChefAvailabilityChanged {
+		properties["$process_person_profile"] = false
 	}
 	// These happen once per order, so a repeat publish must not count twice.
 	dedupe := msgID

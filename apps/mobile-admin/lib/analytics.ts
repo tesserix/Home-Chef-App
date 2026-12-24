@@ -8,7 +8,6 @@ export const analytics = createAnalytics({
   PostHog,
   storage: AsyncStorage,
   key: process.env.EXPO_PUBLIC_POSTHOG_KEY,
-  environment: process.env.EXPO_PUBLIC_POSTHOG_ENVIRONMENT,
   app: 'admin',
   platform: Platform.OS,
   version: Constants.expoConfig?.version ?? 'unknown',

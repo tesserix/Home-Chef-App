@@ -25,7 +25,7 @@ const storage = {
 };
 
 const make = (key: string | undefined = 'phc_x') =>
-  createAnalytics({ PostHog: PostHog as never, storage, key, environment: 'production', app: 'customer', platform: 'ios', version: '1.2.3' });
+  createAnalytics({ PostHog: PostHog as never, storage, key, app: 'customer', platform: 'ios', version: '1.2.3' });
 
 beforeEach(() => {
   vi.clearAllMocks();

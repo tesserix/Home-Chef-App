@@ -13,7 +13,6 @@ export interface AnalyticsOptions {
   PostHog: typeof PostHog;
   storage: AnalyticsStorage;
   key: string | undefined;
-  environment: string | undefined;
   app: 'customer' | 'vendor' | 'admin';
   platform: string;
   version: string;
@@ -21,8 +20,8 @@ export interface AnalyticsOptions {
 
 export type Analytics = ReturnType<typeof createAnalytics>;
 
-export function createAnalytics({ PostHog: Client, storage, key, environment, app, platform, version }: AnalyticsOptions) {
-  const tags = { environment: environment || 'development', app, platform, app_version: version };
+export function createAnalytics({ PostHog: Client, storage, key, app, platform, version }: AnalyticsOptions) {
+  const tags = { environment: 'production', app, platform, app_version: version };
   let client: PostHog | null = null;
   let userId: string | null = null;
   let off = false;
