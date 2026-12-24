@@ -3,6 +3,8 @@ package handlers
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -83,13 +85,22 @@ func assist(task string, count assistCounter) gin.HandlerFunc {
 			c.Status(503)
 			return
 		}
+		// The authenticated route selects the app. Never trust a client-supplied app header.
+		mac := hmac.New(sha256.New, []byte(token))
+		mac.Write(uid[:])
+		userKey := fmt.Sprintf("account:%x", mac.Sum(nil))
+		appKey := "app:" + task
 		now := time.Now().Unix()
 		quota, stop := context.WithTimeout(c.Request.Context(), time.Second)
 		defer stop()
 		for _, w := range []struct {
 			scope          string
 			seconds, limit int64
-		}{{uid.String(), 60, 3}, {uid.String(), 86400, 12}, {"global", 60, 60}, {"global", 86400, 2000}} {
+		}{
+			{userKey, 60, 3}, {userKey, 86400, 12},
+			{appKey, 60, 15}, {appKey, 86400, 500},
+			{"global", 60, 60}, {"global", 86400, 2000},
+		} {
 			key := fmt.Sprintf("assist:v1:%s:%d:%d", w.scope, w.seconds, now/w.seconds)
 			n, e := count(quota, key, time.Duration(w.seconds+10)*time.Second)
 			if e != nil || n < 1 {
