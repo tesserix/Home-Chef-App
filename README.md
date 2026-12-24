@@ -13,6 +13,8 @@ see `apps/web/SUNSET.md`). All deployed as Knative services on GKE behind Istio.
 
 ---
 
+[Fe3dr chef onboarding assistant — design, AWS runtime, safeguards and rollout](docs/chef-assist.md)
+
 ## Stack at a glance
 
 | Layer          | Tech                                                        |

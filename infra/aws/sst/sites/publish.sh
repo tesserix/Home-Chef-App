@@ -7,7 +7,9 @@ account=838547582458
 [[ "$(aws sts get-caller-identity --query Account --output text)" == "$account" ]]
 bucket=fe3dr-production-portals-$account
 aws s3api head-bucket --bucket "$bucket" --expected-bucket-owner "$account"
-for site in web vendor-portal delivery-portal; do
+sites=(web vendor-portal delivery-portal)
+if [[ "${1:-}" == vendor-only ]]; then sites=(vendor-portal); fi
+for site in "${sites[@]}"; do
   case "$site" in
     web) host=fe3dr.com ;;
     vendor-portal) host=vendors.fe3dr.com ;;

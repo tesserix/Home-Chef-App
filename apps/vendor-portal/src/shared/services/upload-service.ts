@@ -1,3 +1,5 @@
+import { apiClient } from './api-client';
+
 // File uploads go through the BFF proxy which handles session auth
 // and forwards the request with proper Authorization header to the API
 const BFF_URL = (() => { const env = import.meta.env.VITE_BFF_URL; if (env) return env; if (typeof window !== "undefined" && window.location.hostname !== "localhost") { return `${window.location.origin}/bff`; } return "/bff"; })();
@@ -74,18 +76,7 @@ export async function uploadMenuItemImage(
   const formData = new FormData();
   formData.append('file', file);
 
-  const res = await fetch(`${BFF_URL}/api/v1/chef/menu/items/${itemId}/images`, {
-    method: 'POST',
-    body: formData,
-    credentials: 'include',
-  });
-
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ error: 'Upload failed' }));
-    throw new Error(err.error || err.message || 'Upload failed');
-  }
-
-  return res.json();
+  return apiClient.postForm(`/chef/menu/items/${itemId}/images`, formData);
 }
 
 export async function deleteMenuItemImage(

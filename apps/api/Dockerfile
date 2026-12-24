@@ -25,11 +25,13 @@ COPY . .
 # runs it via a command override (/usr/local/bin/worker).
 RUN go mod tidy \
  && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/main . \
+ && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/menu-market ./cmd/menu-market \
  && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/worker ./cmd/worker
 
 # ─── runtime ────────────────────────────────────────────────────────────
 FROM ghcr.io/tesserix/base-distroless-static:latest AS runtime
 COPY --from=builder --chown=10001:10001 /out/main /usr/local/bin/main
+COPY --from=builder --chown=10001:10001 /out/menu-market /usr/local/bin/menu-market
 COPY --from=builder --chown=10001:10001 /out/worker /usr/local/bin/worker
 EXPOSE 8080
 CMD ["/usr/local/bin/main"]

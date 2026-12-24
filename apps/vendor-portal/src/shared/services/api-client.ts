@@ -25,7 +25,7 @@ class ApiClient {
   }
 
   private buildUrl(endpoint: string, params?: RequestOptions['params']): string {
-    const url = new URL(`${this.baseUrl}${endpoint}`);
+    const url = new URL(`${this.baseUrl}${endpoint}`, typeof window === "undefined" ? undefined : window.location.origin);
 
     if (params) {
       Object.entries(params).forEach(([key, value]) => {

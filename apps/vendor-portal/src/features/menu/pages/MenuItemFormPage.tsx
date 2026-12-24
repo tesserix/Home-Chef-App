@@ -1,3 +1,5 @@
+import { PhotoReview, Preview } from '../components/PhotoReview';
+import { comparison, fillBlanks, risk, validReview, type Comparison, type Review } from '../../../../../../packages/chef-assist/menu';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useForm, Controller } from 'react-hook-form';
@@ -84,6 +86,7 @@ type MenuItemFormValues = z.infer<typeof menuItemSchema>;
 
 /** Form values plus the add-ons / combo fields sent to the API (#52). */
 type MenuItemSavePayload = MenuItemFormValues & {
+  priceReview?: Review;
   isCombo: boolean;
   modifierGroups: ModifierGroupInput[];
   comboItems: ComboItemInput[];
@@ -416,10 +419,25 @@ export default function MenuItemFormPage() {
     }
   }, [formValues, modifierGroups, isCombo, comboItems, saveDraft]);
 
+  const [queue, setQueue] = useState<File[]>([]);
+  const [reason, setReason] = useState('');
+  const [acknowledged, setAcknowledged] = useState(false);
+  const {data: policy} = useQuery({
+    queryKey: ['chef-price-guide'],
+    queryFn: () => apiClient.get<{priceGuide?: number; photoReview: boolean}>('/chef/menu/price-guide'),
+    retry: false,
+  });
+  const guide = policy?.priceGuide ?? 500;
+  const premium = guide > 0 && formValues.price >= guide && formValues.price !== existingItem?.price;
+  useEffect(() => {setAcknowledged(false)}, [formValues.price, guide]);
+  const market = useMutation({
+    mutationFn: (input:{name:string;portion:string}) => apiClient.post<Comparison>('/chef/menu/compare', input),
+  });
+
   // Create mutation
   const createItem = useMutation({
     mutationFn: (data: MenuItemSavePayload) => {
-      return apiClient.post<MenuItem>('/chef/menu/items', data);
+      return apiClient.post<{item: MenuItem}>('/chef/menu/items', data).then(result => result.item);
     },
     onSuccess: async (newItem) => {
       // Upload pending images for the newly created item
@@ -458,6 +476,11 @@ export default function MenuItemFormPage() {
   });
 
   const onSubmit = (data: MenuItemFormValues) => {
+    if (queue.length || isUploading) return;
+    if (premium && !validReview(reason, acknowledged)) {
+      toast.error('Explain the price and confirm the retention risk.');
+      return;
+    }
     if (itemImages.length === 0 && pendingFiles.length === 0) {
       toast.error('At least one image is required');
       return;
@@ -475,6 +498,7 @@ export default function MenuItemFormPage() {
       .filter((g) => g.name.length > 0 && g.options.length > 0);
     const payload: MenuItemSavePayload = {
       ...data,
+      priceReview: premium ? {reason, acknowledged} : undefined,
       isCombo,
       modifierGroups: cleanGroups,
       comboItems: isCombo ? comboItems : [],
@@ -525,9 +549,10 @@ export default function MenuItemFormPage() {
       newFiles.push(f);
     }
     if (newFiles.length > 0) {
-      setPendingFiles((prev) => [...prev, ...newFiles]);
+      if (policy?.photoReview) setQueue(newFiles);
+      else setPendingFiles(prev => [...prev, ...newFiles]);
     }
-  }, [totalImageCount]);
+  }, [totalImageCount, policy?.photoReview]);
 
   const removePendingFile = (index: number) => {
     setPendingFiles((prev) => prev.filter((_, i) => i !== index));
@@ -601,6 +626,110 @@ export default function MenuItemFormPage() {
       </motion.div>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+        {/* Images */}
+        <motion.div variants={fadeInUp}>
+          <Card>
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-semibold text-foreground">
+                Images
+              </h2>
+              <span className="text-sm text-muted-foreground">
+                {totalImageCount}/5 (min 1)
+              </span>
+            </div>
+
+            {/* Image grid */}
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              {/* Existing uploaded images */}
+              {itemImages.map((img) => (
+                <div key={img.id} className="group relative aspect-square overflow-hidden rounded-lg border border-border bg-muted">
+                  <img
+                    src={img.url}
+                    alt="Menu item"
+                    className="h-full w-full object-cover"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  {img.isPrimary && (
+                    <span className="absolute left-1 top-1 rounded bg-primary/90 px-1.5 py-0.5 text-[10px] font-medium text-primary-foreground">
+                      Primary
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteImage(img)}
+                    className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-paprika/90 text-paper opacity-0 transition-opacity group-hover:opacity-100"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+
+              {/* Pending files (not yet uploaded) */}
+              {pendingFiles.map((file, i) => (
+                <div key={`pending-${i}`} className="group relative aspect-square overflow-hidden rounded-lg border border-dashed border-primary/50 bg-primary/5">
+                  <Preview file={file} className="h-full w-full object-cover" />
+                  <span className="absolute left-1 top-1 rounded bg-amber/90 px-1.5 py-0.5 text-[10px] font-medium text-paper">
+                    Pending
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => removePendingFile(i)}
+                    className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-paprika/90 text-paper opacity-0 transition-opacity group-hover:opacity-100"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+
+              {/* Add image button */}
+              {canAddMore && (
+                <button
+                  type="button"
+                  disabled={isSubmitting || isUploading}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="flex aspect-square flex-col items-center justify-center rounded-lg border-2 border-dashed border-border bg-muted/50 text-muted-foreground transition-colors hover:border-primary hover:bg-primary/5 hover:text-primary"
+                >
+                  <Upload className="mb-1 h-6 w-6" />
+                  <span className="text-xs font-medium">Add Image</span>
+                </button>
+              )}
+            </div>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              className="hidden"
+              onChange={(e) => {
+                handleFileSelect(e.target.files);
+                e.target.value = '';
+              }}
+            />
+
+            {/* Upload button for edit mode (immediate upload) */}
+            {isEditMode && pendingFiles.length > 0 && (
+              <div className="mt-3">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => id && uploadPendingImages(id)}
+                  isLoading={isUploading}
+                  disabled={isUploading}
+                  leftIcon={<Upload className="h-4 w-4" />}
+                >
+                  Upload {pendingFiles.length} image{pendingFiles.length > 1 ? 's' : ''}
+                </Button>
+              </div>
+            )}
+
+            <p className="mt-2 text-xs text-muted-foreground">
+              {policy?.photoReview && 'AI checks a smaller copy for lighting and suggests dish details. '}Show only food, without faces or personal information. JPEG, PNG, or WebP. Max 5 MB each. First image is the primary display image.
+            </p>
+          </Card>
+        </motion.div>
+
         {/* Basic info */}
         <motion.div variants={fadeInUp}>
           <Card>
@@ -624,6 +753,7 @@ export default function MenuItemFormPage() {
               />
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
                 <Input
                   label="Price (₹)"
                   type="number"
@@ -635,6 +765,15 @@ export default function MenuItemFormPage() {
                   {...register('price', { valueAsNumber: true })}
                 />
 
+                {guide > 0 && formValues.price >= guide && !premium && <p className="text-sm text-muted-foreground">If orders have slowed, compare local prices and review this price.</p>}
+                {premium && <div className="space-y-2 rounded-lg bg-muted p-3 text-sm">
+                  <p>Fe3dr suggests staying below ₹{guide} to encourage repeat orders. This guide is independent of local quotes.</p>
+                  <Textarea label="What justifies this price? (15–400 characters)" maxLength={400}
+                    value={reason} placeholder="For example, this family pack serves four adults."
+                    onChange={e=>setReason(e.target.value)} />
+                  <label className="flex items-start gap-2"><input type="checkbox" checked={acknowledged} onChange={e=>setAcknowledged(e.target.checked)} />{risk}</label>
+                </div>}
+                </div>
                 <Controller
                   name="categoryId"
                   control={control}
@@ -834,6 +973,7 @@ export default function MenuItemFormPage() {
                 {...register('prepTime', { valueAsNumber: true })}
               />
 
+              <div className="space-y-2">
               <Input
                 label="Portion Size"
                 placeholder="e.g. 250g, 1 plate"
@@ -841,6 +981,10 @@ export default function MenuItemFormPage() {
                 leftIcon={<UtensilsCrossed className="h-4 w-4" />}
                 {...register('portionSize')}
               />
+                <Button type="button" size="sm" disabled={!formValues.name || !formValues.portionSize} isLoading={market.isPending}
+                  onClick={()=>market.mutate({name:formValues.name,portion:formValues.portionSize || ''})}>Compare prices</Button>
+                <p role="status" className="text-xs text-muted-foreground">{market.variables?.name===formValues.name && market.variables?.portion===formValues.portionSize && market.data ? comparison(market.data) : market.isError ? 'No comparison available. Check the weight or try later.' : 'Use a weight like 250 g. We compare local listings by dish and weight. Public dish references may be available.'}</p>
+              </div>
 
               <Input
                 label="Serves"
@@ -875,115 +1019,6 @@ export default function MenuItemFormPage() {
           menuItems={comboPickerItems}
         />
 
-        {/* Images */}
-        <motion.div variants={fadeInUp}>
-          <Card>
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-foreground">
-                Images
-              </h2>
-              <span className="text-sm text-muted-foreground">
-                {totalImageCount}/5 (min 1)
-              </span>
-            </div>
-
-            {/* Image grid */}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              {/* Existing uploaded images */}
-              {itemImages.map((img) => (
-                <div key={img.id} className="group relative aspect-square overflow-hidden rounded-lg border border-border bg-muted">
-                  <img
-                    src={img.url}
-                    alt="Menu item"
-                    className="h-full w-full object-cover"
-                    loading="lazy"
-                    decoding="async"
-                  />
-                  {img.isPrimary && (
-                    <span className="absolute left-1 top-1 rounded bg-primary/90 px-1.5 py-0.5 text-[10px] font-medium text-primary-foreground">
-                      Primary
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteImage(img)}
-                    className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-paprika/90 text-paper opacity-0 transition-opacity group-hover:opacity-100"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              ))}
-
-              {/* Pending files (not yet uploaded) */}
-              {pendingFiles.map((file, i) => (
-                <div key={`pending-${i}`} className="group relative aspect-square overflow-hidden rounded-lg border border-dashed border-primary/50 bg-primary/5">
-                  <img
-                    src={URL.createObjectURL(file)}
-                    alt={file.name}
-                    className="h-full w-full object-cover opacity-70"
-                    loading="lazy"
-                    decoding="async"
-                  />
-                  <span className="absolute left-1 top-1 rounded bg-amber/90 px-1.5 py-0.5 text-[10px] font-medium text-paper">
-                    Pending
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => removePendingFile(i)}
-                    className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-paprika/90 text-paper opacity-0 transition-opacity group-hover:opacity-100"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              ))}
-
-              {/* Add image button */}
-              {canAddMore && (
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="flex aspect-square flex-col items-center justify-center rounded-lg border-2 border-dashed border-border bg-muted/50 text-muted-foreground transition-colors hover:border-primary hover:bg-primary/5 hover:text-primary"
-                >
-                  <Upload className="mb-1 h-6 w-6" />
-                  <span className="text-xs font-medium">Add Image</span>
-                </button>
-              )}
-            </div>
-
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              multiple
-              className="hidden"
-              onChange={(e) => {
-                handleFileSelect(e.target.files);
-                e.target.value = '';
-              }}
-            />
-
-            {/* Upload button for edit mode (immediate upload) */}
-            {isEditMode && pendingFiles.length > 0 && (
-              <div className="mt-3">
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => id && uploadPendingImages(id)}
-                  isLoading={isUploading}
-                  disabled={isUploading}
-                  leftIcon={<Upload className="h-4 w-4" />}
-                >
-                  Upload {pendingFiles.length} image{pendingFiles.length > 1 ? 's' : ''}
-                </Button>
-              </div>
-            )}
-
-            <p className="mt-2 text-xs text-muted-foreground">
-              JPEG, PNG, or WebP. Max 5 MB each. First image is the primary display image.
-            </p>
-          </Card>
-        </motion.div>
-
         {/* Actions */}
         <motion.div
           variants={fadeInUp}
@@ -995,13 +1030,25 @@ export default function MenuItemFormPage() {
           <Button
             type="submit"
             isLoading={isSubmitting}
-            disabled={isSubmitting || (isEditMode && !isDirty && !addonsDirty)}
+            disabled={isSubmitting || isUploading || queue.length > 0 || (isEditMode && !isDirty && !addonsDirty)}
             leftIcon={<Save className="h-4 w-4" />}
           >
             {isEditMode ? 'Save Changes' : 'Create Item'}
           </Button>
         </motion.div>
       </form>
+
+      {queue[0] && <PhotoReview key={queue.length} file={queue[0]} remaining={queue.length}
+        canFill={!formValues.name?.trim() || !formValues.description?.trim()}
+        finish={(file, draft) => {
+          if (file) setPendingFiles(prev => [...prev, file]);
+          if (draft) {
+            const fields = fillBlanks(formValues.name, formValues.description, draft);
+            if (fields.name) setValue('name',fields.name,{shouldDirty:true, shouldValidate:true});
+            if (fields.description) setValue('description',fields.description,{shouldDirty:true, shouldValidate:true});
+          }
+          setQueue(prev => prev.slice(1));
+        }} />}
 
       {/* New Category Dialog */}
       <SimpleDialog

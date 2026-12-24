@@ -6,6 +6,8 @@
 !patches/
 !patches/**
 !packages/
+!packages/chef-assist/
+!packages/chef-assist/**
 !packages/mobile-shared/
 !packages/mobile-shared/**
 !apps/

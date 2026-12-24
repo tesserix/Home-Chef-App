@@ -1,0 +1,78 @@
+import base64
+import io
+import json
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from chef_agent.main import create_app
+
+
+@pytest.fixture
+def photo():
+    buf = io.BytesIO()
+    Image.new("RGB", (1000, 500), "#332211").save(buf, "JPEG", comment=b"private")
+    return buf.getvalue()
+
+
+@pytest.mark.parametrize("fix", ["brighten", "none", "retake", "invalid"])
+def test_review(monkeypatch, photo, fix):
+    calls = []
+
+    def gateway(request):
+        calls.append(request)
+        assert str(request.url) == "https://solo.test/v1/chat/completions"
+        assert request.headers["authorization"] == "Bearer test-only"
+        body = json.loads(request.content)
+        assert body["model"] == "vertex-chat"
+        assert body["max_tokens"] == 384
+        url = next(
+            p["image_url"]["url"]
+            for m in body["messages"]
+            if isinstance(m["content"], list)
+            for p in m["content"]
+            if p["type"] == "image_url"
+        )
+        raw = base64.b64decode(url.split(",")[1])
+        assert b"private" not in raw and Image.open(io.BytesIO(raw)).width == 640
+        output = {
+            "fix": fix,
+            "name": "Rice bowl",
+            "description": "A bowl of golden rice.",
+        }
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {"role": "assistant", "content": json.dumps(output)},
+                        "finish_reason": "stop",
+                    }
+                ],
+                "usage": {"prompt_tokens": 300, "completion_tokens": 30},
+            },
+        )
+
+    monkeypatch.setenv("FE3DR_GATEWAY_KEY", "test-only")
+    monkeypatch.setenv("FE3DR_GATEWAY_URL", "https://solo.test/v1")
+    monkeypatch.setenv("CHEF_AGENT_TOKEN", "internal")
+    with TestClient(create_app(httpx.MockTransport(gateway))) as client:
+        assert client.post("/review", content=photo).status_code == 401
+        client.headers["authorization"] = "Bearer internal"
+        assert client.post("/review", content=b"bad").status_code == 422
+        assert not calls
+        r = client.post("/review", content=photo)
+        assert len(calls) == 1
+        if fix == "invalid":
+            assert r.status_code == 503
+            return
+        assert r.status_code == 200, r.text
+        data = r.json()
+        assert data["name"] == "Rice bowl"
+        if fix == "brighten":
+            edited = Image.open(io.BytesIO(base64.b64decode(data["jpeg"])))
+            assert edited.size == (1000, 500) and edited.getpixel((0, 0))[0] > 51
+        else:
+            assert not data["jpeg"]

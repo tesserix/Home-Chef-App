@@ -4,6 +4,7 @@ WORKDIR /app
 RUN apk add --no-cache libc6-compat && npm install --global pnpm@12.29.0
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 COPY patches ./patches
+COPY packages/chef-assist ./packages/chef-assist
 COPY packages/mobile-shared ./packages/mobile-shared
 COPY apps/web/package.json ./apps/web/
 COPY apps/web-landing/package.json ./apps/web-landing/
