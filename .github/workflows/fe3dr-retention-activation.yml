@@ -1,0 +1,34 @@
+name: Activate Fe3dr retention API
+on:
+  pull_request:
+    paths:
+      - .github/workflows/fe3dr-retention-activation.yml
+      - infra/aws/production/retention/**
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: vendor-review-${{ github.ref }}
+jobs:
+  verify-task:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: |
+          bash -n infra/aws/production/retention/deploy.sh
+          bash infra/aws/production/retention/task.test.sh
+  deploy:
+    needs: verify-task
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
+        with:
+          role-to-assume: arn:aws:iam::838547582458:role/fe3dr-vendor-release-ci
+          aws-region: ap-south-1
+          allowed-account-ids: '838547582458'
+      - run: bash infra/aws/production/retention/deploy.sh
