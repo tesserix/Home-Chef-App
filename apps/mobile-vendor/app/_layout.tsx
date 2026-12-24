@@ -10,7 +10,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Stack, router, usePathname } from 'expo-router';
+import { Stack, router, usePathname, useSegments } from 'expo-router';
 import { OfflineBanner } from '@homechef/mobile-shared';
 import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
@@ -24,6 +24,8 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AuthProvider, ensureFreshInstallReset } from '@homechef/mobile-shared/auth';
 import { MFAGateProvider } from '@homechef/mobile-shared/mfa';
 import { api as apiClient } from '../lib/api';
+import { analytics } from '../lib/analytics';
+import { useAnalytics } from '@homechef/mobile-shared/analytics';
 import { useAuthStore } from '../store/auth-store';
 import { useBiometricLock } from '@homechef/mobile-shared/hooks';
 import { getRawFCMToken, registerDeviceTokenSafe } from '@homechef/mobile-shared/hooks';
@@ -158,6 +160,7 @@ function AppNavigator() {
   });
 
   const { isAuthenticated, isLoading, hydrateFromStorage } = useAuthStore();
+  const segments = useSegments();
 
   // Cleanup ref for push subscription teardown.
   const pushCleanupRef = useRef<(() => void) | null>(null);
@@ -211,6 +214,7 @@ function AppNavigator() {
   // or login as a different user). Without this, the previous user's cached
   // data leaks into the next session until staleTime expires.
   const userId = useAuthStore((s) => s.user?.id ?? null);
+  useAnalytics(analytics, isLoading ? undefined : userId, segments);
   const prevUserIdRef = useRef<string | null>(userId);
   useEffect(() => {
     if (prevUserIdRef.current !== userId) {

@@ -88,6 +88,7 @@ minimumReleaseAgeExclude:
 
 allowBuilds:
   "@scarf/scarf": false
+  core-js: false
   "@firebase/util": true
   "@parcel/watcher": true
   "@swc/core": true

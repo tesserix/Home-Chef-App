@@ -4,6 +4,8 @@ import { Screen } from '@homechef/mobile-shared/ui';
 import { theme } from '@homechef/mobile-shared/theme';
 import { useAdminSettings } from '../../hooks/useAdminSettings';
 import { useAuthStore } from '../../store/auth-store';
+import { analytics } from '../../lib/analytics';
+import { AnalyticsSetting } from '@homechef/mobile-shared/analytics';
 import {
   Card,
   ErrorState,
@@ -57,6 +59,11 @@ export default function SettingsScreen() {
           <Field label="Signed in as" value={user?.email ?? '—'} />
           <Field label="Role" value={titleCase(user?.role ?? 'admin')} />
           <Field label="App version" value={Constants.expoConfig?.version ?? '1.0.0'} />
+        </Card>
+
+        <SectionTitle>Privacy</SectionTitle>
+        <Card>
+          <AnalyticsSetting analytics={analytics} />
         </Card>
 
         <View style={{ height: 8 }} />

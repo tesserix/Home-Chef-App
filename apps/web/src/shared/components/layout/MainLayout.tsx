@@ -10,7 +10,7 @@ import { Logo } from '@/shared/components/brand';
 import { CurrencySelector } from '@/shared/components/CurrencySelector';
 import { Button } from '@/shared/components/ui';
 import { useIsMobile, useOnlineStatus } from '@/shared/hooks/useMobile';
-import { CookieBanner } from '../cookie-banner/CookieBanner';
+import { CookieBanner, openCookiePreferences } from '../cookie-banner/CookieBanner';
 import { CATERING_ENABLED } from '@/shared/config/features';
 import { VENDOR_CTA_LABEL, VENDOR_PORTAL_URL } from '@/shared/config/partner-sites';
 import { AppSidebar } from './AppSidebar';
@@ -251,6 +251,11 @@ export function MainLayout() {
                       <Link to="/terms" className="text-ink-muted hover:text-ink">
                         Terms of Service
                       </Link>
+                    </li>
+                    <li>
+                      <button type="button" onClick={openCookiePreferences} className="text-ink-muted hover:text-ink">
+                        Cookie preferences
+                      </button>
                     </li>
                     <li>
                       <Link to="/refund" className="text-ink-muted hover:text-ink">

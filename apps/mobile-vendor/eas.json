@@ -29,6 +29,7 @@
         "buildType": "apk"
       },
       "env": {
+        "EXPO_PUBLIC_POSTHOG_KEY": "phc_r5ckz2krfR22o73Bq842LHGn9gXLoAMdyFBdNLPqUp9Z",
         "EXPO_PUBLIC_API_URL": "https://fe3dr.com/bff/api/v1",
         "EXPO_PUBLIC_BFF_URL": "https://fe3dr.com",
         "EXPO_PUBLIC_AUTH_POOL": "business",
@@ -72,6 +73,7 @@
         "resourceClass": "m-medium"
       },
       "env": {
+        "EXPO_PUBLIC_POSTHOG_KEY": "phc_r5ckz2krfR22o73Bq842LHGn9gXLoAMdyFBdNLPqUp9Z",
         "EXPO_PUBLIC_API_URL": "https://fe3dr.com/bff/api/v1",
         "EXPO_PUBLIC_BFF_URL": "https://fe3dr.com",
         "EXPO_PUBLIC_AUTH_POOL": "business",

@@ -219,7 +219,8 @@ type OrderEvent struct {
 	// Reason is free text for the diagnostic subjects (payments.stalled) that
 	// carry a "why" no status enum captures. Omitempty — every existing producer
 	// and consumer is unaffected.
-	Reason string `json:"reason,omitempty"`
+	Reason   string `json:"reason,omitempty"`
+	Currency string `json:"currency,omitempty"`
 }
 
 // NotificationEvent represents a notification to be sent

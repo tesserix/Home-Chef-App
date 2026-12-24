@@ -27,7 +27,7 @@ import (
 // replay from notifying twice.
 func NotifyPaymentSucceeded(db *gorm.DB, orderID uuid.UUID) {
 	var order models.Order
-	if err := db.Select("id, order_number, customer_id, total, wallet_applied, loyalty_applied, refund_amount, payment_method").
+	if err := db.Select("id, order_number, customer_id, total, wallet_applied, loyalty_applied, refund_amount, payment_method, currency").
 		First(&order, "id = ?", orderID).Error; err != nil {
 		log.Printf("payment-notify: load order %s: %v", orderID, err)
 		return
@@ -45,6 +45,7 @@ func NotifyPaymentSucceeded(db *gorm.DB, orderID uuid.UUID) {
 		"amount":      OrderCaptureAmount(&order),
 		"orderTotal":  models.RoundAmount(order.Total),
 		"method":      order.PaymentMethod,
+		"currency":    order.Currency,
 	})
 }
 
@@ -53,7 +54,7 @@ func NotifyPaymentSucceeded(db *gorm.DB, orderID uuid.UUID) {
 // discovering it when the kitchen never starts cooking.
 func NotifyPaymentFailed(db *gorm.DB, orderID uuid.UUID, reason string) {
 	var order models.Order
-	if err := db.Select("id, order_number, customer_id, total, wallet_applied, loyalty_applied").
+	if err := db.Select("id, order_number, customer_id, total, wallet_applied, loyalty_applied, currency").
 		First(&order, "id = ?", orderID).Error; err != nil {
 		log.Printf("payment-notify: load order %s: %v", orderID, err)
 		return
@@ -67,6 +68,7 @@ func NotifyPaymentFailed(db *gorm.DB, orderID uuid.UUID, reason string) {
 		"amount":      OrderCaptureAmount(&order),
 		"orderTotal":  models.RoundAmount(order.Total),
 		"reason":      reason,
+		"currency":    order.Currency,
 	})
 }
 

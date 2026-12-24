@@ -29,6 +29,7 @@
         "buildType": "apk"
       },
       "env": {
+        "EXPO_PUBLIC_POSTHOG_KEY": "phc_r5ckz2krfR22o73Bq842LHGn9gXLoAMdyFBdNLPqUp9Z",
         "EXPO_PUBLIC_API_URL": "https://fe3dr.com/api",
         "EXPO_PUBLIC_BFF_URL": "https://fe3dr.com",
         "EXPO_PUBLIC_WALLET_CHECKOUT_ENABLED": "true",
@@ -75,6 +76,7 @@
         }
       },
       "env": {
+        "EXPO_PUBLIC_POSTHOG_KEY": "phc_r5ckz2krfR22o73Bq842LHGn9gXLoAMdyFBdNLPqUp9Z",
         "EXPO_PUBLIC_API_URL": "https://fe3dr.com/bff/api",
         "EXPO_PUBLIC_BFF_URL": "https://fe3dr.com",
         "EXPO_PUBLIC_WALLET_CHECKOUT_ENABLED": "true",

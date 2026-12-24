@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Cookie, X } from 'lucide-react';
+import { CONSENT_EVENT, CONSENT_KEY } from '@/lib/posthog';
 
-const STORAGE_KEY = 'cookie-consent';
 
 interface CookieConsent {
   necessary: true;
@@ -60,6 +60,12 @@ function CookieCategory({
   );
 }
 
+const OPEN_EVENT = 'fe3dr:open-cookie-preferences';
+
+export function openCookiePreferences(): void {
+  window.dispatchEvent(new Event(OPEN_EVENT));
+}
+
 export function CookieBanner() {
   const [visible, setVisible] = useState(false);
   const [showCustomize, setShowCustomize] = useState(false);
@@ -74,13 +80,30 @@ export function CookieBanner() {
     // Reading storage at mount only; we never trust external data without
     // a try/catch since private mode / disabled storage will throw.
     try {
-      const stored = localStorage.getItem(STORAGE_KEY);
+      const stored = localStorage.getItem(CONSENT_KEY);
       if (!stored) {
         setVisible(true);
       }
     } catch {
       setVisible(true);
     }
+  }, []);
+
+  useEffect(() => {
+    const reopen = (): void => {
+      try {
+        const saved = JSON.parse(localStorage.getItem(CONSENT_KEY) ?? '{}');
+        setFunctional(saved.functional === true);
+        setAnalytics(saved.analytics === true);
+        setMarketing(saved.marketing === true);
+      } catch {
+        // Unreadable storage: show everything as off.
+      }
+      setVisible(true);
+      setShowCustomize(true);
+    };
+    window.addEventListener(OPEN_EVENT, reopen);
+    return () => window.removeEventListener(OPEN_EVENT, reopen);
   }, []);
 
   // Esc closes the customize panel (returning to the compact view), or
@@ -107,11 +130,12 @@ export function CookieBanner() {
 
   const persist = useCallback((consent: CookieConsent): void => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(consent));
+      localStorage.setItem(CONSENT_KEY, JSON.stringify(consent));
     } catch {
       // Storage unavailable — decision will not persist across sessions.
       // We still hide the banner for the current session.
     }
+    window.dispatchEvent(new Event(CONSENT_EVENT));
     setVisible(false);
   }, []);
 
@@ -169,8 +193,8 @@ export function CookieBanner() {
                 <p id="cookie-banner-body" className="text-ink-soft">
                   We use strictly necessary cookies to keep you signed in and your cart
                   working. With your permission, we can also use functional cookies for
-                  preferences. We don't currently use analytics or marketing cookies. See
-                  our{' '}
+                  preferences and analytics cookies to improve the site. We don't use
+                  marketing cookies. See our{' '}
                   <Link
                     to="/cookies"
                     className="text-herb underline-offset-2 hover:underline focus-visible:outline-none focus-visible:underline"
@@ -247,7 +271,7 @@ export function CookieBanner() {
               <CookieCategory
                 id="cookie-cat-analytics"
                 title="Analytics"
-                description="Help us understand how the site is used. We don't currently use analytics cookies."
+                description="Help us understand how the site is used (PostHog, hosted in the EU)."
                 enabled={analytics}
                 onChange={setAnalytics}
               />

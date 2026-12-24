@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { openCookiePreferences } from '@/shared/components/cookie-banner/CookieBanner';
 import { AlertTriangle, Cookie, Mail, ExternalLink } from 'lucide-react';
 import { Badge, Card } from '@/shared/components/ui';
 
@@ -12,8 +13,8 @@ import { Badge, Card } from '@/shared/components/ui';
  * Style: plain English, short sentences, "we"/"you", per STYLE-GUIDE.md §5.
  */
 export default function CookiePolicyPage() {
-  const lastUpdated = '13 May 2026';
-  const effectiveDate = '13 May 2026';
+  const lastUpdated = '24 December 2026';
+  const effectiveDate = '24 December 2026';
 
   return (
     <div className="min-h-screen bg-paper">
@@ -82,8 +83,8 @@ export default function CookiePolicyPage() {
                 Here&apos;s what cookies we use. Strictly necessary cookies
                 keep you signed in and your cart working — they can&apos;t
                 be turned off without breaking the app. We don&apos;t use
-                marketing or advertising cookies. We don&apos;t currently
-                use analytics cookies either. Third parties — our payment
+                marketing or advertising cookies. We use analytics
+                storage only if you allow it. Third parties — our payment
                 processors, Cashfree Payments and Stripe — set their own cookies
                 during checkout, and those follow their own rules. You
                 can manage everything from our cookie banner or your
@@ -226,13 +227,13 @@ export default function CookiePolicyPage() {
                       >
                         Analytics
                       </th>
-                      <td className="px-4 py-3 text-ink-soft">Usage metrics</td>
+                      <td className="px-4 py-3 text-ink-soft">Usage and errors, only with your consent</td>
                       <td className="px-4 py-3 text-ink-soft">
-                        (none currently)
+                        PostHog (browser storage)
                       </td>
                       <td className="px-4 py-3 text-ink-soft">No</td>
                       <td className="px-4 py-3 tabular-nums text-ink-soft">
-                        N/A
+                        Up to 1 year
                       </td>
                     </tr>
                     <tr>
@@ -316,14 +317,14 @@ export default function CookiePolicyPage() {
                 Analytics
               </h3>
               <p className="mt-3 text-ink-soft">
-                We don&apos;t use analytics cookies today. Nothing on our
-                site is tracking your page views, click paths, or session
-                duration for product analytics. If we add a
-                privacy-friendly tool later — Plausible or PostHog with
-                cookieless mode, for example — we&apos;ll list it in the
-                table above, update this policy, and ask for your consent
-                via the banner before it loads. We won&apos;t turn it on
-                quietly.
+                We use PostHog, hosted in the European Union, to see which
+                pages are used and where people get stuck or hit errors. It
+                loads only after you allow analytics in the cookie banner. It
+                stores an identifier in your browser, and if you are signed in
+                it links events to your account ID, not your name or email.
+                Our servers also record order and payment events against that
+                account ID. We don&apos;t record your screen, and we strip
+                query strings from page addresses.
               </p>
 
               <h3 className="mt-6 font-display text-lg font-semibold text-ink">
@@ -539,6 +540,13 @@ export default function CookiePolicyPage() {
                 delete any non-essential cookies the next time you load a
                 page, and we won&apos;t set new ones in those categories.
               </p>
+              <button
+                type="button"
+                onClick={openCookiePreferences}
+                className="mt-4 rounded-md border border-ink/20 px-4 py-2 text-sm font-medium text-ink hover:bg-bone focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-herb/40"
+              >
+                Cookie preferences
+              </button>
               <p className="mt-4 text-ink-soft">
                 Withdrawing consent doesn&apos;t affect anything
                 we&apos;ve already done lawfully under your earlier

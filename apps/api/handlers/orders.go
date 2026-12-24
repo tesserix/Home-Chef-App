@@ -847,6 +847,7 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 		ChefID:      order.ChefID,
 		Status:      string(order.Status),
 		Total:       order.Total,
+		Currency:    order.Currency,
 	}
 	if err := services.EnqueueOrderEvent(tx, services.SubjectOrderCreated, orderEvent); err != nil {
 		tx.Rollback()
@@ -1070,6 +1071,7 @@ func (h *OrderHandler) CancelOrder(c *gin.Context) {
 			ChefID:      order.ChefID,
 			Status:      string(order.Status),
 			Total:       order.Total,
+			Currency:    order.Currency,
 		})
 	}); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to cancel order"})

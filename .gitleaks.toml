@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "PostHog project key: public, write-only, shipped in web and mobile builds"
+regexes = ['''phc_r5ckz2krfR22o73Bq842LHGn9gXLoAMdyFBdNLPqUp9Z''']
