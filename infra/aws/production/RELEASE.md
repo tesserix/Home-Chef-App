@@ -44,3 +44,7 @@ Use the Fe3dr Mobile GitHub workflow on main after the release changes are merge
 GitHub hosts the build. The EAS CLI runs with `--local` inside the disposable runner, using existing project signing credentials and remote build numbers. The preview builder choice does not affect production. Keep EXPO_TOKEN and NPM_TOKEN configured in GitHub Actions. EAS Submit transfers the verified archive to the existing store record. It does not submit an iOS app for public review.
 
 The xcode-27 runner selects Xcode 27.2, matching Mark8ly. It must report an iPhoneOS 27 SDK. Check the signed archive's DTSDKName in the job log and verify the build in TestFlight after processing. The December customer build 72 used SDK 26.5 and received ITMS-90725. Do not build or upload releases from development Macs.
+
+### Vendor TestFlight runner fallback
+
+If GitHub reports that the hosted runner never acquired the job and zero steps ran, leave the 120-minute execution timeout unchanged. Confirm no submission started. Dispatch the same workflow on main with vendor, ios, production, submit and vendor_ios_fallback enabled. This selects GitHub macos-26 with Xcode 26.6 for that combination only. Both the installed SDK and signed archive must match iOS 26. Apple can issue ITMS-90725. This fallback expires on 1 April 2027 UTC ahead of the SDK change. Keep Xcode 27.2 as the default. Verify the build number in App Store Connect and add it to Fe3dr Vendor Beta for external review.

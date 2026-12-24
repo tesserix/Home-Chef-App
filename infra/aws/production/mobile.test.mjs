@@ -51,7 +51,7 @@ test('production runs on GitHub and checks the signed SDK before TestFlight', ()
   assert.match(workflow, /matrix.platform == 'ios' && 'xcode-27'/);
   assert.match(workflow, /eas build --local --platform "\$PLATFORM" --profile production/);
   assert.doesNotMatch(workflow, /--auto-submit/);
-  assert.match(workflow, /DTSDKName[\s\S]*iphoneos27[\s\S]*--no-auto-testflight-setup[\s\S]*eas submit/);
+  assert.match(workflow, /DTSDKName[\s\S]*iphoneos\$EXPECTED_IOS_SDK[\s\S]*--no-auto-testflight-setup[\s\S]*eas submit/);
   assert.match(workflow, /GITHUB_REF.*refs\/heads\/main/);
 });
 
@@ -101,4 +101,15 @@ test('Delivery uses an isolated production Cognito client and delivery callback'
   assert.equal(app.scheme, 'homechef-delivery');
   assert.equal(app.ios.usesAppleSignIn, true);
   assert.equal(config.submit.production.ios.ascAppId, '6851175936'); assert.equal(config.build.production.autoIncrement, true);
+});
+
+test('vendor TestFlight fallback is opt-in and verifies the selected SDK', () => {
+  const workflow = readFileSync(new URL('../../../.github/workflows/homechef-mobile-build.yml', import.meta.url), 'utf8');
+  assert.match(workflow, /vendor_ios_fallback:[\s\S]*?default: false/);
+  assert.match(workflow, /inputs.vendor_ios_fallback && inputs.app == 'vendor' && inputs.platform == 'ios' && inputs.profile == 'production' && 'macos-26'/);
+  assert.match(workflow, /EXPECTED_IOS_SDK: .*&& '26' \|\| '27'/);
+  assert.match(workflow, /show-sdk-version.*== "\$EXPECTED_IOS_SDK"\.\*/);
+  assert.match(workflow, /xcode-version: "26\.6"/);
+  assert.match(workflow, /\[\[ "\$sdk" == "iphoneos\$EXPECTED_IOS_SDK"\.\* \]\]/);
+  assert.match(workflow, /20270401/);
 });
