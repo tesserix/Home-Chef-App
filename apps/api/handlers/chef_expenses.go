@@ -16,7 +16,6 @@ import (
 	"log"
 	"net/http"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -60,7 +59,7 @@ func validateReceiptPath(path string, chefID uuid.UUID) string {
 	if path == "" {
 		return ""
 	}
-	if len(path) > 500 || !strings.HasPrefix(path, "expenses/"+chefID.String()+"/") {
+	if len(path) > 500 || !services.InStorageFolder("expenses/"+chefID.String(), path) {
 		return "Invalid receiptPath"
 	}
 	return ""
@@ -259,7 +258,8 @@ func buildExpenseResponses(c *gin.Context, expenses []models.ChefExpense) []expe
 			resp.OrderNumber = numbers[*e.OrderID]
 		}
 		if e.ReceiptPath != "" {
-			if url, err := services.GenerateSignedURL(c.Request.Context(), e.ReceiptPath, 15*time.Minute); err == nil {
+			c.Header("Cache-Control", "private, no-store")
+			if url, err := services.PrivateDownload(c.Request.Context(), "expenses/"+e.ChefID.String(), e.ReceiptPath); err == nil {
 				resp.ReceiptURL = url
 			} else {
 				log.Printf("expense receipt signing failed (expense=%s): %v", e.ID, err)

@@ -75,8 +75,10 @@ func (store *s3ObjectStorage) upload(ctx context.Context, bucket, key string, re
 	return nil
 }
 func (store *s3ObjectStorage) signedURL(ctx context.Context, key string, expiry time.Duration) (string, error) {
-	bucket := config.AppConfig.GCSPrivateBucket
-	if !s3TargetAllowed(bucket, key) || expiry <= 0 || expiry > 7*24*time.Hour {
+	return store.presign(ctx, config.AppConfig.GCSPrivateBucket, key, expiry)
+}
+func (store *s3ObjectStorage) presign(ctx context.Context, bucket, key string, expiry time.Duration) (string, error) {
+	if !s3TargetAllowed(bucket, key) || expiry <= 0 || expiry > downloadTTL {
 		return "", errors.New("invalid private storage target or URL lifetime")
 	}
 	result, err := store.presigner.PresignGetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(bucket), Key: aws.String(key)}, func(options *s3.PresignOptions) { options.Expires = expiry })
@@ -109,7 +111,7 @@ func ReadPublicAsset(ctx context.Context, key string) (io.ReadCloser, string, er
 	if s3Storage == nil {
 		return nil, "", ErrStorageUnavailable
 	}
-	if !validObjectKey(key) {
+	if !publicMediaKey(key) {
 		return nil, "", errors.New("invalid asset path")
 	}
 	result, err := s3Storage.client.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(config.AppConfig.GCSPublicBucket), Key: aws.String(key)})

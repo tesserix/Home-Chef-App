@@ -27,11 +27,20 @@ resource "aws_iam_role" "runtime" {
   name               = "${local.name}-runtime"
   assume_role_policy = aws_iam_role.execution.assume_role_policy
 }
+locals {
+  assets_arn    = "arn:aws:s3:::${aws_s3_bucket.files["assets"].bucket}"
+  documents_arn = "arn:aws:s3:::${aws_s3_bucket.files["documents"].bucket}"
+}
+
 resource "aws_iam_role_policy" "storage" {
   role = aws_iam_role.runtime.id
   policy = jsonencode({ Version = "2012-10-17", Statement = [
-    { Effect = "Allow", Action = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload"], Resource = [for bucket in aws_s3_bucket.files : "${bucket.arn}/*"] },
-    { Effect = "Allow", Action = "s3:ListBucket", Resource = [for bucket in aws_s3_bucket.files : bucket.arn] }
+    { Sid = "ApplicationMedia", Effect = "Allow", Action = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload"], Resource = concat(
+      [for prefix in ["customers/*/avatar", "chefs/*/avatar", "chefs/*/profile_image", "chefs/*/kitchen", "chefs/*/banner", "chefs/*/menu", "reviews", "delivery-partners/*/photo"] : "${local.assets_arn}/${prefix}/*"],
+      [for prefix in ["chefs", "delivery-partners", "orders", "expenses", "order_issues"] : "${local.documents_arn}/${prefix}/*"]
+    ) },
+    { Sid = "LegacyOrderPhotos", Effect = "Allow", Action = "s3:GetObject", Resource = "${local.assets_arn}/orders/*" },
+    { Sid = "WriteOnlyArchives", Effect = "Allow", Action = ["s3:PutObject", "s3:AbortMultipartUpload"], Resource = "${local.documents_arn}/account-archives/*" }
   ] })
 }
 locals {

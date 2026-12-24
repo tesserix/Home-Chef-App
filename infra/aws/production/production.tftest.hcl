@@ -47,6 +47,10 @@ run "federated_mobile" {
 }
 
 run "production_runtime" {
+  assert {
+    condition     = !strcontains(aws_iam_role_policy.storage.policy, "s3:ListBucket") && !strcontains(aws_iam_role_policy.storage.policy, "838547582458/*") && strcontains(aws_iam_role_policy.storage.policy, "documents-838547582458/orders/*") && strcontains(aws_iam_role_policy.storage.policy, "assets-838547582458/customers/*/avatar/*")
+    error_message = "Limit the runtime to known media folders without bucket listing."
+  }
   override_resource {
     target          = aws_cognito_user_pool_client.browser
     values          = { id = "browser" }

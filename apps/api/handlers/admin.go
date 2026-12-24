@@ -868,7 +868,8 @@ func (h *AdminHandler) GetChefDocuments(c *gin.Context) {
 	for i, doc := range docs {
 		resp := doc.ToResponse()
 		if models.IsPrivateDoc(doc.Type) {
-			url, err := services.GenerateSignedURL(c.Request.Context(), doc.FilePath, 15*time.Minute)
+			c.Header("Cache-Control", "private, no-store")
+			url, err := services.PrivateDownload(c.Request.Context(), "chefs/"+doc.ChefID.String()+"/"+string(doc.Type), doc.FilePath)
 			if err != nil {
 				// Previously this error was discarded, leaving FileURL as the raw
 				// private-bucket path — which the admin's browser cannot fetch. The

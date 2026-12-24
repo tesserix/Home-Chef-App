@@ -279,7 +279,8 @@ func fssaiLicenseView(c *gin.Context, r *models.FssaiRequest) string {
 	if r.LicenseFileURL == "" {
 		return ""
 	}
-	url, err := services.GenerateSignedURL(c.Request.Context(), r.LicenseFileURL, 15*time.Minute)
+	c.Header("Cache-Control", "private, no-store")
+	url, err := services.PrivateDownload(c.Request.Context(), "chefs/"+r.ChefID.String()+"/fssai/"+r.ID.String()+"/license", r.LicenseFileURL)
 	if err != nil {
 		return ""
 	}
@@ -291,7 +292,7 @@ func fssaiLicenseView(c *gin.Context, r *models.FssaiRequest) string {
 func adminFssaiRow(c *gin.Context, r *models.FssaiRequest) gin.H {
 	// Signed, short-lived, same as every other admin document surface — the
 	// objects are in the private bucket and staff get a link that expires.
-	docs := fssaiDocumentViews(c, r.Documents)
+	docs := fssaiDocumentViews(c, r)
 	return gin.H{
 		"id": r.ID, "chefId": r.ChefID, "status": r.Status,
 		"kitchenName": r.KitchenName, "applicantName": r.ApplicantName,

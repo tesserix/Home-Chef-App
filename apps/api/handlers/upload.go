@@ -96,8 +96,8 @@ func (h *UploadHandler) UploadDocument(c *gin.Context) {
 	}
 
 	docType := models.DocumentType(c.PostForm("type"))
-	if docType == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Document type is required"})
+	if docType != models.DocProfileImage && !services.PrivateChefDocument(docType) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid document type"})
 		return
 	}
 
@@ -1173,7 +1173,8 @@ func (h *UploadHandler) GetDocuments(c *gin.Context) {
 		resp := doc.ToResponse()
 		if models.IsPrivateDoc(doc.Type) {
 			// Private files: generate a short-lived signed URL so the chef can view their own docs
-			signedURL, err := services.GenerateSignedURL(c.Request.Context(), doc.FilePath, 15*time.Minute)
+			c.Header("Cache-Control", "private, no-store")
+			signedURL, err := services.PrivateDownload(c.Request.Context(), "chefs/"+doc.ChefID.String()+"/"+string(doc.Type), doc.FilePath)
 			if err != nil {
 				log.Printf("Failed to generate signed URL for doc %s: %v", doc.ID, err)
 				// Don't expose the raw path — just leave URL empty

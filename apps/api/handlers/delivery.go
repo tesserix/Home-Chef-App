@@ -58,7 +58,7 @@ func (h *DeliveryHandler) GetProfile(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, partner.ToDetailResponse())
+	c.JSON(http.StatusOK, partnerDetails(c, partner))
 }
 
 // UpdateProfile updates the delivery partner profile
@@ -96,7 +96,7 @@ func (h *DeliveryHandler) UpdateProfile(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, partner.ToDetailResponse())
+	c.JSON(http.StatusOK, partnerDetails(c, partner))
 }
 
 // GetStats returns dashboard statistics for the delivery partner
@@ -972,7 +972,7 @@ func (h *DeliveryHandler) Onboarding(c *gin.Context) {
 	// Update user role to delivery
 	database.DB.Model(&models.User{}).Where("id = ?", userID).Update("role", models.RoleDelivery)
 
-	c.JSON(http.StatusCreated, partner.ToDetailResponse())
+	c.JSON(http.StatusCreated, partnerDetails(c, partner))
 }
 
 // GetOnboardingStatus returns the delivery partner onboarding status
@@ -1392,7 +1392,7 @@ func (h *DeliveryHandler) GetPartnerDetail(c *gin.Context) {
 			[]models.DeliveryStatus{models.DeliveryAssigned, models.DeliveryAtPickup, models.DeliveryPickedUp, models.DeliveryInTransit, models.DeliveryAtDropoff}).
 		Count(&activeCount)
 
-	resp := partner.ToDetailResponse()
+	resp := partnerDetails(c, partner)
 	// Fleet managers get a PII-masked view (email/phone/licence/vehicle/emergency
 	// redacted), consistent with the fleet list endpoint. Only a platform admin
 	// sees the full contact record. (#468 LOW: unmasked driver PII to fleet.)
@@ -1554,22 +1554,7 @@ func (h *DeliveryHandler) UploadPartnerDocument(c *gin.Context) {
 	}
 
 	docType := models.PartnerDocType(c.PostForm("type"))
-	validTypes := map[models.PartnerDocType]bool{
-		models.PartnerDocDrivingLicense:     true,
-		models.PartnerDocVehicleRC:          true,
-		models.PartnerDocInsurance:          true,
-		models.PartnerDocAadhaar:            true,
-		models.PartnerDocPanCard:            true,
-		models.PartnerDocPhoto:              true,
-		models.PartnerDocPoliceVerification: true,
-		models.PartnerDocVehicleFront:       true,
-		models.PartnerDocVehicleBack:        true,
-		models.PartnerDocVehicleLeft:        true,
-		models.PartnerDocVehicleRight:       true,
-		models.PartnerDocVehicleTop:         true,
-		models.PartnerDocVehicleNumberPlate: true,
-	}
-	if !validTypes[docType] {
+	if docType != models.PartnerDocPhoto && !services.PrivatePartnerDocument(docType) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid document type"})
 		return
 	}
@@ -1668,7 +1653,7 @@ func (h *DeliveryHandler) UploadPartnerDocument(c *gin.Context) {
 		existingDoc.Status = models.DocStatusPending
 		existingDoc.RejectionReason = ""
 		database.DB.Save(&existingDoc)
-		c.JSON(http.StatusOK, existingDoc.ToResponse())
+		c.JSON(http.StatusOK, partnerDocument(c, existingDoc))
 		return
 	}
 
@@ -1688,7 +1673,7 @@ func (h *DeliveryHandler) UploadPartnerDocument(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusCreated, doc.ToResponse())
+	c.JSON(http.StatusCreated, partnerDocument(c, doc))
 }
 
 // GetPartnerDocuments returns the authenticated partner's documents
@@ -1706,7 +1691,7 @@ func (h *DeliveryHandler) GetPartnerDocuments(c *gin.Context) {
 
 	responses := make([]models.PartnerDocumentResponse, len(docs))
 	for i, d := range docs {
-		responses[i] = d.ToResponse()
+		responses[i] = partnerDocument(c, d)
 	}
 
 	c.JSON(http.StatusOK, gin.H{"data": responses})

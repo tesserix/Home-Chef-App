@@ -16,7 +16,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -367,7 +366,7 @@ func (h *FssaiHandler) RemoveFssaiDocument(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to remove the document"})
 		return
 	}
-	services.PurgeFssaiObjects(row.ID, removed)
+	services.PurgeFssaiObjects(row.ChefID, row.ID, removed)
 	_ = database.DB.Preload("Documents").First(row, "id = ?", row.ID).Error
 	c.JSON(http.StatusOK, gin.H{"request": fssaiRequestResponse(c, row)})
 }
@@ -409,12 +408,13 @@ func sanitiseFileLabel(name string) string {
 
 // fssaiDocumentViews turns stored object paths into short-lived signed URLs. A
 // link that outlives the screen is a copy of someone's Aadhaar loose in a log.
-func fssaiDocumentViews(c *gin.Context, docs []models.FssaiRequestDocument) []gin.H {
+func fssaiDocumentViews(c *gin.Context, request *models.FssaiRequest) []gin.H {
+	docs := request.Documents
 	out := make([]gin.H, 0, len(docs))
 	for _, d := range docs {
 		row := gin.H{"kind": d.Kind, "fileName": d.FileName}
-		if url, err := services.GenerateSignedURL(
-			c.Request.Context(), d.FileURL, 15*time.Minute); err == nil {
+		c.Header("Cache-Control", "private, no-store")
+		if url, err := services.PrivateDownload(c.Request.Context(), "chefs/"+request.ChefID.String()+"/fssai/"+request.ID.String(), d.FileURL); err == nil {
 			row["fileUrl"] = url
 		}
 		out = append(out, row)
@@ -492,7 +492,7 @@ func fssaiRequestResponse(c *gin.Context, r *models.FssaiRequest) any {
 		"applicationRef": r.ApplicationRef, "registrationNo": r.RegistrationNo,
 		"rejectedReason": r.RejectedReason,
 		"submittedAt":    r.SubmittedAt, "filedAt": r.FiledAt, "issuedAt": r.IssuedAt,
-		"documents": fssaiDocumentViews(c, r.Documents),
+		"documents": fssaiDocumentViews(c, r),
 		// What the app still needs from the chef, so the screen does not have to
 		// re-derive FSSAI's document rules.
 		"needsDocuments": r.NeedsDocuments(),

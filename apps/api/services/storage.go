@@ -99,6 +99,9 @@ func UploadPublicFile(ctx context.Context, folder string, fileName string, reade
 // UploadPrivateFile uploads to the private docs bucket.
 // Returns the object path (not a public URL — use signed URLs for access).
 func UploadPrivateFile(ctx context.Context, folder string, fileName string, reader io.Reader, contentType string) (string, error) {
+	if !documentFolder(folder) {
+		return "", errOutsideFolder
+	}
 	bucket := config.AppConfig.GCSPrivateBucket
 	ext := uploadExtension(fileName, contentType)
 	objectPath := fmt.Sprintf("%s/%s%s", folder, uuid.New().String(), ext)
@@ -140,7 +143,7 @@ func uploadExtension(fileName, contentType string) string {
 }
 
 // GenerateSignedURL generates a temporary signed URL for a private file
-func GenerateSignedURL(ctx context.Context, objectPath string, expiry time.Duration) (string, error) {
+func generateSignedURL(ctx context.Context, objectPath string, expiry time.Duration) (string, error) {
 	if s3Storage != nil {
 		return s3Storage.signedURL(ctx, objectPath, expiry)
 	}
