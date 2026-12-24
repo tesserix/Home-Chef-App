@@ -17,6 +17,10 @@ check_page() {
   esac
 }
 for page in privacy terms support account-deletion; do
+  if [[ -n ${1:-} ]]; then
+    check_page "$1/$page.html" "$page" || exit 1
+    continue
+  fi
   for suffix in '' /; do
     for attempt in {1..12}; do
       if curl -fsS --max-time 12 "https://fe3dr.com/$page$suffix" -o "$dir/body" && check_page "$dir/body" "$page"; then
