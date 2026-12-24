@@ -1,15 +1,14 @@
 # HomeChef
 
-[![HomeChef API](https://github.com/tesserix/Home-Chef-App/actions/workflows/homechef-api-build.yml/badge.svg?branch=main)](https://github.com/tesserix/Home-Chef-App/actions/workflows/homechef-api-build.yml)
-[![HomeChef Auth BFF](https://github.com/tesserix/Home-Chef-App/actions/workflows/homechef-auth-bff-build.yml/badge.svg?branch=main)](https://github.com/tesserix/Home-Chef-App/actions/workflows/homechef-auth-bff-build.yml)
-[![HomeChef Web Landing](https://github.com/tesserix/Home-Chef-App/actions/workflows/homechef-web-landing-build.yml/badge.svg?branch=main)](https://github.com/tesserix/Home-Chef-App/actions/workflows/homechef-web-landing-build.yml)
+[![Regional checks](https://github.com/tesserix/Home-Chef-App/actions/workflows/homechef-regional-checks.yml/badge.svg?branch=main)](https://github.com/tesserix/Home-Chef-App/actions/workflows/homechef-regional-checks.yml)
+[![Checks](https://github.com/tesserix/Home-Chef-App/actions/workflows/homechef-checks.yml/badge.svg?branch=main)](https://github.com/tesserix/Home-Chef-App/actions/workflows/homechef-checks.yml)
 
 Food-delivery platform at [fe3dr.com](https://fe3dr.com) — home chefs cook,
 drivers deliver, customers order. Go / Gin backend, a Next.js marketing site
 (`web-landing`), two React ops SPAs (vendor / delivery), and three
 Expo mobile apps — the customer storefront is mobile-first for now (the
 `apps/web` customer SPA is temporarily **disabled** / paused, planned to return;
-see `apps/web/SUNSET.md`). All deployed as Knative services on GKE behind Istio.
+see `apps/web/SUNSET.md`). Deployed on AWS (see Deployment).
 
 ---
 
@@ -24,8 +23,7 @@ see `apps/web/SUNSET.md`). All deployed as Knative services on GKE behind Istio.
 | Payments       | Cashfree Payments (Easy Split at payout release)            |
 | Messaging      | NATS JetStream — `orders.*`, `chef.*`, `delivery.*`, etc.   |
 | Storage        | GCS (images), GCP Secret Manager (secrets)                  |
-| Container base | `ghcr.io/tesserix/base-*` (Trivy-gated weekly rebuilds)     |
-| Deploy         | GHCR → GKE (`homechef` namespace, Knative + Istio + ArgoCD) |
+| Deploy         | AWS: ECR images on ECS Fargate (`infra/aws/`)               |
 
 ---
 
@@ -45,7 +43,7 @@ Home-Chef-App/
 ├── packages/                Shared TS libs (mobile-shared, etc.)
 ├── docker-compose.yml       Local stack — Postgres, Redis, NATS, API
 ├── pnpm-workspace.yaml      Workspace definition (apps/* + packages/*)
-└── .github/workflows/       7 workflows (5 build/release + dependabot-auto-merge + base-image-refresh)
+└── .github/workflows/       CI checks, AWS development build, mobile builds
 ```
 
 Each app has its own `Dockerfile` — all built from the monorepo root
@@ -145,86 +143,15 @@ Formatting is Prettier + `prettier-plugin-tailwindcss`; run
 
 ## Deployment
 
-Deploys are driven by the build workflows under `.github/workflows/`:
+HomeChef runs on AWS. The former GKE deployment (GHCR images, Kargo, ArgoCD) is retired.
 
-| Workflow                              | Image                                                   | Knative ksvc             |
-|---------------------------------------|---------------------------------------------------------|--------------------------|
-| `homechef-api-build.yml`              | `ghcr.io/tesserix/home-chef-app/homechef-api`           | `homechef-api`           |
-| `homechef-auth-bff-build.yml`         | `ghcr.io/tesserix/home-chef-app/homechef-auth-bff`      | `homechef-auth-bff`      |
-| `homechef-web-landing-build.yml`      | `ghcr.io/tesserix/home-chef-app/homechef-web-landing`   | `homechef-web` (cutover slot) |
+| Environment | How it ships | Details |
+|---|---|---|
+| Development | `homechef-aws-build.yml` (manual) builds and scans images into ECR | [`infra/aws/DEVELOPMENT-RUNTIME.md`](infra/aws/DEVELOPMENT-RUNTIME.md) |
+| Production | Terraform with immutable ECR digests; reviewed plan, applied by hand | [`infra/aws/production/README.md`](infra/aws/production/README.md) |
 
-> `apps/web` (the customer SPA) is temporarily **disabled** / paused — its CI
-> build is currently turned off (the `homechef-web-build.yml` /
-> `homechef-web-release.yml` workflows aren't active right now) and `fe3dr.com`
-> is served by `web-landing` for now. The app code is kept and it's planned to
-> return. The `vendor-portal` and `delivery-portal` SPAs do not yet have
-> dedicated build workflows in this repo.
-
-Each workflow:
-
-1. Builds a multi-stage Docker image against `ghcr.io/tesserix/base-*`.
-2. Pushes to GHCR tagged `<branch>` and `main-<shortsha>` (no `:latest` —
-   Kargo selects the newest matching tag from the mirror).
-3. On push to `main`, the `bump-k8s` job commits the new image tag (+
-   `updateTimestamp`) into `argocd/prod/apps/homechef/homechef-<svc>.yaml`
-   in [`tesserix-k8s`](https://github.com/tesserix/tesserix-k8s); Argo CD
-   (via the `kargo-homechef` prod Stage) rolls the Knative service. No
-   manual `kubectl apply`.
-4. **Trivy CRITICAL+HIGH gate** (`ignore-unfixed: true`) — a fresh CVE
-   fails the run and short-circuits the deploy.
-5. Uploads a SARIF report to the GitHub Security tab.
-
-The `base-image-refresh.yml` workflow listens for the weekly
-`repository_dispatch: tesserix-base-images-updated` event from
-[`tesserix/base-docker-images`](https://github.com/tesserix/base-docker-images)
-and dispatches every build workflow so base-image CVE fixes propagate
-without a per-image PR.
-
-## Release images
-
-`homechef-api-release.yml` publishes semver-tagged immutable release images
-(same Trivy gate + SBOM + attestation).
-
----
-
-## Domains (Istio VirtualServices)
-
-| Domain                            | Target                                     |
-|-----------------------------------|--------------------------------------------|
-| `fe3dr.com`, `www.fe3dr.com`      | `homechef-web`                             |
-| `vendors.fe3dr.com`               | `homechef-vendor-portal`                   |
-| `admin.fe3dr.com`                 | `homechef-admin-portal` (retired — app moved to the Tesserix admin; deployment still serves its last image) |
-| `delivery.fe3dr.com`              | `homechef-delivery-portal`                 |
-| `api.fe3dr.com`                   | `homechef-api`                             |
-
-Path prefixes on `fe3dr.com` (and the other portal domains):
-
-- `/bff/` → `homechef-auth-bff` (session bootstrap, used by SPA fetch proxy)
-- `/auth/*` → `homechef-auth-bff` (GIP exchange, auto-login, session, logout, refresh, csrf)
-- `/api/*` → `homechef-api`
-- `/ws/*` → WebSocket (3600s timeout)
-
----
-
-## Infra
-
-- **PostgreSQL 16** — `postgresql.postgresql-homechef.svc:5432`, db
-  `homechef_db`, 60Gi, 300 max connections.
-- **Redis** — `redis.redis-homechef.svc:6379`, 4Gi, auth enabled
-  (session store).
-- **Cloudflare Tunnel** — token from GCP Secret Manager
-  (`prod-homechef-cloudflare-tunnel-token`).
-- **External Secrets** — `homechef-api-secrets`, `homechef-auth-bff-secrets`
-  synced from GCP Secret Manager.
-- **DB schema bootstrap** — CronJob in `tesserix-k8s`
-  (`charts/apps/db-schema-bootstrap/schemas/homechef/`). Runs every
-  30 min, idempotent.
-- **GCP Service Account** —
-  `app-secrets-homechef-prod@tesseracthub-480811.iam.gserviceaccount.com`.
-
-All Helm charts and ArgoCD apps live in
-[`tesserix-k8s`](https://github.com/tesserix/tesserix-k8s) under
-`charts/apps/homechef-*` and `argocd/prod/apps/homechef/`.
+Production currently serves the mobile API only; the web apps are served in development.
+Scheduled jobs run from EventBridge Scheduler through SQS (`infra/aws/production/jobs.tf`).
 
 ---
 
@@ -234,6 +161,3 @@ All Helm charts and ArgoCD apps live in
 |--------------------|-----------------------------------------|
 | `PKG_READ_TOKEN`   | Installing `@tesserix/web` from GHCR    |
 | `NPM_TOKEN`        | BuildKit secret mount in every frontend Dockerfile |
-
-WIF (`workload_identity_provider`) and the CI service account are set
-as repo variables, not secrets.
