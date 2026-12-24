@@ -54,7 +54,7 @@ export default function AvailableScreen() {
   async function handleRationaleAllow() {
     setShowRationale(false);
     const { status } = await Location.requestBackgroundPermissionsAsync();
-    if (pendingDeliveryAccept) {
+    if (status === 'granted' && pendingDeliveryAccept) {
       await startTracking();
       useDeliveryStore.getState().setTrackingLocation(true, pendingDeliveryAccept);
     }
