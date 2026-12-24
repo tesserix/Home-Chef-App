@@ -51,3 +51,44 @@ func TestPrivateOCRSignsOnlyDedicatedWorker(t *testing.T) {
 		t.Fatal("worker failure must not produce document fields")
 	}
 }
+
+func TestPrivateOCRUploadIsolation(t *testing.T) {
+	previous := ocrClient
+	t.Cleanup(func() { ocrClient = previous })
+	t.Setenv("FE3DR_PRIVATE_OCR", "enabled")
+	owners := map[string]bool{}
+	status := "unreadable"
+	ocrClient = &privateReader{
+		credentials: aws.CredentialsProviderFunc(func(context.Context) (aws.Credentials, error) {
+			return aws.Credentials{AccessKeyID: "fixture", SecretAccessKey: "fixture"}, nil
+		}),
+		http: &http.Client{Transport: ocrTransport(func(r *http.Request) (*http.Response, error) {
+			var input struct {
+				Owner, Mime string
+				Data        []byte
+			}
+			if json.NewDecoder(r.Body).Decode(&input) != nil || input.Mime != "application/pdf" ||
+				string(input.Data) != "%PDF-1.7" || len(input.Owner) != 64 || owners[input.Owner] {
+				t.Fatal("incorrect document or reused upload identity")
+			}
+			owners[input.Owner] = true
+			body := `{"status":"` + status + `","document":{"pages":[{"observations":[{"level":"line","text":"private"}]}]}}`
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
+		})},
+	}
+	for _, state := range []string{"unreadable", "review_required", "completed", "timeout", "unavailable", "unexpected"} {
+		status = state
+		text, err := InspectUpload(t.Context(), []byte("%PDF-1.7"))
+		wantErr := state == "timeout" || state == "unavailable" || state == "unexpected"
+		if (err != nil) != wantErr || (state == "completed" && text != "private") || (state != "completed" && text != "") {
+			t.Fatalf("wrong upload decision for %s", state)
+		}
+	}
+	if len(owners) != 6 {
+		t.Fatal("missing independent OCR invocations")
+	}
+	ocrClient = nil
+	if _, err := InspectUpload(t.Context(), []byte("%PDF-1.7")); err == nil {
+		t.Fatal("private OCR must fail closed when initialization fails")
+	}
+}

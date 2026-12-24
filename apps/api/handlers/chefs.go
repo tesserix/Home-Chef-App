@@ -1978,6 +1978,9 @@ func (h *ChefHandler) UploadOrderPhoto(c *gin.Context) {
 	contentType = sniffed
 
 	folder := fmt.Sprintf("orders/%s/%s", order.ID.String(), kind)
+	if _, ok := inspectUpload(c, file); !ok {
+		return
+	}
 	fileURL, err := services.UploadPrivateFile(c.Request.Context(), folder, header.Filename, file, contentType)
 	if err != nil {
 		log.Printf("Failed to upload order photo (order=%s kind=%s): %v", order.ID, kind, err)

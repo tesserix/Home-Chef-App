@@ -290,6 +290,9 @@ func (h *ReviewHandler) CreateReview(c *gin.Context) {
 			contentType = sniffed
 
 			folder := fmt.Sprintf("reviews/%s", parsedOrderID.String())
+			if _, ok := inspectUpload(c, file); !ok {
+				return
+			}
 			fileURL, err := services.UploadPublicFile(c.Request.Context(), folder, header.Filename, file, contentType)
 			if err != nil {
 				log.Printf("Failed to upload review image: %v", err)

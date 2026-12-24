@@ -5,6 +5,8 @@ on:
     paths:
       - 'infra/aws/**'
       - 'apps/api/services/ocr*.go'
+      - 'apps/api/handlers/ocr*.go'
+      - 'apps/api/handlers/upload.go'
       - 'apps/api/database/**'
       - 'apps/api/models/loyalty_batch.go'
       - '.github/workflows/homechef-aws-validation.yml'
@@ -31,7 +33,7 @@ jobs:
       - working-directory: apps/api
         env:
           GOTOOLCHAIN: go1.27.5
-        run: go test -race ./services -run 'OCR|DocumentFields|AssessDocument' -count=1
+        run: go test -race ./services ./handlers -run 'OCR|DocumentFields|AssessDocument' -count=1
   access-and-plan-policy:
     runs-on: ubuntu-latest
     steps:

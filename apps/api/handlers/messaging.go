@@ -456,6 +456,9 @@ func (h *MessagingHandler) uploadAttachment(c *gin.Context, role string) {
 		return
 	}
 	contentType = sniffed
+	if _, ok := inspectUpload(c, file); !ok {
+		return
+	}
 	attachmentID, err := services.UploadChatAttachment(c.Request.Context(), header.Filename, contentType, file)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to upload attachment"})

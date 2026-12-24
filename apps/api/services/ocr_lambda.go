@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -18,6 +19,30 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws/signer/v4"
 	"github.com/aws/aws-sdk-go-v2/config"
 )
+
+const PrivateOCRMaxBytes = 4 << 20
+
+var errManualReview = errors.New("document needs manual review")
+
+func PrivateOCREnabled() bool {
+	return os.Getenv("FE3DR_PRIVATE_OCR") == "enabled"
+}
+
+// InspectUpload accepts a processed photo without text. A failed invocation
+// cannot authorize persistence, and uncertain text never drives a decision.
+func InspectUpload(ctx context.Context, data []byte) (string, error) {
+	if !PrivateOCREnabled() {
+		return "", nil
+	}
+	if _, ok := ocrClient.(*privateReader); !ok {
+		return "", errors.New("private OCR unavailable")
+	}
+	text, err := DetectText(ctx, data)
+	if errors.Is(err, errManualReview) {
+		return "", nil
+	}
+	return text, err
+}
 
 const privateOCRURL = "https://lambda.ap-south-1.amazonaws.com/2015-03-31/functions/fe3dr-production-document-ocr/invocations"
 
@@ -39,7 +64,7 @@ func newPrivateReader() (*privateReader, error) {
 }
 
 func (r *privateReader) Text(ctx context.Context, data []byte, mime string) (string, error) {
-	if len(data) == 0 || len(data) > 4<<20 {
+	if len(data) == 0 || len(data) > PrivateOCRMaxBytes {
 		return "", errors.New("unsupported OCR document size")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 13*time.Second)
@@ -92,8 +117,15 @@ func privateText(payload []byte) (string, error) {
 			}
 		}
 	}
-	if err := json.Unmarshal(payload, &result); err != nil || result.Status != "completed" {
-		return "", errors.New("document needs manual review")
+	if err := json.Unmarshal(payload, &result); err != nil {
+		return "", errors.New("invalid OCR response")
+	}
+	switch result.Status {
+	case "unreadable", "review_required":
+		return "", errManualReview
+	case "completed":
+	default:
+		return "", errors.New("OCR worker unavailable")
 	}
 	var lines []string
 	for _, page := range result.Document.Pages {

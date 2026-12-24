@@ -302,6 +302,9 @@ func (h *ChefExpensesHandler) UploadExpenseReceipt(c *gin.Context) {
 	contentType = sniffed
 
 	folder := fmt.Sprintf("expenses/%s", chef.ID.String())
+	if _, ok := inspectUpload(c, file); !ok {
+		return
+	}
 	path, err := services.UploadPrivateFile(c.Request.Context(), folder, header.Filename, file, contentType)
 	if err != nil {
 		log.Printf("expense receipt upload failed (chef=%s): %v", chef.ID, err)

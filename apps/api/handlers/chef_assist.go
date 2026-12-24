@@ -112,6 +112,10 @@ func (h *MenuHandler) ReviewPhoto(c *gin.Context) {
 		c.Status(415)
 		return
 	}
+	if _, ok := inspectUpload(c, bytes.NewReader(data)); !ok {
+		return
+	}
+	holdForOCR(c) // Allow the full review budget after OCR.
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 16*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint.JoinPath("review").String(), bytes.NewReader(data))
