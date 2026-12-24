@@ -2,7 +2,7 @@ import { SavedCartSync } from '../hooks/useSavedCarts';
 import '../global.css';
 
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, type AppStateStatus, Platform, View } from 'react-native';
+import { ActivityIndicator, AppState, type AppStateStatus, Platform, View, Text, Pressable, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Stack, router, useSegments } from 'expo-router';
 import { OfflineBanner } from '@homechef/mobile-shared';
@@ -19,6 +19,7 @@ import { useAuthStore } from '../store/auth-store';
 import { useBiometricLock } from '@homechef/mobile-shared/hooks';
 import { getRawFCMToken, registerDeviceTokenSafe } from '@homechef/mobile-shared/hooks';
 import { api } from '../lib/api';
+import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
 import { Geist_600SemiBold } from '@expo-google-fonts/geist/600SemiBold';
 import { Geist_700Bold } from '@expo-google-fonts/geist/700Bold';
@@ -27,7 +28,10 @@ import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
 import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
 import { customerColors } from '@homechef/mobile-shared/theme';
 import { DialogProvider, ToastProvider } from '@homechef/mobile-shared/ui';
-import { customerRedirect } from '../lib/customer-route';
+import { customerRedirect, readSetupStatus } from '../lib/customer-route';
+
+// Keep the native launch image until fonts and credentials are both ready.
+void SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -54,7 +58,7 @@ export default function RootLayout() {
   // identity is absent — so we hold an opaque splash over the first frames to
   // avoid a visible System→Geist/Inter snap. Weight is encoded in the family key
   // ('Inter-Medium') because RN doesn't reliably honor fontWeight on custom fonts.
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     Geist: Geist_600SemiBold, // default Geist = 600 (display)
     'Geist-Bold': Geist_700Bold,
     Inter: Inter_400Regular, // default Inter = 400 (body)
@@ -68,6 +72,8 @@ export default function RootLayout() {
   const segments = useSegments();
   // Never reuse a guest or previous sign-in's completed status check.
   const [checkedSession, setCheckedSession] = useState<string | null>(null);
+  const [failedSession, setFailedSession] = useState<string | null>(null);
+  const [attempt, retry] = useState(0);
   const pendingRedirect = useRef<string | null>(null);
 
   // Cleanup ref for push subscription teardown.
@@ -134,9 +140,13 @@ export default function RootLayout() {
 
   // useBiometricLock internally waits for isLoading === false before registering
   // the AppState listener — safe to call unconditionally here.
-  useBiometricLock({
-    onLockout: () => router.replace('/(auth)/login'),
+  const [unlockFailed, setUnlockFailed] = useState(false);
+  const { isLocked, retryUnlock } = useBiometricLock({
+    onLockout: () => setUnlockFailed(true),
   });
+  useEffect(() => {
+    if (!isLocked) setUnlockFailed(false);
+  }, [isLocked]);
 
   // Register Android channels and FCM token after auth is confirmed.
   useEffect(() => {
@@ -246,65 +256,50 @@ export default function RootLayout() {
       return;
     }
     const current = () => !cancelled && useAuthStore.getState().accessToken === accessToken;
-    api
-      .get<{ onboardingCompleted?: boolean }>('/v1/customer/onboarding/status')
-      .then(async (r) => {
-        if (!current()) return;
-        if (r.data?.onboardingCompleted) {
-          await setOnboardingComplete(true);
-        } else {
-          setCheckedSession(accessToken);
-        }
-      })
-      .catch((err: unknown) => {
-        if (!current()) return;
-        const status = (err as { response?: { status?: number } } | null)?.response?.status;
-        if (status === 401) {
-          void useAuthStore.getState().logout();
-          return;
-        }
-        // Preserve the existing offline fallback to the editable wizard.
-        setCheckedSession(accessToken);
-      });
+    setFailedSession(null);
+    void readSetupStatus(
+      async () => (await api.get('/v1/customer/onboarding/status', { timeout: 8000 })).data,
+      undefined,
+      current,
+    ).then(async (completed) => {
+      if (!current()) return;
+      if (completed) await setOnboardingComplete(true);
+      else setCheckedSession(accessToken);
+    }).catch(() => {
+      // The API interceptor owns expired credentials. Never interpret an
+      // unavailable profile as a request to onboard again.
+      if (current()) setFailedSession(accessToken);
+    });
     return () => {
       cancelled = true;
     };
-  }, [accessToken, isAuthenticated, isLoading, onboardingComplete, setOnboardingComplete]);
+  }, [accessToken, isAuthenticated, isLoading, onboardingComplete, setOnboardingComplete, attempt]);
+
+  const checking = isAuthenticated && !!accessToken && !onboardingComplete &&
+    checkedSession !== accessToken && segments[0] !== 'account-paused' &&
+    segments[0] !== '(onboarding)';
+  const redirect = customerRedirect(segments as string[], {
+    authenticated: isAuthenticated,
+    completed: onboardingComplete,
+    checked: !!accessToken && checkedSession === accessToken,
+  });
 
   useEffect(() => {
-    if (!fontsLoaded || isLoading) return;
-    const target = customerRedirect(segments as string[], {
-      authenticated: isAuthenticated,
-      completed: onboardingComplete,
-      checked: !!accessToken && checkedSession === accessToken,
-    });
+    if ((!fontsLoaded && !fontError) || isLoading || isLocked) return;
+    const target = redirect;
     // Expo Router may emit multiple renders before a replace is committed.
     if (target === pendingRedirect.current) return;
     pendingRedirect.current = target;
     if (target) router.replace(target);
-  }, [fontsLoaded, isLoading, isAuthenticated, accessToken, checkedSession, onboardingComplete, segments]);
+  }, [fontsLoaded, fontError, isLoading, isLocked, redirect]);
 
-  // Fonts must resolve BEFORE the tree mounts. The previous approach rendered
-  // the whole app under an opaque overlay while fonts loaded — every Text was
-  // measured with the fallback font (Roboto/SF), and when Inter/Geist swapped
-  // in, Fabric never re-measured, permanently clipping labels app-wide (the
-  // Home cuisine tabs rendered "Al"/"Chines"/"Continent") and producing a
-  // visible glyph snap. Mounting nothing until fonts resolve fixes both; this
-  // placeholder is visually identical to the old overlay.
-  if (!fontsLoaded) {
-    return (
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: customerColors.canvas,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <ActivityIndicator color={customerColors.charcoal.DEFAULT} size="large" />
-      </View>
-    );
-  }
+  // Don't mount guest queries or screens while restoring the previous account.
+  // If a font file cannot load, the system font still allows sign-in.
+  const ready = (fontsLoaded || !!fontError) && !isLoading;
+  useEffect(() => {
+    if (ready) void SplashScreen.hideAsync().catch(() => {});
+  }, [ready]);
+  if (!ready) return null;
 
   return (
     // GestureHandlerRootView must wrap the whole app so @gorhom/bottom-sheet's
@@ -335,6 +330,39 @@ export default function RootLayout() {
                 <View style={{ flex: 1 }}>
                   <OfflineBanner />
                   <Stack screenOptions={{ headerShown: false }} />
+                  {(isLocked || checking || !!redirect) && (
+                    <View
+                      accessibilityViewIsModal
+                      style={[StyleSheet.absoluteFill, { backgroundColor: customerColors.canvas, alignItems: 'center', justifyContent: 'center' }]}
+                    >
+                      {isLocked && unlockFailed ? (
+                        <>
+                          <Text>Your account is locked.</Text>
+                          <Pressable accessibilityRole="button" style={{ padding: 16 }} onPress={() => {
+                            setUnlockFailed(false);
+                            void retryUnlock();
+                          }}>
+                            <Text>Unlock</Text>
+                          </Pressable>
+                          <Pressable accessibilityRole="button" style={{ padding: 16 }} onPress={() => void useAuthStore.getState().logout()}>
+                            <Text>Sign out</Text>
+                          </Pressable>
+                        </>
+                      ) : !isLocked && checking && failedSession === accessToken ? (
+                        <>
+                          <Text>We couldn’t check your profile.</Text>
+                          <Pressable accessibilityRole="button" onPress={() => {
+                            setFailedSession(null);
+                            retry((value) => value + 1);
+                          }} style={{ padding: 16 }}>
+                            <Text style={{ fontWeight: '600' }}>Try again</Text>
+                          </Pressable>
+                        </>
+                      ) : (
+                        <ActivityIndicator accessibilityLabel="Loading your account" color={customerColors.charcoal.DEFAULT} />
+                      )}
+                    </View>
+                  )}
                 </View>
               </MFAGateProvider>
             </DialogProvider>

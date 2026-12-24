@@ -13,7 +13,7 @@
 // ALL filter state (selectedDiet, maxPrice, sort, isOpenOnly) is defined
 // here and passed down — FilterSheet holds zero state of its own.
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   FlatList,
   Platform,
@@ -218,7 +218,17 @@ export default function HomeScreen() {
     limit: 20,
   };
 
-  const { data, isLoading, isFetching, refetch } = useChefs(filters);
+  const { data, isLoading, refetch } = useChefs(filters);
+  const [refreshing, setRefreshing] = useState(false);
+  async function refreshFeed() {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      await refetch();
+    } finally {
+      setRefreshing(false);
+    }
+  }
   const chefs = data?.data ?? [];
 
   // Staggered card entrances (reduced-motion gated). No bounce — ease-out-quart.
@@ -242,7 +252,9 @@ export default function HomeScreen() {
   }
 
   // ── Header component ─────────────────────────────────────────────────────
-  const renderHeader = () => (
+  // Passing a new component function to FlatList remounts the entire header
+  // on every badge, location or wallet update. Reconcile the element instead.
+  const header = (
     <>
       {/* ── Row 0: Active delivery address + map entry on one row. The address
           pill opens the switcher sheet; the circular map button replaces the
@@ -643,7 +655,7 @@ export default function HomeScreen() {
               paddingBottom: dockClearance + 112,
             },
           ]}
-          ListHeaderComponent={renderHeader}
+          ListHeaderComponent={header}
           keyboardShouldPersistTaps="handled"
           renderItem={({ item, index }) => (
             <Animated.View
@@ -664,8 +676,8 @@ export default function HomeScreen() {
           )}
           refreshControl={
             <RefreshControl
-              refreshing={isFetching && !isLoading}
-              onRefresh={() => { void refetch(); }}
+              refreshing={refreshing}
+              onRefresh={refreshFeed}
               tintColor={customerColors.coral.DEFAULT}
             />
           }
