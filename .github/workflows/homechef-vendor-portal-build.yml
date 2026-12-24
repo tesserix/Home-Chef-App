@@ -13,6 +13,7 @@ on:
       - main
     paths:
       - 'apps/vendor-portal/**'
+      - 'packages/web-analytics/**'
       - 'packages/**'
       - 'pnpm-lock.yaml'
       - '.github/workflows/homechef-vendor-portal-build.yml'
@@ -20,6 +21,7 @@ on:
     branches: [main]
     paths:
       - 'apps/vendor-portal/**'
+      - 'packages/web-analytics/**'
       - 'packages/**'
       - 'pnpm-lock.yaml'
       - '.github/workflows/homechef-vendor-portal-build.yml'

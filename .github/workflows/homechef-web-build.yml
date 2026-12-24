@@ -13,6 +13,7 @@ on:
       - main
     paths:
       - 'apps/web/**'
+      - 'packages/web-analytics/**'
       - 'packages/**'
       - 'pnpm-lock.yaml'
       - '.github/workflows/homechef-web-build.yml'
@@ -20,6 +21,7 @@ on:
     branches: [main]
     paths:
       - 'apps/web/**'
+      - 'packages/web-analytics/**'
       - 'packages/**'
       - 'pnpm-lock.yaml'
       - '.github/workflows/homechef-web-build.yml'

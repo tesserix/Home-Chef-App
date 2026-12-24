@@ -21,6 +21,7 @@ RUN --mount=type=secret,id=npm_token \
     sed -i '/_authToken/d' .npmrc
 
 COPY apps/delivery-portal ./apps/delivery-portal
+COPY packages/web-analytics ./packages/web-analytics
 WORKDIR /app/apps/delivery-portal
 
 ARG VITE_API_URL

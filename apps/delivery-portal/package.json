@@ -36,6 +36,7 @@
     "date-fns": "^4.4.0",
     "framer-motion": "^12.43.0",
     "lucide-react": "^1.90.0",
+    "posthog-js": "1.456.7",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-hook-form": "^7.93.0",

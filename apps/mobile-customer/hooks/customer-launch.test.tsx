@@ -24,6 +24,8 @@ let mockFonts = true;
 jest.mock('../global.css', () => ({}));
 jest.mock('../hooks/useSavedCarts', () => ({ SavedCartSync: () => null }));
 jest.mock('../lib/api', () => ({ api: { get: (...args: unknown[]) => mockGet(...args) } }));
+jest.mock('../lib/analytics', () => ({ analytics: null }));
+jest.mock('@homechef/mobile-shared/analytics', () => ({ useAnalytics: () => {} }));
 jest.mock('../store/auth-store', () => ({
   useAuthStore: Object.assign(
     (select?: (s: typeof mockSession) => unknown) => (select ? select(mockSession) : mockSession),

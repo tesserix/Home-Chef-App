@@ -29,6 +29,7 @@ RUN --mount=type=secret,id=npm_token \
     sed -i '/_authToken/d' .npmrc
 
 COPY apps/web ./apps/web
+COPY packages/web-analytics ./packages/web-analytics
 # The bakery, dietary and payment rules are dependency-free TS the web app aliases
 # straight from source, so the browser runs the rules the server enforces.
 # Source only — the rest of mobile-shared pulls in React Native.
