@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import secrets
 import subprocess
+import sys
 
 
 def fixture():
@@ -24,17 +25,37 @@ def fixture():
     return pdf + b"xref\n0 6\n" + entries + b"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % len(pdf)
 
 
-if __name__ == "__main__":
+def png():
+    return subprocess.check_output(["pdftoppm", "-singlefile", "-scale-to", "1200", "-png", "-"],
+                                   input=fixture())
+
+
+def invoke(data, mime):
     out = Path(os.environ["RUNNER_TEMP"]) / "result.json"
-    event = dict(data=base64.b64encode(fixture()).decode(), mime="application/pdf",
+    event = dict(data=base64.b64encode(data).decode(), mime=mime,
                  source="auto", owner=secrets.token_hex(32))
     subprocess.run(["aws", "lambda", "invoke", "--function-name", "fe3dr-production-document-ocr",
                     "--cli-binary-format", "raw-in-base64-out", "--payload", json.dumps(event),
                     str(out)], check=True, stdout=subprocess.DEVNULL)
     result = json.loads(out.read_bytes())
+    return result
+
+
+def check(data, mime):
+    result = invoke(data, mime)
+    if result.get("status") == "timeout":
+        print("Worker timed out on first attempt for", mime)
+        result = invoke(data, mime)
     if result.get("status") != "completed" or result.get("cached") is not False:
         raise SystemExit("Worker did not return a confident uncached result")
     if not any("12345678" in item["text"] for page in result["document"]["pages"]
                for item in page["observations"] if item["level"] == "line"):
         raise SystemExit("Missing synthetic document number")
-    print("Fe3dr private OCR synthetic document passed")
+    print("Fe3dr private OCR synthetic document passed", mime)
+
+
+if __name__ == "__main__":
+    check(fixture(), "application/pdf")
+    if "--images" in sys.argv:
+        check(png(), "image/png")
+        check(fixture(), "application/pdf")

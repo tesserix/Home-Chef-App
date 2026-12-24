@@ -1,0 +1,61 @@
+name: Activate Fe3dr private OCR
+on:
+  pull_request:
+    paths:
+      - .github/workflows/fe3dr-ocr-activation.yml
+      - infra/aws/production/ocr-activation/**
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: vendor-review-${{ github.ref }}
+jobs:
+  verify-task:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: |
+          bash -n infra/aws/production/ocr-activation/deploy.sh
+          bash infra/aws/production/ocr-activation/task.test.sh
+      - run: |
+          if ! command -v pdftoppm >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y poppler-utils; fi
+          cd infra/aws/production/ocr-bootstrap
+          python3 -c 'import smoke; assert smoke.png().startswith(b"\x89PNG")'
+  check-worker:
+    needs: verify-task
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: fe3dr-ocr-bootstrap
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: |
+          if ! command -v pdftoppm >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y poppler-utils; fi
+      - name: Verify private worker and fresh document results
+        env:
+          AWS_REGION: ap-south-1
+          AWS_ACCESS_KEY_ID: ${{ secrets.OCR_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.OCR_SECRET_KEY }}
+          AWS_SESSION_TOKEN: ${{ secrets.OCR_SESSION }}
+        run: |
+          [[ $(aws sts get-caller-identity --query Account --output text) == 838547582458 ]]
+          config=$(aws lambda get-function-configuration --function-name fe3dr-production-document-ocr --query '[State,Role,Timeout]' --output json)
+          jq -e '. == ["Active","arn:aws:iam::838547582458:role/fe3dr-production-document-ocr",12]' <<< "$config"
+          python3 infra/aws/production/ocr-bootstrap/smoke.py --images
+  deploy:
+    needs: check-worker
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
+        with:
+          role-to-assume: arn:aws:iam::838547582458:role/fe3dr-vendor-release-ci
+          aws-region: ap-south-1
+          allowed-account-ids: '838547582458'
+      - run: bash infra/aws/production/ocr-activation/deploy.sh
