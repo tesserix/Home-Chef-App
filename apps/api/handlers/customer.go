@@ -405,7 +405,7 @@ func (h *CustomerHandler) SkipOnboarding(c *gin.Context) {
 			OnboardingStep:      3,
 		}
 		if err := database.DB.Create(&profile).Error; err != nil {
-			log.Printf("Failed to create customer profile on skip: %v", err)
+			log.Print("Failed to create customer profile on skip")
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to skip onboarding"})
 			return
 		}
@@ -454,7 +454,7 @@ func (h *CustomerHandler) UploadAvatar(c *gin.Context) {
 	folder := fmt.Sprintf("customers/%s/avatar", userID.String())
 	fileURL, err := services.UploadPublicFile(c.Request.Context(), folder, header.Filename, file, contentType)
 	if err != nil {
-		log.Printf("Failed to upload customer avatar: %v", err)
+		log.Print("Failed to upload customer avatar")
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to upload file"})
 		return
 	}

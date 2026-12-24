@@ -257,7 +257,7 @@ func (h *DriverOnboardingHandler) DriverOnboardingPersonal(c *gin.Context) {
 				ExpiresAt:    time.Now().AddDate(0, 3, 0), // Expires in 3 months
 			}
 			if err := tx.Create(&referral).Error; err != nil {
-				log.Printf("Failed to create referral record: %v", err)
+				log.Print("Failed to create referral record")
 			}
 		}
 	}
@@ -470,7 +470,7 @@ func (h *DriverOnboardingHandler) DriverOnboardingPayout(c *gin.Context) {
 		return
 	}
 
-	log.Printf("Payout details saved for driver %s (method: %s)", driverID, req.PayoutMethod)
+	log.Print("Payout details saved for driver")
 
 	database.DB.Preload("User").Preload("Documents").First(&partner, "id = ?", partner.ID)
 	c.JSON(http.StatusOK, partnerDetails(c, partner))
@@ -590,7 +590,7 @@ func (h *DriverOnboardingHandler) DriverOnboardingSubmit(c *gin.Context) {
 		"partner_id": partner.ID.String(),
 		"city":       partner.City,
 	}); err != nil {
-		log.Printf("failed to enqueue driver.onboarding.submitted event: %v", err)
+		log.Print("failed to enqueue driver.onboarding.submitted event")
 	}
 
 	database.DB.Preload("User").Preload("Documents").First(&partner, "id = ?", partner.ID)
