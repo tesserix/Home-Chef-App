@@ -1,9 +1,15 @@
 package handlers
 
 import (
+	"errors"
 	"fmt"
+	"github.com/google/uuid"
+	"github.com/homechef/api/internal/markets"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -279,15 +285,6 @@ func (h *CustomerHandler) CompleteOnboarding(c *gin.Context) {
 		for k, v := range models.PIIUpdates(plain) {
 			userUpdates[k] = v
 		}
-		database.DB.Model(&user).Updates(userUpdates)
-	}
-
-	// Get or create customer profile
-	var profile models.CustomerProfile
-	result := database.DB.Where("user_id = ?", userID).First(&profile)
-	if result.Error != nil {
-		profile = models.CustomerProfile{UserID: userID}
-		database.DB.Create(&profile)
 	}
 
 	// Update profile
@@ -315,38 +312,75 @@ func (h *CustomerHandler) CompleteOnboarding(c *gin.Context) {
 	if req.HouseholdSize != "" {
 		profileUpdates["household_size"] = req.HouseholdSize
 	}
-	database.DB.Model(&profile).Updates(profileUpdates)
-
-	// Create address if provided
-	if req.AddressLine1 != "" {
-		country := req.AddressCountry
-		if country == "" {
-			country = "IN"
+	var address *models.Address
+	if strings.TrimSpace(req.AddressLine1) != "" {
+		raw := req.AddressCountry
+		if raw == "" {
+			raw = req.PhoneCountry
 		}
-		label := req.AddressLabel
+		country, ok := services.NormalizeKitchenCountry(raw)
+		if !ok || !services.IsValidPostcode(country, req.AddressPostalCode) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Check your delivery country and postcode", "field": "addressPostalCode"})
+			return
+		}
+		market, _ := markets.Lookup(country)
+		profileUpdates["preferred_currency"] = market.Currency
+		label := strings.TrimSpace(req.AddressLabel)
 		if label == "" {
 			label = "Home"
 		}
-		address := models.Address{
-			UserID:     userID,
-			Label:      label,
-			Line1:      req.AddressLine1,
-			Line2:      req.AddressLine2,
-			City:       req.AddressCity,
-			State:      req.AddressState,
-			PostalCode: req.AddressPostalCode,
-			Country:    country,
-			Latitude:   req.AddressLatitude,
-			Longitude:  req.AddressLongitude,
-			IsDefault:  true,
-		}
-		database.DB.Create(&address)
+		address = &models.Address{UserID: userID, Label: label, Line1: strings.TrimSpace(req.AddressLine1), Line2: req.AddressLine2, City: req.AddressCity, State: req.AddressState, PostalCode: req.AddressPostalCode, Country: country, Latitude: req.AddressLatitude, Longitude: req.AddressLongitude, IsDefault: true}
 	}
-
-	c.JSON(http.StatusOK, gin.H{
-		"message":             "Onboarding completed",
-		"onboardingCompleted": true,
+	// Serialize completions for the same customer, including retries after a lost response.
+	err := database.DB.WithContext(c.Request.Context()).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").First(&models.User{}, "id = ?", userID).Error; err != nil {
+			return err
+		}
+		if len(userUpdates) > 0 {
+			if err := tx.Model(&user).Updates(userUpdates).Error; err != nil {
+				return err
+			}
+		}
+		var profile models.CustomerProfile
+		if err := tx.Where("user_id = ?", userID).First(&profile).Error; err != nil {
+			if !errors.Is(err, gorm.ErrRecordNotFound) {
+				return err
+			}
+			profile = models.CustomerProfile{ID: uuid.New(), UserID: userID}
+			if err := tx.Create(&profile).Error; err != nil {
+				return err
+			}
+		}
+		if address != nil {
+			if err := saveOnboardingAddress(tx, address); err != nil {
+				return err
+			}
+		}
+		return tx.Model(&profile).Updates(profileUpdates).Error
 	})
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not save your setup. Please try again."})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Onboarding completed", "onboardingCompleted": true, "address": address})
+}
+
+func saveOnboardingAddress(tx *gorm.DB, address *models.Address) error {
+	var existing models.Address
+	err := tx.Where("user_id = ? AND is_default = ?", address.UserID, true).First(&existing).Error
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		return err
+	}
+	if err == nil {
+		if existing.Line1 == address.Line1 && existing.Line2 == address.Line2 && existing.City == address.City && existing.State == address.State && existing.PostalCode == address.PostalCode && existing.Country == address.Country && existing.Label == address.Label {
+			*address = existing
+			return nil
+		}
+		if err := tx.Model(&existing).Update("is_default", false).Error; err != nil {
+			return err
+		}
+	}
+	return tx.Create(address).Error
 }
 
 // SkipOnboarding marks onboarding as complete without saving data.
