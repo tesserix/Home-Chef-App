@@ -44,7 +44,7 @@ const initialDraft: OnboardingDraft = {
   lastName: '',
   phone: '',
   phoneCountry: 'IN',
-  label: 'Home',
+  label: '',
   addressLine1: '',
   addressLine2: '',
   city: '',

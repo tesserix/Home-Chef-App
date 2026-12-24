@@ -1,3 +1,4 @@
+import { addressMarket } from '@/shared/utils/address-market';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
@@ -46,13 +47,13 @@ const initialData: OnboardingData = {
   cuisinePreferences: [],
   spiceTolerance: '',
   householdSize: '',
-  addressLabel: 'Home',
+  addressLabel: '',
   addressLine1: '',
   addressLine2: '',
   addressCity: '',
   addressState: '',
   addressPostalCode: '',
-  addressCountry: 'IN',
+  addressCountry: addressMarket(),
 };
 
 export const useOnboardingStore = create<OnboardingState>()(

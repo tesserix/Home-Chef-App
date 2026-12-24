@@ -117,7 +117,16 @@ function AppNavigator() {
 
   useEffect(()=>{
     const profile=onboardingStatus?.data.profile;
-    if(profile) useDriverOnboardingStore.getState().updatePersonalInfo({country: profile.country ?? 'IN',state:profile.state ?? '',city:profile.city ?? '',emergencyContact:profile.emergencyContact ?? '',emergencyPhone:profile.emergencyPhone ?? ''});
+    if (!profile) return;
+    const { personalInfo, updatePersonalInfo } = useDriverOnboardingStore.getState();
+    updatePersonalInfo({
+      country: profile.country || personalInfo.country,
+      state: profile.state ?? personalInfo.state,
+      city: profile.city ?? personalInfo.city,
+      emergencyContact: profile.emergencyContact ?? personalInfo.emergencyContact,
+      emergencyPhone: profile.emergencyPhone ?? personalInfo.emergencyPhone,
+      countryChosen: Boolean(profile.country || personalInfo.countryChosen),
+    });
   },[onboardingStatus]);
 
   // Register Android channels and FCM token after auth is confirmed.

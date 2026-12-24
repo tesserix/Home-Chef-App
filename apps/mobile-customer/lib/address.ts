@@ -1,8 +1,9 @@
+import { deviceMarket, type Market } from "@homechef/mobile-shared/onboarding";
 import { z } from "zod";
 
 export const addressSchema = z
   .object({
-    label: z.string().min(1),
+    label: z.string().trim().min(1, "Choose Home, Office or Other"),
     addressLine1: z.string().min(5, "Address must be at least 5 characters"),
     addressLine2: z.string().optional(),
     city: z.string().min(1, "City is required"),
@@ -21,3 +22,7 @@ export const addressSchema = z
       });
     }
   });
+
+export function addressCountry(country?: string): Market {
+  return country === "AU" || country === "NZ" || country === "IN" ? country : deviceMarket();
+}

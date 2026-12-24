@@ -68,6 +68,7 @@ export default function AddressScreen() {
   const pincodeRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   function onInvalid(errs: FieldErrors<AddressForm>) {
+    if (errs.label) { scrollRef.current?.scrollTo({ y: 0, animated: true }); return; }
     const order: {
       key: keyof AddressForm;
       y: MutableRefObject<number>;
@@ -95,7 +96,7 @@ export default function AddressScreen() {
     // Seed from the saved draft so navigating back to this step (or resuming
     // after the app was backgrounded) shows the entered address, not a blank.
     defaultValues: {
-      label: draft.label || 'Home',
+      label: draft.label === 'Work' ? 'Office' : draft.label,
       addressLine2: draft.addressLine2,
       addressLine1: draft.addressLine1,
       city: draft.city,
@@ -227,8 +228,20 @@ export default function AddressScreen() {
             Your delivery address
           </Text>
           <Text className="text-[15px] text-charcoal-soft mb-6">
-            Where should we deliver your orders?
+            This will be your default delivery address.
           </Text>
+
+          {/* ── Label selector — Home / Office / Other ── */}
+          <View className="mb-5">
+            <Controller
+              control={control}
+              name="label"
+              render={({ field: { onChange, value } }) => (
+                <AddressLabelSelect value={value} onChange={onChange} />
+              )}
+            />
+            {errors.label && <Text accessibilityRole="alert" className="text-xs text-destructive">{errors.label.message}</Text>}
+          </View>
 
           <Pressable
             accessibilityRole="button"
@@ -261,17 +274,6 @@ export default function AddressScreen() {
               Choose India, Australia or New Zealand.
             </Text>
           )}
-          {/* ── Label selector — Home / Work / Other ── */}
-          <View className="mb-5">
-            <Controller
-              control={control}
-              name="label"
-              render={({ field: { onChange, value } }) => (
-                <AddressLabelSelect value={value} onChange={onChange} />
-              )}
-            />
-          </View>
-
           {/* ── Address autocomplete (Photon/OpenStreetMap) ── */}
           {/* A search shortcut that fills the fields below; they stay editable. */}
           <View

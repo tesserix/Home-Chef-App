@@ -1,4 +1,4 @@
-// Home / Work / Other selector for tagging a delivery address.
+// Home / Office / Other selector for tagging a delivery address.
 // Shared by the checkout "Add new address" form and the onboarding address step.
 // Backend `Address.Label` is required (defaults to "Home" server-side); this lets
 // the customer choose so a multi-address list is scannable instead of three
@@ -6,7 +6,7 @@
 
 import { Pressable, Text, View } from 'react-native';
 
-export const ADDRESS_LABELS = ['Home', 'Work', 'Other'] as const;
+export const ADDRESS_LABELS = ['Home', 'Office', 'Other'] as const;
 export type AddressLabelValue = (typeof ADDRESS_LABELS)[number];
 
 interface AddressLabelSelectProps {
@@ -17,17 +17,17 @@ interface AddressLabelSelectProps {
 export function AddressLabelSelect({ value, onChange }: AddressLabelSelectProps) {
   return (
     <View>
-      <Text className="text-sm font-medium text-charcoal-soft mb-2">Label this address</Text>
+      <Text className="text-sm font-medium text-charcoal-soft mb-2">Save this address as</Text>
       <View className="flex-row gap-2">
         {ADDRESS_LABELS.map((label) => {
-          const selected = value === label;
+          const selected = value === label || (value === 'Work' && label === 'Office');
           return (
             <Pressable
               key={label}
               onPress={() => onChange(label)}
               accessibilityRole="radio"
               accessibilityState={{ checked: selected }}
-              accessibilityLabel={`Label this address as ${label}`}
+              accessibilityLabel={`Save this address as ${label}`}
               className="flex-1"
             >
               {/* iOS Pressable inner-View pattern — visual styles on the inner View */}

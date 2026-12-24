@@ -14,7 +14,7 @@ jest.mock('../store/auth-store', () => ({
   useAuthStore: (select: any) => select({ isAuthenticated: true }),
 }));
 import { api } from '../lib/api';
-import { useAddresses, useSetDefaultAddress } from './useAddresses';
+import { cacheOnboardingAddress, useAddresses, useSetDefaultAddress } from './useAddresses';
 import { useChefs } from './useChefs';
 import type { AxiosRequestConfig } from 'axios';
 import type { Address } from '../types/customer';
@@ -225,4 +225,22 @@ it('does not display the previous city when its slow kitchen request finishes la
   await flush();
   expect(active?.id).toBe('home');
   expect(kitchens).toEqual(['Bengaluru Kitchen']);
+});
+
+it.each(['AU','NZ','IN'])('activates the saved %s address before Home mounts, keeping only one default',async country=>{
+ await act(async()=>{
+   await cacheOnboardingAddress(client,{id:'new',label:'Office',line1:'12 New Road',city:'Town',state:'Region',country,postalCode:country==='IN'?'560001':'3000',isDefault:true});
+ });
+ await flush();
+ expect(active).toMatchObject({id:'new',addressLine1:'12 New Road',label:'Office',country});
+ expect(client.getQueryData<{data:Address[]}>(['addresses'])?.data.filter(a=>a.isDefault)).toHaveLength(1);
+});
+
+it('replaces an empty pre-onboarding address cache', async () => {
+  await act(async () => {
+    client.setQueryData(['addresses'], { data: [] });
+    await cacheOnboardingAddress(client, { id: 'first', label: 'Home', line1: '12 New Road', city: 'Auckland', state: 'Auckland', country: 'NZ', postalCode: '0620', isDefault: true });
+  });
+  await flush();
+  expect(active).toMatchObject({ id: 'first', country: 'NZ', isDefault: true });
 });

@@ -1,3 +1,6 @@
+import { addressCurrencies, isMarket } from '@/shared/utils/address-market';
+import { useCurrencyStore } from '@/app/store/currency-store';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -56,6 +59,7 @@ function validateStep(step: number, data: ReturnType<typeof useOnboardingStore.g
 }
 
 export default function UserInfoPage() {
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { user } = useAuth();
   const { currentStep, data, nextStep, prevStep, reset } = useOnboardingStore();
@@ -97,7 +101,12 @@ export default function UserInfoPage() {
   };
 
   const submitOnboarding = async () => {
-    await apiClient.post('/customer/onboarding/complete', data);
+    const result = await apiClient.post<{ address?: { country: string } }>('/customer/onboarding/complete', data);
+    await queryClient.cancelQueries({ queryKey: ['addresses'] });
+    await queryClient.invalidateQueries({ queryKey: ['addresses'] });
+    if (result?.address && isMarket(result.address.country)) {
+      useCurrencyStore.getState().setCurrency(addressCurrencies[result.address.country]);
+    }
     reset();
     useAuthStore.getState().setOnboardingCompleted(true);
     // Land on a completion moment rather than snapping straight to the home
@@ -108,6 +117,16 @@ export default function UserInfoPage() {
   };
 
   const handleComplete = async () => {
+    const { addressLine1, addressLine2, addressCity, addressState, addressPostalCode, addressLabel, addressCountry } = data;
+    if (addressLine1 || addressLine2 || addressCity || addressState || addressPostalCode || addressLabel) {
+      if (!addressLabel) return toast.error('Choose Home, Office or Other');
+      if (!isMarket(addressCountry) || !addressLine1.trim() || !addressCity || !addressState) {
+        return toast.error('Enter your street, city, state and country');
+      }
+      if (!(addressCountry === 'IN' ? /^\d{6}$/ : /^\d{4}$/).test(addressPostalCode)) {
+        return toast.error(addressCountry === 'IN' ? 'Enter a 6-digit PIN code' : 'Enter a 4-digit postcode');
+      }
+    }
     setIsSubmitting(true);
     try {
       await submitOnboarding();

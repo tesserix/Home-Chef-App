@@ -65,11 +65,4 @@ export function useUpdateProfile() {
   });
 }
 
-export function useAddresses() {
-  return useQuery<AddressListResponse>({
-    queryKey: ['addresses'],
-    queryFn: () =>
-      api.get('/v1/addresses').then((r) => r.data as AddressListResponse),
-    staleTime: 1000 * 60 * 5,
-  });
-}
+export { useAddresses } from './useAddresses';
