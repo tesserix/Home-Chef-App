@@ -213,6 +213,10 @@ run "transactional_mail" {
 }
 
 run "isolated_ocr" {
+  override_data {
+    target = data.aws_ssm_parameter.endpoint
+    values = { value = "prod-postgres.cp20a0gocbpb.ap-south-1.rds.amazonaws.com" }
+  }
   command = plan
   variables {
     ocr_image = "838547582458.dkr.ecr.ap-south-1.amazonaws.com/roamie-production-api@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
