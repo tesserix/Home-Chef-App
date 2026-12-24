@@ -40,6 +40,7 @@ describe('portal analytics', () => {
     await click('Allow analytics');
     await vi.waitFor(() => expect(ph.init).toHaveBeenCalled());
     const { before_send } = ph.init.mock.calls[0]![1] as { before_send: (e: unknown) => { properties: object } };
+    expect(before_send({event:"$exception",properties:{$current_url:"https://x.test/onboarding",email:"private"}})).toBeNull();
     const sent = before_send({ event: '$pageview', properties: { $current_url: 'https://x.test/a?token=SECRET' } });
     expect(sent.properties).toEqual({ $current_url: 'https://x.test/a', environment: 'production', app: 'vendor-web' });
 

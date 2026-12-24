@@ -25,6 +25,7 @@ from tesserix_adk.core import (
 from tesserix_adk.models.providers import OpenAICompatibleProvider
 from tesserix_adk.runtime import AgentRunner
 
+from chef_agent.draft import Choices, Draft, writer
 from chef_agent.gateway import GatewayTransport
 
 LIMIT = 5 * 1024 * 1024
@@ -115,6 +116,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         raise ValueError("Private service credentials and HTTPS gateway required")
     model = os.getenv("FE3DR_GATEWAY_MODEL", "vertex-chat")
     agent = definition(model)
+    editor = writer(model)
     provider = OpenAICompatibleProvider(
         model,
         base_url=base,
@@ -183,5 +185,41 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
                 **run.output.model_dump(),
                 "jpeg": await asyncio.to_thread(correct, image, run.output.fix),
             }
+
+    @app.post("/kitchen")
+    async def draft(request: Request, response: Response):
+        if not secrets.compare_digest(
+            request.headers.get("authorization", "").encode(),
+            f"Bearer {token}".encode(),
+        ):
+            raise HTTPException(401)
+        if slots.locked():
+            raise HTTPException(503)
+        async with slots:
+            data = bytearray()
+            async for chunk in request.stream():
+                if len(data) + len(chunk) > 1024:
+                    raise HTTPException(413)
+                data.extend(chunk)
+            try:
+                choices = Choices.model_validate_json(data)
+            except ValueError:
+                raise HTTPException(422) from None
+            try:
+                async with asyncio.timeout(13):
+                    run = await AgentRunner(provider=provider).run(
+                        editor, choices.prompt(), tenant="fe3dr"
+                    )
+                if run.state.value != "completed" or not isinstance(run.output, Draft):
+                    raise HTTPException(503)
+                if (
+                    choices.vertical in ("kitchen", "bakery", "mixed")
+                    and len(run.output.description.strip()) < 50
+                ):
+                    raise HTTPException(503)
+                response.headers["Cache-Control"] = "no-store"
+                return run.output
+            except (httpx.HTTPError, TimeoutError, ValueError, RuntimeError):
+                raise HTTPException(503) from None
 
     return app

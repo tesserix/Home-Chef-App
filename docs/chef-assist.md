@@ -119,3 +119,26 @@ uvx cfn-lint infra/chef-assist/*.yaml
 ```
 
 Before launch, test ordinary and premium saves, a pre-approval chef, two separate kitchens, an expired licence, a disabled gateway, mobile camera permissions, an interrupted upload, a repeated queue message, a killed worker and a stale session. Confirm no image or personal data appears in logs or search. Evaluate real model quality and cost against representative Indian dishes before changing the default route.
+
+## Onboarding assistance across roles
+
+The mobile release is [#1283](https://github.com/tesserix/Home-Chef-App/pull/1283). The [production API source](https://github.com/tesserix/Home-Chef-App/commit/cff6dcf86accdb8524ff078f9e19bb4744077238) applies the onboarding changes to the previously deployed API baseline. This isolates the unrelated payments and scheduler transition on main. The [gateway change](https://github.com/tesserix/aws-foundation/pull/52) keeps the same Fe3dr machine identity. Coordinate edits to the exact instruction and input vocabulary in both repositories.
+
+| Authenticated POST under /api/v1 | Input sent to the assistant | User control |
+| --- | --- | --- |
+| /chef/onboarding/assist | Cuisine labels plus kitchen, bakery or mixed | Preview, use, edit, undo, clear, save a local draft or continue. Add only specialties the chef confirms. The portal persists normal form edits. |
+| /customer/onboarding/assist | Selected cuisine labels | Add a supported preference with a tap. Dietary restrictions and allergies remain manual. |
+| /driver/onboarding/assist | Vehicle category | See a checklist while entering vehicle details. Never infer licence or registration data. |
+| /admin/onboarding/assist | Supported staff role | Suggest an editable job title. Requires admin access and staff invitation permission. Does not send invitations or change roles. |
+
+Admin onboarding is an invitation flow. There is no self-registration wizard. Mobile step 2 saves accepted specialty tags to the existing specialties field and shows them on the review step. The other vendor steps keep personal details, address, service commitments, identity and compliance evidence, payouts, policies and final submission under manual control. Drafts are in English. Hindi controls are available for the kitchen assistant. Generated content requires human review and does not verify claims.
+
+The API accepts at most 1 KiB of JSON, rejects unexpected fields and checks each route against enumerated choices. No names, addresses, existing text, IDs, documents, financial details or dietary flags belong in this request. The private agent checks the same vocabulary and returns structured text and up to four candidate tags. One request uses at most one model call, 2048 input tokens and 384 output tokens. A shared two-slot semaphore also bounds photo review. No open-ended chat, tools or model-controlled saves are available.
+
+Redis counters span tasks, roles and devices. Each authenticated user gets three attempts per UTC minute and twelve per UTC day. Aggregate limits are sixty per minute and two thousand per day. Rejections return HTTP 429 with Retry-After. A missing counter service returns 503. Upstream failures still consume quota. An unauthenticated request must fail before generation. Manual entry works during outages. These limits cover text suggestions. Photo review retains its independent limiter.
+
+### Privacy and verification
+
+The request logger uses route templates, timestamps, status and latency. It drops raw paths, IPs, correlation IDs and error payloads. The BFF logs a timestamp, route template and status. Request spans are skipped on private onboarding paths and BFF authentication and proxy traffic. Authentication and onboarding diagnostics use static messages. The gateway records operational metadata including the service identity and a random per-request ID. Onboarding screens are excluded from screen analytics. Operational logs are distinct from account records, temporary per-user quota counters, saved drafts and required approval records. This change is prospective and does not erase historical or third-party provider data.
+
+Run Go tests in apps/api and apps/auth-bff, pytest in apps/chef-agent, the four mobile TypeScript and Jest suites and portal Vitest and build. Verify synthetic requests for all four tasks using a scoped gateway client. Inspect only HTTP status, timing and result sizes. Confirm a fourth request is rejected, a second user remains independent, unknown fields never reach the model, and a dismissed result leaves form values unchanged. For iOS use GitHub's production workflow with platform ios, app all and submit enabled. The ios_fallback option selects macos-26 until April 2027. Verify processing in TestFlight. Only vendor is intended for external beta review.

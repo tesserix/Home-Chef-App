@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useOnboardingStore } from '@/app/store/onboarding-store';
 import { Input, Textarea } from '@/shared/components/ui/Input';
 import { Card } from '@/shared/components/ui/Card';
@@ -6,15 +6,35 @@ import { Badge } from '@/shared/components/ui/Badge';
 import { Button } from '@/shared/components/ui/Button';
 import { ChefHat, Plus, X, Check } from 'lucide-react';
 
+import { apiClient } from '@/shared/services/api-client';
+import {
+  uniqueTags,
+  type Draft,
+} from '../../../../../../packages/chef-assist/onboarding';
+
 interface Props {
   errors: Record<string, string>;
 }
 
 const CUISINES = [
-  'South Indian', 'North Indian', 'Bengali', 'Gujarati', 'Rajasthani',
-  'Punjabi', 'Mughlai', 'Kerala', 'Hyderabadi', 'Street Food',
-  'Chinese', 'Continental', 'Maharashtrian', 'Bihari', 'Chettinad',
-  'Awadhi', 'Konkani', 'Andhra',
+  'South Indian',
+  'North Indian',
+  'Bengali',
+  'Gujarati',
+  'Rajasthani',
+  'Punjabi',
+  'Mughlai',
+  'Kerala',
+  'Hyderabadi',
+  'Street Food',
+  'Chinese',
+  'Continental',
+  'Maharashtrian',
+  'Bihari',
+  'Chettinad',
+  'Awadhi',
+  'Konkani',
+  'Andhra',
 ];
 
 const EXPERIENCE_OPTIONS = [
@@ -37,6 +57,51 @@ export function StepKitchenDetails({ errors }: Props) {
   const { data, updateData } = useOnboardingStore();
   const [newSpecialty, setNewSpecialty] = useState('');
 
+  const [draft, setDraft] = useState<Draft>();
+  const [previous, setPrevious] = useState<string>();
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const pending = useRef<AbortController | null>(null);
+  const context = JSON.stringify(data.cuisines);
+  useEffect(() => {
+    setDraft(undefined);
+    setBusy(false);
+    setNotice('');
+    return () => {
+      pending.current?.abort();
+      pending.current = null;
+    };
+  }, [context]);
+  async function suggest() {
+    if (pending.current || !data.cuisines.length) return;
+    const request = new AbortController();
+    pending.current = request;
+    setBusy(true);
+    setNotice('');
+    const timer = setTimeout(() => request.abort(), 20000);
+    try {
+      const result = await apiClient.post<Draft>(
+        '/chef/onboarding/assist',
+        { vertical: 'kitchen', cuisines: data.cuisines },
+        { signal: request.signal },
+      );
+      if (!request.signal.aborted) setDraft(result);
+    } catch (e) {
+      if (pending.current === request)
+        setNotice(
+          (e as { httpStatus?: number }).httpStatus === 429
+            ? 'AI limit reached. Try later or continue manually.'
+            : 'Suggestions unavailable. You can continue manually.',
+        );
+    } finally {
+      clearTimeout(timer);
+      if (pending.current === request) {
+        pending.current = null;
+        setBusy(false);
+      }
+    }
+  }
+
   const toggleCuisine = (cuisine: string) => {
     const updated = data.cuisines.includes(cuisine)
       ? data.cuisines.filter((c) => c !== cuisine)
@@ -53,7 +118,9 @@ export function StepKitchenDetails({ errors }: Props) {
   };
 
   const removeSpecialty = (specialty: string) => {
-    updateData({ specialties: data.specialties.filter((s) => s !== specialty) });
+    updateData({
+      specialties: data.specialties.filter((s) => s !== specialty),
+    });
   };
 
   return (
@@ -61,7 +128,9 @@ export function StepKitchenDetails({ errors }: Props) {
       <Card>
         <div className="flex items-center gap-2">
           <ChefHat className="h-5 w-5 text-muted-foreground" />
-          <h3 className="text-lg font-semibold text-foreground">Kitchen Information</h3>
+          <h3 className="text-lg font-semibold text-foreground">
+            Kitchen Information
+          </h3>
         </div>
         <p className="mt-1 text-sm text-muted-foreground">
           Tell customers about your kitchen and what makes your food special.
@@ -76,7 +145,66 @@ export function StepKitchenDetails({ errors }: Props) {
             error={errors.businessName}
           />
 
+          <div className="space-y-3 rounded-xl bg-muted p-4">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy || !data.cuisines.length}
+              onClick={suggest}
+            >
+              {busy ? 'Drafting…' : draft ? 'Try again' : 'Draft with AI'}
+            </Button>
+            <p className="text-sm text-muted-foreground" role="status">
+              {notice ||
+                (!data.cuisines.length
+                  ? 'Select cuisines below to draft your introduction.'
+                  : 'Only selected cuisines and kitchen type are shared with AI.')}
+            </p>
+            {draft && (
+              <>
+                <p>{draft.description}</p>
+                <div className="flex flex-wrap gap-2">
+                  {draft.description !== data.description && (
+                    <Button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        setPrevious(data.description);
+                        updateData({ description: draft.description });
+                      }}
+                    >
+                      {data.description ? 'Replace description' : 'Use draft'}
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => setDraft(undefined)}
+                  >
+                    Dismiss
+                  </Button>
+                </div>
+                <p className="text-sm">Add only specialties you offer</p>
+                <div className="flex flex-wrap gap-2">
+                  {uniqueTags(draft.tags, data.specialties).map((tag) => (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      key={tag}
+                      onClick={() =>
+                        updateData({ specialties: [...data.specialties, tag] })
+                      }
+                    >
+                      + {tag}
+                    </Button>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
           <Textarea
+            maxLength={500}
             label="Description"
             placeholder="Describe your cooking style, what makes your food special, your signature touch..."
             rows={4}
@@ -86,28 +214,62 @@ export function StepKitchenDetails({ errors }: Props) {
             hint="Min 20 characters. This is shown to customers on your profile."
           />
 
+          {previous !== undefined && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                updateData({ description: previous });
+                setPrevious(undefined);
+              }}
+            >
+              Undo AI draft
+            </Button>
+          )}
+          {!!data.description && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setPrevious(data.description);
+                updateData({ description: '' });
+              }}
+            >
+              Clear
+            </Button>
+          )}
           {/* Kitchen type is implicit: Fe3dr is for individual home chefs only,
               so there is no commercial-kitchen choice to make here. */}
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="onboarding-years-experience" className="mb-1.5 block text-sm font-medium text-foreground">
+              <label
+                htmlFor="onboarding-years-experience"
+                className="mb-1.5 block text-sm font-medium text-foreground"
+              >
                 Years of Cooking Experience
               </label>
               <select
                 id="onboarding-years-experience"
                 value={data.yearsOfExperience}
-                onChange={(e) => updateData({ yearsOfExperience: e.target.value })}
+                onChange={(e) =>
+                  updateData({ yearsOfExperience: e.target.value })
+                }
                 className="w-full rounded-lg border-2 border-input bg-background px-4 py-2.5 text-sm shadow-sm transition-all hover:border-primary/30 focus:border-ring focus:outline-none focus:ring-4 focus:ring-ring/20"
               >
                 <option value="">Select experience</option>
                 {EXPERIENCE_OPTIONS.map((opt) => (
-                  <option key={opt} value={opt}>{opt}</option>
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
                 ))}
               </select>
             </div>
             <div>
-              <label htmlFor="onboarding-meals-per-day" className="mb-1.5 block text-sm font-medium text-foreground">
+              <label
+                htmlFor="onboarding-meals-per-day"
+                className="mb-1.5 block text-sm font-medium text-foreground"
+              >
                 Meals You Can Prepare Daily
               </label>
               <select
@@ -118,7 +280,9 @@ export function StepKitchenDetails({ errors }: Props) {
               >
                 <option value="">Select capacity</option>
                 {MEALS_OPTIONS.map((opt) => (
-                  <option key={opt} value={opt}>{opt}</option>
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
                 ))}
               </select>
             </div>
@@ -128,8 +292,12 @@ export function StepKitchenDetails({ errors }: Props) {
 
       {/* Cuisines */}
       <Card>
-        <h3 className="text-lg font-semibold text-foreground">Cuisines You Specialize In</h3>
-        <p className="mt-1 text-sm text-muted-foreground">Select at least one cuisine type</p>
+        <h3 className="text-lg font-semibold text-foreground">
+          Cuisines You Specialize In
+        </h3>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Select at least one cuisine type
+        </p>
 
         <div className="mt-4 flex flex-wrap gap-2">
           {CUISINES.map((cuisine) => {
@@ -158,14 +326,21 @@ export function StepKitchenDetails({ errors }: Props) {
 
       {/* Specialties */}
       <Card>
-        <h3 className="text-lg font-semibold text-foreground">Signature Dishes & Specialties</h3>
+        <h3 className="text-lg font-semibold text-foreground">
+          Signature Dishes & Specialties
+        </h3>
         <p className="mt-1 text-sm text-muted-foreground">
           Add your best dishes — these appear as tags on your profile (optional)
         </p>
 
         <div className="mt-4 flex flex-wrap gap-2">
           {data.specialties.map((specialty) => (
-            <Badge key={specialty} variant="brand" size="lg" className="gap-1.5">
+            <Badge
+              key={specialty}
+              variant="brand"
+              size="lg"
+              className="gap-1.5"
+            >
               {specialty}
               <button
                 type="button"
@@ -177,7 +352,9 @@ export function StepKitchenDetails({ errors }: Props) {
             </Badge>
           ))}
           {data.specialties.length === 0 && (
-            <p className="text-sm text-muted-foreground">No specialties added yet</p>
+            <p className="text-sm text-muted-foreground">
+              No specialties added yet
+            </p>
           )}
         </div>
 
@@ -208,15 +385,20 @@ export function StepKitchenDetails({ errors }: Props) {
 
       {/* Referral code */}
       <Card>
-        <h3 className="text-lg font-semibold text-foreground">Referred by another chef?</h3>
+        <h3 className="text-lg font-semibold text-foreground">
+          Referred by another chef?
+        </h3>
         <p className="mt-1 text-sm text-muted-foreground">
-          Enter their referral code — you both earn a cash bonus once you complete your first orders (optional)
+          Enter their referral code — you both earn a cash bonus once you
+          complete your first orders (optional)
         </p>
         <div className="mt-4 max-w-xs">
           <Input
             placeholder="e.g. ABCD2345"
             value={data.referralCode ?? ''}
-            onChange={(e) => updateData({ referralCode: e.target.value.toUpperCase() })}
+            onChange={(e) =>
+              updateData({ referralCode: e.target.value.toUpperCase() })
+            }
             error={errors.referralCode}
           />
         </div>
