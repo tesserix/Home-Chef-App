@@ -1,6 +1,6 @@
 import { SignInSummary, useSignInProfile } from '@homechef/mobile-shared/sign-in-profile';
 import { useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
+import { Linking, View, Text, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '../../lib/api';
@@ -133,8 +133,19 @@ export default function ReviewScreen() {
         </View>
 
         <SignInSummary profile={profile} />
+        <View className="flex-row flex-wrap gap-4">
+          {['privacy', 'support'].map((slug) => (
+            <TouchableOpacity key={slug} accessibilityRole="link" className="py-3"
+              onPress={() => Linking.openURL('https://fe3dr.com/' + slug)
+                .catch(() => showAlert('Open in your browser', 'https://fe3dr.com/' + slug))}>
+              <Text className="text-herb underline">{slug === 'privacy' ? 'Privacy Policy' : 'Support'}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
         {/* Terms Checkbox */}
         <TouchableOpacity
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: termsAccepted }}
           onPress={() => setTermsAccepted((prev: boolean) => !prev)}
           className="flex-row items-start gap-3 mb-8"
         >

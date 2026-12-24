@@ -237,21 +237,21 @@ export function MainLayout() {
                   </ul>
                 </div>
 
-                {/* About Us and Help Center were dead links too. The legal
-                    pages below are the only Company routes that exist. */}
                 <div>
                   <h3 className="font-semibold text-ink">Company</h3>
                   <ul className="mt-4 space-y-2 text-sm">
                     <li>
-                      <Link to="/privacy" className="text-ink-muted hover:text-ink">
+                      <a href="/privacy" className="text-ink-muted hover:text-ink">
                         Privacy Policy
-                      </Link>
+                      </a>
                     </li>
                     <li>
-                      <Link to="/terms" className="text-ink-muted hover:text-ink">
+                      <a href="/terms" className="text-ink-muted hover:text-ink">
                         Terms of Service
-                      </Link>
+                      </a>
                     </li>
+                    <li><a href="/account-deletion" className="text-ink-muted hover:text-ink">Delete account</a></li>
+                    <li><a href="/support" className="text-ink-muted hover:text-ink">Support</a></li>
                     <li>
                       <button type="button" onClick={openCookiePreferences} className="text-ink-muted hover:text-ink">
                         Cookie preferences

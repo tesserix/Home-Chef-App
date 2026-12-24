@@ -116,10 +116,7 @@ in every environment. See `apps/api/config/config.go`
 
 ## 2. App Store — Privacy Nutrition Labels
 
-Mirror `ios.privacyManifests.NSPrivacyCollectedDataTypes` in each `app.json`.
-Nothing is used for tracking; `NSPrivacyTracking` is `false` and
-`NSPrivacyTrackingDomains` is empty in both apps, so **do not** enable App
-Tracking Transparency — there is no tracking SDK to justify it.
+Verify the submitted binary and service configuration against the inventory below. Check each SDK and its actual purposes before certifying tracking or sharing.
 
 ### Customer
 
@@ -135,9 +132,7 @@ Tracking Transparency — there is no tracking SDK to justify it.
 | Photos or videos | Yes | No | App Functionality | Photo attached to an order-issue report |
 | Device ID | Yes | No | App Functionality | Push notification token |
 
-Precise location is **not** collected. The app has no `expo-location`
-dependency and `DeliveryMap` sets `showsUserLocation={false}`; delivery
-addresses are entered, not sensed.
+Optional foreground location can populate a saved delivery address. Include precise coordinates when transmitted. Review chat, reviews and other customer content.
 
 ### Vendor
 
@@ -150,10 +145,7 @@ Everything above minus purchase history and payment info, plus:
 | Sensitive info | Yes | No | App Functionality | FSSAI licence, PAN, identity documents |
 | Photos or videos | Yes | No | App Functionality | Dish photos, document uploads |
 
-Neither app collects crash or performance data — no analytics or crash SDK is
-installed (only `@react-native-firebase/app` and `/auth`).
-
----
+Customer, Vendor and Admin use PostHog for account-linked product interactions. Include analytics and relevant identifiers when enabled. Delivery uses background location during active deliveries. Review each app separately.
 
 ## 3. Google Play — Data Safety
 
@@ -162,9 +154,7 @@ Same inventory as above, in Play's vocabulary.
 - **Is data encrypted in transit?** Yes — TLS everywhere.
 - **Can users request data deletion?** Yes — in-app *and* at
   <https://fe3dr.com/account-deletion>. Play requires both.
-- **Data shared with third parties:** Cashfree (payment info, to process
-  payment) and the 3PL delivery provider (name, phone, delivery address, to
-  perform delivery). Everything else is collected, not shared.
+- Review payment, delivery, analytics and document processors against Play’s service provider exceptions and the current contracts.
 - **Ads:** none. `com.google.android.gms.permission.AD_ID` is explicitly listed
   under `blockedPermissions` in both apps, so declare **no** advertising ID.
 
@@ -174,7 +164,7 @@ Same inventory as above, in Play's vocabulary.
 |---|---|---|
 | `POST_NOTIFICATIONS` | both | Order status updates |
 | `USE_BIOMETRIC` / `USE_FINGERPRINT` | both | Optional biometric unlock |
-| `ACCESS_COARSE_LOCATION` / `ACCESS_FINE_LOCATION` | vendor | One-time kitchen-address autofill in onboarding, foreground only |
+| `ACCESS_COARSE_LOCATION` / `ACCESS_FINE_LOCATION` | both | Optional delivery or kitchen address autofill, foreground only |
 | `READ_EXTERNAL_STORAGE` / `RECORD_AUDIO` | both | Added transitively by `expo-image-picker`; not used directly |
 
 Neither app requests background location, and neither declares a foreground
@@ -194,7 +184,7 @@ Behaviour, which the privacy policy must keep matching
 (`apps/api/services/account_lifecycle.go`):
 
 - Sign-in is destroyed immediately and the profile leaves the marketplace.
-- Data is retained **180 days** (`RestoreWindow`) so the account can be
+- Data is retained **90 days** (`RestoreWindow`) so the account can be
   restored, then permanently erased by the purge sweeper.
 - The Identity Platform credential is torn down, and the **Sign in with Apple
   grant is revoked**.

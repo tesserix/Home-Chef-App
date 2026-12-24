@@ -50,7 +50,7 @@ export default function DataPrivacyScreen() {
   const blocked = blockers.length > 0;
   // Fallback mirrors services.RestoreWindow — the API's retentionDays is the
   // source of truth; this only covers the moment before eligibility loads.
-  const retentionDays = eligibility.data?.retentionDays ?? 360;
+  const retentionDays = eligibility.data?.retentionDays ?? 90;
   const canDelete =
     !blocked &&
     confirmEmail.trim().toLowerCase() === email.trim().toLowerCase() &&
@@ -106,7 +106,7 @@ export default function DataPrivacyScreen() {
   function handleDelete() {
     showAlert(
       'Delete account',
-      `Your account is removed straight away and your sign-in stops working. If you change your mind, signing up again with this email within ${retentionDays} days restores your history — after that everything is erased for good. Continue?`,
+      `Your account is removed straight away and your sign-in stops working. If you change your mind, signing up again with this email within ${retentionDays} days restores your history — after that, personal records are scheduled for deletion, subject to legal retention requirements. Continue?`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -262,7 +262,7 @@ export default function DataPrivacyScreen() {
           <Text className="text-sm text-charcoal-soft mt-1">
             To confirm, type your email{email ? ` (${email})` : ''} below. Your sign-in stops
             working immediately. Sign up again with this email within {retentionDays} days to
-            restore your history — after that it is erased permanently.
+            restore your history — after that, personal records are scheduled for deletion. Required financial records may be retained.
           </Text>
           <TextInput
             className="mt-3 text-base text-charcoal bg-transparent border border-hairline rounded-lg px-3 min-h-[48px]"

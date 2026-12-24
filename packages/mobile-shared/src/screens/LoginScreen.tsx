@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   AccessibilityInfo,
+  Alert,
+  Linking,
   Animated,
   Platform,
   Easing,
@@ -460,6 +462,26 @@ export function LoginScreen({
           ) : null}
         </View>
 
+        <View style={styles.helpLinks}>
+          {[
+            ["Privacy Policy", "privacy"],
+            ["Support", "support"],
+            ["Delete account", "account-deletion"],
+          ].map(([label, slug]) => (
+            <Pressable
+              key={slug}
+              accessibilityRole="link"
+              onPress={() => {
+                const url = "https://fe3dr.com/" + slug;
+                Linking.openURL(url).catch(() => Alert.alert("Open in your browser", url));
+              }}
+              style={styles.helpLink}
+            >
+              <Text style={styles.signupCTA}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
+
         {/* Operator attribution. Sits on the sign-in screen because that is the
           first place a person decides whether to trust the app with money, and
           because the name on their bank statement will be Zivana's, not the
@@ -541,6 +563,8 @@ const styles = StyleSheet.create({
   topGap: { height: theme.spacing[6] },
   bottomGap: { height: theme.spacing[8] },
 
+  helpLinks: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center" },
+  helpLink: { minHeight: 44, justifyContent: "center", paddingHorizontal: 8 },
   operatorLine: {
     marginTop: theme.spacing[6],
     textAlign: "center",

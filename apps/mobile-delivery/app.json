@@ -18,7 +18,7 @@
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSFaceIDUsageDescription": "Use Face ID to log in quickly",
-        "NSCameraUsageDescription": "Used to take photos",
+        "NSCameraUsageDescription": "Fe3dr Delivery uses your camera to photograph your driver documents and delivery evidence.",
         "NSLocationWhenInUseUsageDescription": "Fe3dr Delivery needs your location to show your position on the delivery map.",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "Fe3dr Delivery tracks your location in the background to keep customers updated on their delivery status.",
         "UIBackgroundModes": [

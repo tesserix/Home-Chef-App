@@ -137,7 +137,7 @@ export default function DataPrivacyPage() {
           </h1>
           <p className="mt-3 text-muted-foreground">
             {deleted
-              ? 'You can come back any time — sign up again with the same email within 180 days and your history comes with you.'
+              ? 'To request recovery, sign up again with the same email within 90 days and your history comes with you.'
               : 'Everything is safe and waiting for you — your orders, saved addresses and wallet balance are exactly as you left them. Turn it back on whenever you like; it takes effect straight away.'}
           </p>
           {!deleted && (
@@ -222,7 +222,7 @@ export default function DataPrivacyPage() {
           <>
             <p className="mt-2 text-sm text-muted-foreground">
               Your sign-in stops working straight away. We keep your data for{' '}
-              {eligibility.data?.retentionDays ?? 180} days in case you change
+              {eligibility.data?.retentionDays ?? 90} days in case you change
               your mind, then erase it permanently.
             </p>
             <label

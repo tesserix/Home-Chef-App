@@ -33,15 +33,13 @@ import (
 // sweeper erases it. The privacy policy and both stores' Data Safety forms
 // quote this figure — change them together.
 //
-// 360 days: a returning customer is common enough in food delivery (someone
-// leaves a city for a year and comes back) that a shorter window threw away
-// history people wanted back. Everything the account owns is retained for the
-// window and then erased — see the purge cascades in account_cascades.go.
+// Existing requests keep the purge_after timestamp set at deletion.
+// New requests use the published 90-day recovery period.
 //
 // Financial records are the exception and outlive this window: they are archived
 // PII-free (ArchiveAccountFinancials) because CGST Act §36 requires invoice
 // retention for 72 months, which no account-deletion request can shorten.
-const RestoreWindow = 360 * 24 * time.Hour
+const RestoreWindow = 90 * 24 * time.Hour
 
 // ErrBlocked is returned by RequestDeletion when preconditions are unmet. The
 // handler turns it into a 409 carrying the blockers.

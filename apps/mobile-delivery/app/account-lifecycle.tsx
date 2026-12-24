@@ -42,7 +42,7 @@ export default function AccountLifecycleScreen() {
   const email = user?.email ?? '';
   const blockers = eligibility.data?.blockers ?? [];
   const blocked = blockers.length > 0;
-  const retentionDays = eligibility.data?.retentionDays ?? 180;
+  const retentionDays = eligibility.data?.retentionDays ?? 90;
   const canDelete =
     !blocked &&
     email.length > 0 &&
@@ -95,7 +95,7 @@ export default function AccountLifecycleScreen() {
   function handleDelete() {
     showAlert(
       'Delete account',
-      `Your account is removed straight away and your sign-in stops working. If you sign up again with this email within ${retentionDays} days your history comes back — but you will need to be verified again and re-upload your documents. After ${retentionDays} days everything is erased for good.`,
+      `Your account is removed straight away and your sign-in stops working. If you sign up again with this email within ${retentionDays} days your history comes back — but you will need to be verified again and re-upload your documents. After ${retentionDays} days personal records are scheduled for deletion, subject to legal retention requirements.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
