@@ -196,7 +196,7 @@ export default function ReviewScreen() {
       void queryClient.invalidateQueries({ queryKey: ['chef', 'market'] });
       void queryClient.invalidateQueries({ queryKey: ['chef', 'profile'] });
       store.reset();
-      router.replace('/(onboarding)/pending');
+      router.replace('/(tabs)');
     } catch (error: unknown) {
       const serverError =
         (error as { response?: { data?: { error?: string } } } | null)?.response?.data?.error;

@@ -564,6 +564,7 @@ func (h *UploadHandler) GetOnboardingStatus(c *gin.Context) {
 		"completed":      completed,
 		"step":           step,
 		"chefId":         chef.ID,
+		"review":         services.KitchenWindow(latestApproval, time.Now()),
 		"approvalStatus": approvalStatus,
 		"adminNotes":     approvalNotes,
 		"docsComplete":   docsComplete,

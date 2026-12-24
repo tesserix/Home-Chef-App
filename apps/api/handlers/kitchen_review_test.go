@@ -13,6 +13,9 @@ import (
 
 func TestKitchenCheckpoints(t *testing.T) {
 	db, user, chef := setupRemindDB(t)
+	require.NoError(t, db.Exec("ALTER TABLE users ADD COLUMN deleted_at datetime").Error)
+	require.NoError(t, db.Exec("ALTER TABLE notifications ADD COLUMN data text").Error)
+	require.NoError(t, db.Exec("ALTER TABLE notifications ADD COLUMN read_at datetime").Error)
 	id := seedApproval(t, db, chef, "pending", time.Hour, 0, -1)
 	require.NoError(t, db.Exec("UPDATE approval_requests SET type=?, submitted_by_id=? WHERE id=?", models.ApprovalKitchenOnboarding, user, id).Error)
 	require.NoError(t, db.Exec("INSERT INTO users (id,role) VALUES (?,?)", uuid.New(), models.RoleAdmin).Error)

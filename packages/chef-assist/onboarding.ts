@@ -39,3 +39,10 @@ export function validDraft(value: Draft | undefined, kitchen: boolean): value is
     value.description.trim().length >= (kitchen ? 50 : 20) &&
     Array.isArray(value.tags) && value.tags.every((tag) => typeof tag === 'string');
 }
+
+export type ReviewWindow = {
+  submitted: string;
+  next?: string;
+  canRemind: boolean;
+  stage: number;
+};

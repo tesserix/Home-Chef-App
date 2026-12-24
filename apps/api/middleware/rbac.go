@@ -304,7 +304,37 @@ func RequireAdmin() gin.HandlerFunc {
 
 // RequireChef is a shorthand for RequireRole(RoleChef)
 func RequireChef() gin.HandlerFunc {
-	return RequireRole(models.RoleChef, models.RoleAdmin)
+	return func(c *gin.Context) {
+		role, ok := GetUserRole(c)
+		if !ok || role != models.RoleChef {
+			RequireRole(models.RoleAdmin)(c)
+			return
+		}
+		RequireVerifiedKitchen()(c)
+	}
+}
+
+// A business identity and a role are issued before the admin decision.
+func RequireVerifiedKitchen() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		id, ok := GetUserID(c)
+		if !ok {
+			c.AbortWithStatus(http.StatusUnauthorized)
+			return
+		}
+		var count int64
+		err := database.DB.WithContext(c.Request.Context()).Model(&models.ChefProfile{}).
+			Where("user_id = ? AND is_verified = ?", id, true).Count(&count).Error
+		if err != nil {
+			c.AbortWithStatus(http.StatusServiceUnavailable)
+			return
+		}
+		if count != 1 {
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "Kitchen approval required"})
+			return
+		}
+		c.Next()
+	}
 }
 
 // RequireDelivery is a shorthand for RequireRole(RoleDelivery)

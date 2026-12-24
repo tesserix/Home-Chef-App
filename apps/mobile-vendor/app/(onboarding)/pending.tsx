@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -20,7 +20,7 @@ import { useQuery } from '@tanstack/react-query';
 import { theme } from '@homechef/mobile-shared/theme';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth-store';
-import { FssaiOfferCard } from '../../components/vendor/FssaiOfferCard';
+import type { ReviewWindow } from '../../../../packages/chef-assist/onboarding';
 
 interface OnboardingStatusResponse {
   status:
@@ -30,6 +30,7 @@ interface OnboardingStatusResponse {
     | 'submitted'
     | 'verified'
     | 'rejected';
+  review?: ReviewWindow | null;
   completed: boolean;
   step: number;
   chefId: string | null;
@@ -85,9 +86,28 @@ export default function PendingScreen() {
     refetchIntervalInBackground: false,
   });
 
+  const review = data?.data?.review;
+  const [sending, setSending] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [sentStage, setSentStage] = useState<number>();
+  const hindi = useTranslation().i18n.language.startsWith('hi');
+  async function remind() {
+    if (!review?.canRemind || sending || sentStage === review.stage) return;
+    setSending(true);
+    try {
+      await api.post('/chef/onboarding/remind', {});
+      setSentStage(review.stage);
+      setNotice(hindi ? 'समीक्षा टीम को सूचना भेजी गई।' : 'Reminder sent to the review team.');
+    } catch {
+      setNotice(hindi ? 'स्थिति फिर से देखें।' : 'Could not send. Please check the latest status.');
+    } finally {
+      setSending(false);
+      void refetch();
+    }
+  }
   const status = data?.data?.status;
   const rejectionReason = data?.data?.profile?.rejectionReason;
-  const submittedAt = formatSubmitted(data?.data?.profile?.submittedAt);
+  const submittedAt = formatSubmitted(review?.submitted ?? data?.data?.profile?.submittedAt);
   const isRejected = status === 'rejected';
 
   useEffect(() => {
@@ -214,7 +234,7 @@ export default function PendingScreen() {
               <TimelineStep
                 state="done"
                 label={t('onboarding.submitted')}
-                meta={relativeFrom(data?.data?.profile?.submittedAt, t) ?? ''}
+                meta={relativeFrom(review?.submitted ?? data?.data?.profile?.submittedAt, t) ?? ''}
               />
               <TimelineConnector active />
               <TimelineStep
@@ -238,10 +258,21 @@ export default function PendingScreen() {
               <UnlockItem text={t('onboarding.unlockPayouts')} />
             </View>
 
-            {/* Optional while they wait: a chef without a licence can start
-                the FSSAI request now rather than discovering later that their
-                kitchen cannot open without one. Hides itself if not relevant. */}
-            <FssaiOfferCard />
+            {review && (
+              <View style={styles.infoBlock}>
+                <Text style={styles.body}>{hindi
+                  ? 'टीम को आवेदन के 8, 12, 18 और 28 घंटे बाद याद दिलाया जाता है।'
+                  : 'We remind the team automatically at 8, 12, 18 and 28 hours. You can follow up once at each stage.'}</Text>
+                {review.canRemind && sentStage !== review.stage ? (
+                  <Pressable accessibilityRole="button" disabled={sending} onPress={remind} style={styles.primaryBtn}>
+                    <Text style={styles.primaryBtnLabel}>{sending ? '…' : hindi ? 'टीम को याद दिलाएँ' : 'Remind team'}</Text>
+                  </Pressable>
+                ) : review.next ? (
+                  <Text style={styles.infoVal}>{hindi ? 'अगला रिमाइंडर ' : 'Next reminder '}{new Date(review.next).toLocaleString()}</Text>
+                ) : null}
+                {!!notice && <Text accessibilityLiveRegion="polite" style={styles.body}>{notice}</Text>}
+              </View>
+            )}
 
             {/* Manual refresh button. Pull-to-refresh still works, but a
                 visible CTA is the discoverable affordance — and it gives

@@ -115,6 +115,9 @@ func runReminderSweep(ctx context.Context) {
 		}
 	}()
 	now := time.Now()
+	if err := SweepKitchenReviews(database.DB.WithContext(ctx), now); err != nil {
+		log.Print("kitchen review reminder sweep failed")
+	}
 	sweepConfirmReminders(ctx, database.DB, now)
 	sweepPickupReminders(ctx, database.DB, now)
 	sweepSupportQueue(ctx, database.DB, now)
