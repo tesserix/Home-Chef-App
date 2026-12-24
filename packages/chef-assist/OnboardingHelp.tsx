@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, Keyboard } from 'react-native';
-import { choices, uniqueTags, type Context, type Draft } from './onboarding';
+import { choices, kitchenStarter, validDraft, uniqueTags, type Context, type Draft } from './onboarding';
 
 type Props = {
   input: Context;
@@ -53,6 +53,7 @@ export function OnboardingHelp({
   const [busy, setBusy] = useState(false);
   const pending = useRef<AbortController | null>(null);
   const context = JSON.stringify(choices(input));
+  const kitchen = ['kitchen', 'bakery', 'mixed'].includes(input.vertical);
   const empty = !input.option && !input.cuisines?.length;
   useEffect(() => {
     setDraft(undefined);
@@ -64,19 +65,33 @@ export function OnboardingHelp({
     };
   }, [context]);
   async function ask() {
-    if (pending.current || empty) return;
+    if (pending.current) return;
     Keyboard.dismiss();
+    if (empty) {
+      setNotice(hindi ? 'ऊपर व्यंजन शैली चुनें और फिर कोशिश करें।' : 'Select a cuisine above, then tap Draft with AI again.');
+      return;
+    }
     const controller = new AbortController();
     pending.current = controller;
     setBusy(true);
-    setNotice('');
+    setDraft(undefined);
+    setNotice(kitchen ? (hindi ? 'परिचय तैयार हो रहा है…' : 'Drafting your introduction…') : '');
     try {
       const result = await request(choices(input), controller.signal);
-      if (!controller.signal.aborted) setDraft(result);
+      if (controller.signal.aborted) return;
+      if (!validDraft(result, kitchen)) throw new Error('Invalid suggestion');
+      setNotice('');
+      setDraft(result);
     } catch (e) {
       if (controller.signal.aborted) return;
       const limited =
         (e as { response?: { status: number } })?.response?.status === 429;
+      if (kitchen) {
+        setDraft(kitchenStarter(input.cuisines ?? [], hindi));
+        setNotice(hindi ? 'AI उपलब्ध नहीं है। यह एक सामान्य नमूना है।' :
+          (limited ? 'AI limit reached. ' : 'AI unavailable. ') + 'Here’s a basic template you can edit.');
+        return;
+      }
       setNotice(
         limited
           ? hindi
@@ -109,7 +124,7 @@ export function OnboardingHelp({
                   : 'Try again'
                 : label
           }
-          disabled={busy || empty}
+          disabled={busy || (empty && !kitchen)}
           onPress={ask}
         />
         {draft && (
@@ -125,7 +140,7 @@ export function OnboardingHelp({
           />
         )}
       </View>
-      {empty ? (
+      {notice ? null : empty ? (
         <Text style={styles.hint}>
           {hindi
             ? 'पहले कोई व्यंजन शैली चुनें।'

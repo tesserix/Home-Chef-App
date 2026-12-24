@@ -8,6 +8,8 @@ import { ChefHat, Plus, X, Check } from 'lucide-react';
 
 import { apiClient } from '@/shared/services/api-client';
 import {
+  kitchenStarter,
+  validDraft,
   uniqueTags,
   type Draft,
 } from '../../../../../../packages/chef-assist/onboarding';
@@ -62,6 +64,7 @@ export function StepKitchenDetails({ errors }: Props) {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const pending = useRef<AbortController | null>(null);
+  const firstCuisine = useRef<HTMLButtonElement>(null);
   const context = JSON.stringify(data.cuisines);
   useEffect(() => {
     setDraft(undefined);
@@ -73,11 +76,17 @@ export function StepKitchenDetails({ errors }: Props) {
     };
   }, [context]);
   async function suggest() {
-    if (pending.current || !data.cuisines.length) return;
+    if (pending.current) return;
+    if (!data.cuisines.length) {
+      setNotice('Choose a cuisine, then tap Draft with AI again.');
+      firstCuisine.current?.focus();
+      return;
+    }
     const request = new AbortController();
     pending.current = request;
     setBusy(true);
-    setNotice('');
+    setDraft(undefined);
+    setNotice('Drafting your introduction…');
     const timer = setTimeout(() => request.abort(), 20000);
     try {
       const result = await apiClient.post<Draft>(
@@ -85,13 +94,16 @@ export function StepKitchenDetails({ errors }: Props) {
         { vertical: 'kitchen', cuisines: data.cuisines },
         { signal: request.signal },
       );
-      if (!request.signal.aborted) setDraft(result);
+      if (request.signal.aborted || !validDraft(result, true)) throw new Error('No draft');
+      setNotice('');
+      setDraft(result);
     } catch (e) {
-      if (pending.current === request)
-        setNotice(
+      if (pending.current !== request) return;
+      setDraft(kitchenStarter(data.cuisines));
+      setNotice(
           (e as { httpStatus?: number }).httpStatus === 429
-            ? 'AI limit reached. Try later or continue manually.'
-            : 'Suggestions unavailable. You can continue manually.',
+            ? 'AI limit reached. Here’s a basic template you can edit.'
+            : 'AI unavailable. Here’s a basic template you can edit.',
         );
     } finally {
       clearTimeout(timer);
@@ -149,7 +161,7 @@ export function StepKitchenDetails({ errors }: Props) {
             <Button
               type="button"
               variant="outline"
-              disabled={busy || !data.cuisines.length}
+              disabled={busy}
               onClick={suggest}
             >
               {busy ? 'Drafting…' : draft ? 'Try again' : 'Draft with AI'}
@@ -304,6 +316,8 @@ export function StepKitchenDetails({ errors }: Props) {
             const isSelected = data.cuisines.includes(cuisine);
             return (
               <button
+                ref={cuisine === CUISINES[0] ? firstCuisine : undefined}
+                aria-pressed={isSelected}
                 key={cuisine}
                 type="button"
                 onClick={() => toggleCuisine(cuisine)}

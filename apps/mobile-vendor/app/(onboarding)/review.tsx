@@ -1,3 +1,4 @@
+import { leaveTo } from '../../lib/navigation';
 // apps/mobile-vendor/app/(onboarding)/review.tsx
 // Step 6/6 — Review submitted info + Submit Application.
 // StyleSheet only — no NativeWind className.
@@ -230,6 +231,10 @@ export default function ReviewScreen() {
   return (
     <OnboardingScaffold
       onCancel={cancelOnboarding}
+      onBack={() => {
+        store.setStep(6);
+        leaveTo(router, '/(onboarding)/payout');
+      }}
       step={7}
       total={7}
       stepName={t('onboarding.stepReview')}

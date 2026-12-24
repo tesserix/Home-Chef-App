@@ -226,7 +226,11 @@ export default function OnboardingPage() {
       {/* Header */}
       <header className="sticky top-0 z-40 border-b bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/60">
         <div className="mx-auto flex h-16 max-w-4xl items-center gap-3 px-4">
-          <ChefHat className="h-7 w-7 text-primary" />
+          {currentStep > 0 || showReview ? (
+            <button type="button" onClick={handleBack} className="flex items-center gap-1 py-3 text-sm font-medium">
+              <ArrowLeft className="h-4 w-4" /> Back
+            </button>
+          ) : <ChefHat className="h-7 w-7 text-primary" />}
           <div>
             <h1 className="text-lg font-medium text-foreground">Set Up Your Kitchen</h1>
             <p className="text-xs text-muted-foreground">

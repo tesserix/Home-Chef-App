@@ -1,3 +1,4 @@
+import { leaveTo } from '../../lib/navigation';
 // apps/mobile-vendor/app/(onboarding)/payout.tsx
 // Step 6/7 — where the chef's money goes (#739).
 //
@@ -169,7 +170,10 @@ export default function PayoutStep() {
           setStep(7);
           router.push('/(onboarding)/review');
         }}
-        onBack={() => router.back()}
+        onBack={() => {
+        setStep(5);
+        leaveTo(router, '/(onboarding)/policies');
+      }}
         scrollRef={scrollRef}
       >
         <View style={styles.deferCard}>
@@ -195,7 +199,10 @@ export default function PayoutStep() {
       primaryLabel={untouched ? 'Skip for now' : 'Save and continue'}
       onPrimary={onNext}
       primaryLoading={save.isPending}
-      onBack={() => router.back()}
+      onBack={() => {
+        setStep(5);
+        leaveTo(router, '/(onboarding)/policies');
+      }}
       scrollRef={scrollRef}
     >
       {untouched ? (

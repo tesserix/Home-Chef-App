@@ -22,3 +22,20 @@ export function uniqueTags(
     return true;
   });
 }
+
+// Local, clearly labelled starting text. Never infer dishes or dietary claims.
+export function kitchenStarter(cuisines: string[], hindi = false): Draft {
+  const styles = cuisines.filter((c) => c !== 'Other').slice(0, 4).join(', ');
+  return {
+    description: hindi
+      ? 'मेरी रसोई में आपका स्वागत है। ' + (styles ? 'यहाँ आपको ' + styles + ' के व्यंजन मिलेंगे। ' : '') + 'आज के मेन्यू से अपना पसंदीदा खाना चुनें।'
+      : 'Welcome to my home kitchen. ' + (styles ? 'I offer ' + styles + ' food. ' : '') + 'Take a look at my menu and choose a dish for your next meal.',
+    tags: [],
+  };
+}
+
+export function validDraft(value: Draft | undefined, kitchen: boolean): value is Draft {
+  return typeof value?.description === 'string' &&
+    value.description.trim().length >= (kitchen ? 50 : 20) &&
+    Array.isArray(value.tags) && value.tags.every((tag) => typeof tag === 'string');
+}
