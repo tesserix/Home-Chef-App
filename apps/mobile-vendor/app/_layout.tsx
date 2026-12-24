@@ -256,7 +256,6 @@ function AppNavigator() {
   const {
     data: onboardingStatus,
     isLoading: onboardingLoading,
-    isError: onboardingError,
   } = useQuery({
     queryKey: ['chef', 'onboarding', 'status'],
     queryFn: () => api.get<OnboardingStatusResponse>('/chef/onboarding/status'),
@@ -445,7 +444,7 @@ function AppNavigator() {
     if (onboardingLoading) return 'resolving';
     // Query errored (most often: token expired → 401). Drop to login
     // instead of holding the splash forever.
-    if (onboardingError || !onboardingStatus) return 'unauth';
+    if (!onboardingStatus) return 'unauth';
     return `auth:${onboardingStatus.data.status}`;
   })();
 
@@ -454,7 +453,7 @@ function AppNavigator() {
   //
   // Status → screen rules:
   // - verified                            → tabs
-  // - pending_review / submitted          → /pending (real "under review")
+  // - pending_review / submitted          → signed-in review home
   // - not_started / in_progress / rejected
   //   / info_requested                    → wizard, resuming at the
   //                                         next incomplete step.
@@ -470,12 +469,7 @@ function AppNavigator() {
     const { status, step } = onboardingStatus.data;
     if (status === 'verified') return '/(tabs)';
     if (status === 'pending_review' || status === 'submitted') {
-      // Under review: the chef lands on the tabs so they can build their
-      // kitchen, menus and settings while waiting. They cannot OPEN (the API's
-      // verification gate blocks accepting_orders) and customers cannot see
-      // them (listings filter is_verified). The dashboard banner carries the
-      // review status + the 30-day documents countdown; /pending stays
-      // reachable for the full status view.
+      // The tab root renders review status until verification.
       return '/(tabs)';
     }
     return wizardPathForStep(step);
@@ -571,13 +565,10 @@ function AppNavigator() {
     if (!expectedPath) return;
     const target = normalize(expectedPath);
     const here = normalize(pathname || '');
-    const matched = target === '/'
+    const matched = underReview ? here === '/' : target === '/'
       ? !here.startsWith('/login') &&
         !here.startsWith('/personal-info') &&
-        // Under review the pending screen is a legitimate detail view the
-        // chef may open from the dashboard banner; for a verified chef it is
-        // stale chrome and still bounces to tabs.
-        (underReview || !here.startsWith('/pending'))
+        !here.startsWith('/pending')
       : target === '/login'
         ? AUTH_SCREENS.includes(here) // unauth: any auth screen (register) is on track
         : ONBOARDING_STEPS.includes(target) && ONBOARDING_STEPS.includes(here)

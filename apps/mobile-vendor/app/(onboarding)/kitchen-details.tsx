@@ -1,3 +1,4 @@
+import { leaveTo } from '../../lib/navigation';
 import { OnboardingHelp } from '../../../../packages/chef-assist/OnboardingHelp';
 import type { Draft } from '../../../../packages/chef-assist/onboarding';
 // apps/mobile-vendor/app/(onboarding)/kitchen-details.tsx
@@ -93,6 +94,7 @@ export default function KitchenDetailsScreen() {
   const {
     control,
     handleSubmit,
+    getValues,
     watch,
     setValue,
     formState: { errors },
@@ -326,6 +328,11 @@ export default function KitchenDetailsScreen() {
   return (
     <OnboardingScaffold
       onCancel={cancelOnboarding}
+      onBack={() => {
+        updateKitchenDetails(getValues());
+        setStep(1);
+        leaveTo(router, '/(onboarding)/personal-info');
+      }}
       step={2}
       total={7}
       stepName={t('onboarding.stepKitchen')}

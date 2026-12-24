@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useNavigate, useLocation } from 'react-router';
+import { ReviewHome } from './ReviewHome';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../store/auth-store';
 import type { SessionUser } from '@/shared/types/auth';
@@ -175,6 +176,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // the header on every page.
     queryClient.clear();
     setOnboardingChecked(false);
+    setOnboardingStatus('');
     setNeedsOnboarding(false);
     // Clear onboarding form data to prevent cross-user contamination
     import('@/app/store/onboarding-store').then(({ useOnboardingStore }) => {
@@ -196,7 +198,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     logout,
   };
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  if (isAuthenticated && !isLoading && !onboardingChecked) {
+    return <main role="status" className="p-6">Checking your application…</main>;
+  }
+  const reviewing = isAuthenticated && ['pending_review', 'submitted'].includes(onboardingStatus);
+  return (
+    <AuthContext.Provider value={value}>
+      {reviewing ? <ReviewHome logout={logout} /> : children}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth() {

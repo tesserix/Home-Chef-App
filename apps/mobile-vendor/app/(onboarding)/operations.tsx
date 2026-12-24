@@ -1,3 +1,4 @@
+import { leaveTo } from '../../lib/navigation';
 // apps/mobile-vendor/app/(onboarding)/operations.tsx
 // Step 3/6 — Operating hours per day, prep time, service radius.
 // StyleSheet only — no NativeWind className.
@@ -126,6 +127,15 @@ export default function OperationsScreen() {
   return (
     <OnboardingScaffold
       onCancel={cancelOnboarding}
+      onBack={() => {
+        updateOperations({
+          operatingHours: hours, prepTime, offersPickup, offersSelfDelivery,
+          serviceRadius: Number(serviceRadius) || operations.serviceRadius,
+          selfDeliveryTiers: tiersFromRows(tierRows),
+        });
+        setStep(2);
+        leaveTo(router, '/(onboarding)/kitchen-details');
+      }}
       step={3}
       total={7}
       stepName={t('onboarding.stepOperations')}

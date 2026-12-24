@@ -1,3 +1,4 @@
+import { leaveTo } from '../../lib/navigation';
 // apps/mobile-vendor/app/(onboarding)/review.tsx
 // Step 6/6 — Review submitted info + Submit Application.
 // StyleSheet only — no NativeWind className.
@@ -195,7 +196,7 @@ export default function ReviewScreen() {
       void queryClient.invalidateQueries({ queryKey: ['chef', 'market'] });
       void queryClient.invalidateQueries({ queryKey: ['chef', 'profile'] });
       store.reset();
-      router.replace('/(onboarding)/pending');
+      router.replace('/(tabs)');
     } catch (error: unknown) {
       const serverError =
         (error as { response?: { data?: { error?: string } } } | null)?.response?.data?.error;
@@ -230,6 +231,10 @@ export default function ReviewScreen() {
   return (
     <OnboardingScaffold
       onCancel={cancelOnboarding}
+      onBack={() => {
+        store.setStep(6);
+        leaveTo(router, '/(onboarding)/payout');
+      }}
       step={7}
       total={7}
       stepName={t('onboarding.stepReview')}
@@ -345,8 +350,8 @@ export default function ReviewScreen() {
             payout.configured
               ? payout.summary
               : market.payoutRail === 'stripe'
-                ? `Stripe (${market.currency}) — connect from More → Payout after submitting`
-                : 'Skipped — payouts stay on hold until bank details are added'
+                ? `Stripe (${market.currency}) — connect from More → Payout after approval`
+                : 'Add bank details in More → Payout after approval'
           }
           isLast
         />

@@ -1,3 +1,4 @@
+import { leaveTo } from '../../lib/navigation';
 // apps/mobile-vendor/app/(onboarding)/documents.tsx
 // Step 4/6 — Upload ID proof + FSSAI license.
 // StyleSheet only — no NativeWind className.
@@ -589,6 +590,10 @@ export default function DocumentsScreen() {
   return (
     <OnboardingScaffold
       onCancel={cancelOnboarding}
+      onBack={() => {
+        setStep(3);
+        leaveTo(router, '/(onboarding)/operations');
+      }}
       step={4}
       total={7}
       stepName={t('onboarding.stepDocuments')}

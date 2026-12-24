@@ -1,3 +1,4 @@
+import { leaveTo } from '../../lib/navigation';
 // apps/mobile-vendor/app/(onboarding)/policies.tsx
 // Step 5/6 — Terms checkbox + cancellation policy radio.
 // StyleSheet only — no NativeWind className.
@@ -69,6 +70,11 @@ export default function PoliciesScreen() {
   return (
     <OnboardingScaffold
       onCancel={cancelOnboarding}
+      onBack={() => {
+        updatePolicies({ acceptedTerms, cancellationPolicy });
+        setStep(4);
+        leaveTo(router, '/(onboarding)/documents');
+      }}
       step={5}
       total={7}
       stepName={t('onboarding.stepPolicies')}

@@ -1,4 +1,7 @@
 import { Tabs } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '../../lib/api';
+import PendingScreen from '../(onboarding)/pending';
 import {
   LayoutDashboard,
   ClipboardList,
@@ -13,6 +16,17 @@ import { useLiveUpdates } from '../../hooks/useLiveUpdates';
 // below are unused by the custom `tabBar` — they're kept for screen
 // registration parity and cost nothing (Dock ignores them).
 export default function VendorTabsLayout() {
+  const { data } = useQuery({
+    queryKey: ['chef', 'onboarding', 'status'],
+    queryFn: () => api.get<{ status: string }>('/chef/onboarding/status'),
+    enabled: false, // observe the root auth check without a second fetch
+  });
+  const status = data?.data.status;
+  if (status === 'pending_review' || status === 'submitted') return <PendingScreen />;
+  return status === 'verified' ? <ApprovedTabs /> : null;
+}
+
+function ApprovedTabs() {
   // One user-scoped stream for the whole tab stack: a new order, a customer approving a
   // plan, a refund landing in the queue all arrive pushed. Mounted here rather than per
   // screen so it survives tab switches and only ever opens one connection.

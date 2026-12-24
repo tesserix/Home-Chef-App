@@ -91,7 +91,6 @@ export default function OnboardingPage() {
   } = useOnboardingStore();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isCreatingProfile, setIsCreatingProfile] = useState(false);
   const [showReview, setShowReview] = useState(false);
 
   // If the user already has a submitted/approved/verified kitchen, the wizard
@@ -130,24 +129,6 @@ export default function OnboardingPage() {
     navigate('/dashboard', { replace: true });
   };
 
-  const ensureProfile = async (): Promise<boolean> => {
-    setIsCreatingProfile(true);
-    try {
-      await apiClient.post('/chef/onboarding', data);
-      return true;
-    } catch (err: unknown) {
-      const httpStatus = (err as { httpStatus?: number })?.httpStatus;
-      if (httpStatus === 409) {
-        handleLockedConflict();
-        return false;
-      }
-      toast.error('Failed to save your details. Please try again.');
-      return false;
-    } finally {
-      setIsCreatingProfile(false);
-    }
-  };
-
   const handleNext = async () => {
     const validationErrors = validateStep(currentStep, data);
     setErrors(validationErrors);
@@ -155,12 +136,6 @@ export default function OnboardingPage() {
     if (Object.keys(validationErrors).length > 0) {
       toast.error('Please fill in all required fields');
       return;
-    }
-
-    // Create/update chef profile before documents step so file uploads have a chef ID
-    if (currentStep === 2) {
-      const ok = await ensureProfile();
-      if (!ok) return;
     }
 
     if (currentStep === TOTAL_DISPLAY_STEPS - 1) {
@@ -200,7 +175,7 @@ export default function OnboardingPage() {
       await apiClient.post('/chef/onboarding', data);
       toast.success('Application submitted! We\'ll review and get back to you within 24-48 hours.');
       reset();
-      navigate('/dashboard');
+      window.location.replace('/dashboard');
     } catch (err: unknown) {
       const httpStatus = (err as { httpStatus?: number })?.httpStatus;
       if (httpStatus === 409) {
@@ -226,7 +201,11 @@ export default function OnboardingPage() {
       {/* Header */}
       <header className="sticky top-0 z-40 border-b bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/60">
         <div className="mx-auto flex h-16 max-w-4xl items-center gap-3 px-4">
-          <ChefHat className="h-7 w-7 text-primary" />
+          {currentStep > 0 || showReview ? (
+            <button type="button" onClick={handleBack} className="flex items-center gap-1 py-3 text-sm font-medium">
+              <ArrowLeft className="h-4 w-4" /> Back
+            </button>
+          ) : <ChefHat className="h-7 w-7 text-primary" />}
           <div>
             <h1 className="text-lg font-medium text-foreground">Set Up Your Kitchen</h1>
             <p className="text-xs text-muted-foreground">
@@ -377,7 +356,6 @@ export default function OnboardingPage() {
                 variant="primary"
                 size="lg"
                 onClick={handleNext}
-                isLoading={isCreatingProfile}
                 rightIcon={
                   currentStep === TOTAL_DISPLAY_STEPS - 1 ? (
                     <CheckCircle2 className="h-4 w-4" />

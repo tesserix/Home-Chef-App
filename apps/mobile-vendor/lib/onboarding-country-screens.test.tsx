@@ -10,7 +10,7 @@ jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) =>
 jest.mock('@tanstack/react-query', () => ({ useMutation: () => ({ isPending: false }), useQuery: jest.fn(), useQueryClient: () => ({ invalidateQueries: jest.fn() }) }));
 jest.mock('expo-image-picker', () => ({}));
 jest.mock('expo-document-picker', () => ({}));
-jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn() } }));
+jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn(), canGoBack: () => false, replace: jest.fn() } }));
 jest.mock('./api', () => ({ api: { post: jest.fn() } }));
 jest.mock('./ocr', () => ({}));
 jest.mock('./use-cancel-onboarding', () => ({ useCancelOnboarding: () => jest.fn() }));
@@ -65,4 +65,21 @@ it('shows a retry when the kitchen market cannot be loaded', async () => {
   jest.mocked(useQuery).mockImplementation(renewQueries({ isError: true }));
   await act(async () => { screen = create(<DocumentsRenewScreen />); });
   expect(screen.root.findAllByType('EmptyState' as never)).toHaveLength(1);
+});
+
+it('returns directly resumed documents to operations without submitting', async () => {
+  draft('AU');
+  await act(async () => { screen = create(<DocumentsScreen />); });
+  await act(async () => { screen.root.findByType('OnboardingScaffold' as never).props.onBack(); });
+  expect(router.replace).toHaveBeenCalledWith('/(onboarding)/operations');
+  expect(router.push).not.toHaveBeenCalled();
+});
+
+it('does not collect bank details before Indian kitchen approval', async () => {
+  draft('IN');
+  await act(async () => { screen = create(<PayoutStep />); });
+  expect(JSON.stringify(screen.toJSON())).toContain('after approval');
+  expect(screen.root.findAllByType('Input' as never)).toHaveLength(0);
+  await act(async () => { screen.root.findByType('OnboardingScaffold' as never).props.onPrimary(); });
+  expect(router.push).toHaveBeenCalledWith('/(onboarding)/review');
 });

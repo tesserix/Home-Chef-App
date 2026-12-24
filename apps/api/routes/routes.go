@@ -616,6 +616,7 @@ func SetupRouter() *gin.Engine {
 		{
 			chefOnboarding.POST("/onboarding/assist", handlers.OnboardingAssist("chef"))
 			chefOnboarding.GET("/onboarding/status", uploadHandler.GetOnboardingStatus)
+			chefOnboarding.POST("/onboarding/remind", middleware.RateLimitByUser(0.1, 3), handlers.RemindKitchenReview)
 			chefOnboarding.POST("/onboarding", uploadHandler.Onboarding)
 			chefOnboarding.POST("/documents", uploadHandler.UploadDocument)
 			// Wave 2: chef-side doc renewal. Existing doc by ID, swap file
@@ -641,7 +642,7 @@ func SetupRouter() *gin.Engine {
 		// would otherwise self-provision a chef profile via getOrCreateChefProfile)
 		// without breaking pre-approval onboarding. (#468 LOW: /chef/menu gate.)
 		chefMenu := v1.Group("/chef/menu")
-		chefMenu.Use(bffAuth(bffKey, bffWindow), middleware.RequirePool(models.PoolBusiness))
+		chefMenu.Use(bffAuth(bffKey, bffWindow), middleware.RequirePool(models.PoolBusiness), middleware.RequireVerifiedKitchen())
 		{
 			chefMenu.GET("", menuHandler.GetChefMenuItems)
 			chefMenu.GET("/price-guide", menuHandler.PriceGuide)

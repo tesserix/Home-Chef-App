@@ -999,7 +999,7 @@ func (h *ApprovalHandler) RemindApprovalRequest(c *gin.Context) {
 		if err := q.Where("id = ? AND chef_id = ?", requestID, chef.ID).First(&approval).Error; err != nil {
 			return errApprovalNotFound
 		}
-		if !approval.AcceptsReminders() {
+		if approval.Type == models.ApprovalKitchenOnboarding || !approval.AcceptsReminders() {
 			return errApprovalDecided
 		}
 		if !approval.CanRemindAt(now) {
@@ -1090,4 +1090,30 @@ func (h *ApprovalHandler) RemindApprovalRequest(c *gin.Context) {
 		"escalated": approval.IsEscalated(),
 		"data":      approval,
 	})
+}
+
+// Resolve the current application from the authenticated owner, never a client ID.
+func RemindKitchenReview(c *gin.Context) {
+	owner, ok := middleware.GetUserID(c)
+	if !ok {
+		c.Status(http.StatusUnauthorized)
+		return
+	}
+	db := database.DB.WithContext(c.Request.Context())
+	var a models.ApprovalRequest
+	err := db.Select("id").Where("submitted_by_id = ? AND type = ?", owner, models.ApprovalKitchenOnboarding).
+		Order("created_at DESC").First(&a).Error
+	if err == nil {
+		err = services.RemindKitchen(db, a.ID, owner, time.Now())
+	}
+	switch {
+	case errors.Is(err, gorm.ErrRecordNotFound), errors.Is(err, services.ErrReviewClosed):
+		c.Status(http.StatusConflict)
+	case errors.Is(err, services.ErrReviewCooldown):
+		c.Status(http.StatusTooManyRequests)
+	case err != nil:
+		c.Status(http.StatusServiceUnavailable)
+	default:
+		c.JSON(http.StatusOK, gin.H{"sent": true})
+	}
 }
