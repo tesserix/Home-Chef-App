@@ -287,7 +287,7 @@ func (h *DriverOnboardingHandler) DriverOnboardingPersonal(c *gin.Context) {
 	// Reload with associations for response
 	database.DB.Preload("User").Preload("Documents").First(&partner, "id = ?", partner.ID)
 
-	c.JSON(http.StatusOK, partner.ToDetailResponse())
+	c.JSON(http.StatusOK, partnerDetails(c, partner))
 }
 
 // DriverOnboardingVehicle handles Step 2 of driver onboarding (vehicle details)
@@ -360,7 +360,7 @@ func (h *DriverOnboardingHandler) DriverOnboardingVehicle(c *gin.Context) {
 	}
 
 	database.DB.Preload("User").Preload("Documents").First(&partner, "id = ?", partner.ID)
-	c.JSON(http.StatusOK, partner.ToDetailResponse())
+	c.JSON(http.StatusOK, partnerDetails(c, partner))
 }
 
 // DriverOnboardingPayout handles Step 4 of driver onboarding (payout info)
@@ -431,7 +431,7 @@ func (h *DriverOnboardingHandler) DriverOnboardingPayout(c *gin.Context) {
 			c.JSON(500, gin.H{"error": "Unable to save payout setup"})
 			return
 		}
-		c.JSON(200, partner.ToDetailResponse())
+		c.JSON(200, partnerDetails(c, partner))
 		return
 	}
 	if req.PayoutMethod != "bank_transfer" {
@@ -473,7 +473,7 @@ func (h *DriverOnboardingHandler) DriverOnboardingPayout(c *gin.Context) {
 	log.Printf("Payout details saved for driver %s (method: %s)", driverID, req.PayoutMethod)
 
 	database.DB.Preload("User").Preload("Documents").First(&partner, "id = ?", partner.ID)
-	c.JSON(http.StatusOK, partner.ToDetailResponse())
+	c.JSON(http.StatusOK, partnerDetails(c, partner))
 }
 
 // DriverOnboardingSubmit handles Step 5 (final submission) of driver onboarding
@@ -596,7 +596,7 @@ func (h *DriverOnboardingHandler) DriverOnboardingSubmit(c *gin.Context) {
 	database.DB.Preload("User").Preload("Documents").First(&partner, "id = ?", partner.ID)
 	c.JSON(http.StatusOK, gin.H{
 		"message": "Onboarding submitted successfully. Your application is now under review.",
-		"partner": partner.ToDetailResponse(),
+		"partner": partnerDetails(c, partner),
 	})
 }
 

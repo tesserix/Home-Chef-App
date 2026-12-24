@@ -10,7 +10,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
-	"github.com/homechef/api/config"
 	"github.com/homechef/api/database"
 	"github.com/homechef/api/middleware"
 	"github.com/homechef/api/models"
@@ -750,15 +749,8 @@ func (h *MenuHandler) UploadMenuItemImage(c *gin.Context) {
 	img, txErr := claimMenuItemImageSlot(database.DB, item.ID, fileURL)
 
 	if errors.Is(txErr, errMenuItemImageLimit) {
-		// The object already landed in GCS; drop it rather than leave an
-		// orphan nothing references. Best effort, same as DeleteMenuItemImage.
-		bucket := config.AppConfig.GCSPublicBucket
-		prefix := fmt.Sprintf("https://storage.googleapis.com/%s/", bucket)
-		if objectPath := fileURL; len(objectPath) > len(prefix) {
-			objectPath = objectPath[len(prefix):]
-			if delErr := services.DeleteFile(c.Request.Context(), bucket, objectPath); delErr != nil {
-				log.Printf("Warning: orphaned menu image %s after limit hit: %v", objectPath, delErr)
-			}
+		if err := services.DeleteAssetURL(c.Request.Context(), folder, fileURL); err != nil {
+			log.Printf("menu image cleanup failed: %v", err)
 		}
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Maximum 5 images per menu item"})
 		return
@@ -772,7 +764,7 @@ func (h *MenuHandler) UploadMenuItemImage(c *gin.Context) {
 	c.JSON(http.StatusCreated, img)
 }
 
-// DeleteMenuItemImage deletes a menu item image from GCS and the database.
+// DeleteMenuItemImage deletes a menu item image from storage and the database.
 // DELETE /chef/menu/items/:itemId/images/:imageId
 func (h *MenuHandler) DeleteMenuItemImage(c *gin.Context) {
 	userID, _ := middleware.GetUserID(c)
@@ -798,17 +790,10 @@ func (h *MenuHandler) DeleteMenuItemImage(c *gin.Context) {
 		return
 	}
 
-	// Delete from GCS (best effort — don't fail if GCS delete fails)
-	bucket := config.AppConfig.GCSPublicBucket
-	// Extract object path from full URL: https://storage.googleapis.com/{bucket}/{path}
-	prefix := fmt.Sprintf("https://storage.googleapis.com/%s/", bucket)
-	if objectPath := img.URL; len(objectPath) > len(prefix) {
-		objectPath = objectPath[len(prefix):]
-		if err := services.DeleteFile(c.Request.Context(), bucket, objectPath); err != nil {
-			log.Printf("Warning: failed to delete GCS object %s: %v", objectPath, err)
-		}
+	folder := fmt.Sprintf("chefs/%s/menu/%s", chef.ID, item.ID)
+	if err := services.DeleteAssetURL(c.Request.Context(), folder, img.URL); err != nil {
+		log.Printf("menu image cleanup failed: %v", err)
 	}
-
 	database.DB.Delete(&img)
 
 	// If deleted image was primary, promote next one

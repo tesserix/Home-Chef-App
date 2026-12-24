@@ -17,11 +17,11 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"strings"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 
+	"github.com/homechef/api/config"
 	"github.com/homechef/api/models"
 )
 
@@ -139,7 +139,7 @@ func purgeUserPersonalData(tx *gorm.DB, userID uuid.UUID) error {
 	// The avatar object first, while the row still tells us where it is.
 	var u models.User
 	if err := tx.Unscoped().Select("avatar").First(&u, "id = ?", userID).Error; err == nil {
-		removeStoredObjectURL(u.Avatar)
+		_ = DeleteAssetURL(context.Background(), "customers/"+userID.String()+"/avatar", u.Avatar)
 	}
 
 	for _, table := range customerPurgeUserTables {
@@ -413,11 +413,11 @@ func (chefCascade) Purge(tx *gorm.DB, userID uuid.UUID) error {
 		return fmt.Errorf("account: load chef documents for purge: %w", err)
 	}
 	for _, d := range docs {
-		removeStoredObject(d.Bucket, d.FilePath)
+		removeStoredObject("chefs/"+chefID.String()+"/"+string(d.Type), d.Bucket, d.FilePath)
 	}
 	var chef models.ChefProfile
 	if err := tx.Select("profile_image").First(&chef, "id = ?", chefID).Error; err == nil {
-		removeStoredObjectURL(chef.ProfileImage)
+		_ = DeleteAssetURL(context.Background(), "chefs/"+chefID.String()+"/avatar", chef.ProfileImage)
 	}
 
 	// Payout bank details live in Secret Manager, not the database — the most
@@ -544,7 +544,7 @@ func purgeIdentityDocuments(tx *gorm.DB, chefID uuid.UUID) error {
 		return fmt.Errorf("account: load identity documents: %w", err)
 	}
 	for _, d := range docs {
-		removeStoredObject(d.Bucket, d.FilePath)
+		removeStoredObject("chefs/"+chefID.String()+"/"+string(d.Type), d.Bucket, d.FilePath)
 	}
 	return tx.Unscoped().
 		Where("chef_id = ? AND type IN ?", chefID, identityDocTypes()).
@@ -559,7 +559,7 @@ func purgeDriverDocuments(tx *gorm.DB, partnerID uuid.UUID) error {
 		return fmt.Errorf("account: load driver documents: %w", err)
 	}
 	for _, d := range docs {
-		removeStoredObject(d.Bucket, d.FilePath)
+		removeStoredObject("delivery-partners/"+partnerID.String()+"/"+string(d.Type), d.Bucket, d.FilePath)
 	}
 	return tx.Unscoped().Where("partner_id = ?", partnerID).
 		Delete(&models.DeliveryPartnerDocument{}).Error
@@ -569,30 +569,20 @@ func purgeDriverDocuments(tx *gorm.DB, partnerID uuid.UUID) error {
 // is logged, never fatal: the database row going away is what actually revokes
 // the compliance claim, and an orphaned object in GCS is far preferable to a
 // failed restore or a stalled purge.
-func removeStoredObject(bucket, path string) {
-	if bucket == "" || path == "" {
+func removeStoredObject(folder, bucket, key string) {
+	cfg := config.AppConfig
+	if cfg == nil || bucket == "" || key == "" {
 		return
 	}
-	if err := DeleteFile(context.Background(), bucket, path); err != nil {
-		log.Printf("account: could not remove object %s/%s: %v", bucket, path, err)
-	}
-}
-
-// removeStoredObjectURL deletes an object addressed by its public URL — the
-// form UploadPublicFile returns and profile images / avatars store
-// (https://storage.googleapis.com/{bucket}/{path}). Anything that isn't a URL
-// in that shape (an external avatar from a social login, an empty string) is
-// simply not ours to delete and is skipped.
-func removeStoredObjectURL(rawURL string) {
-	const prefix = "https://storage.googleapis.com/"
-	if !strings.HasPrefix(rawURL, prefix) {
+	if bucket == cfg.GCSPublicBucket {
+		_ = DeleteAssetURL(context.Background(), folder, key)
 		return
 	}
-	bucket, objectPath, found := strings.Cut(strings.TrimPrefix(rawURL, prefix), "/")
-	if !found {
-		return
+	if bucket == cfg.GCSPrivateBucket && InStorageFolder(folder, key) {
+		if err := DeletePrivateFile(context.Background(), key); err != nil {
+			log.Printf("account: private file cleanup failed: %v", err)
+		}
 	}
-	removeStoredObject(bucket, objectPath)
 }
 
 // queueReapproval raises a pending approval request for a restored account,

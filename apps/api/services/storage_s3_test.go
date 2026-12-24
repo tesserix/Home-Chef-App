@@ -56,7 +56,7 @@ func TestS3RejectsForeignBucketsAndUnsafeKeysBeforeNetworkAccess(t *testing.T) {
 			t.Errorf("accepted unsafe object target: %v", input)
 		}
 	}
-	if _, err := GenerateSignedURL(context.Background(), "document.pdf", 8*24*time.Hour); err == nil {
+	if _, err := generateSignedURL(context.Background(), "document.pdf", 8*24*time.Hour); err == nil {
 		t.Error("accepted overlong private URL lifetime")
 	}
 }
@@ -69,7 +69,7 @@ func TestS3PrivateDeletionAndReadsUseSeparateBuckets(t *testing.T) {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
-		if r.Method == "GET" && r.URL.Path == "/homechef-assets/chefs/image.png" {
+		if r.Method == "GET" && r.URL.Path == "/homechef-assets/chefs/c/avatar/image.png" {
 			w.Header().Set("Content-Type", "image/png")
 			_, _ = w.Write([]byte("image bytes"))
 			return
@@ -80,7 +80,7 @@ func TestS3PrivateDeletionAndReadsUseSeparateBuckets(t *testing.T) {
 	if err := DeletePrivateFile(context.Background(), "receipt.pdf"); err != nil {
 		t.Fatal(err)
 	}
-	body, contentType, err := ReadPublicAsset(context.Background(), "chefs/image.png")
+	body, contentType, err := ReadPublicAsset(context.Background(), "chefs/c/avatar/image.png")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,5 +107,57 @@ func TestS3UploadsNonSeekableReaders(t *testing.T) {
 	}
 	if received != "streamed upload" {
 		t.Fatalf("received %q", received)
+	}
+}
+
+func TestScopedStorage(t *testing.T) {
+	useTestS3(t, func(http.ResponseWriter, *http.Request) { t.Error("unexpected network access") })
+	for _, folder := range []string{"chefs/c/pan_card", "orders/o/ready", "order_issues/o", "expenses/c", "delivery-partners/p/driving_license", "chefs/c/fssai/r"} {
+		for _, key := range []string{"foreign/photo.png", folder + "2/photo.png", folder + "/../photo.png", folder + "/other/photo.png", folder + "/%2e%2e%2fphoto.png", folder + "/photo.png?x=1"} {
+			if _, err := PrivateDownload(t.Context(), folder, key); err == nil {
+				t.Errorf("signed foreign key %s", key)
+			}
+		}
+		link, err := PrivateDownload(t.Context(), folder, folder+"/photo.png")
+		if err != nil || !strings.Contains(link, "/homechef-documents/"+folder+"/photo.png?") || !strings.Contains(link, "X-Amz-Expires=900&") {
+			t.Errorf("bad download scope for %s: %v", folder, err)
+		}
+	}
+	for _, key := range []string{"orders/o/handover/p.png", "orders/o/ready/p.png", "chefs/c/pan/p.png", "expenses/c/receipt.png", "delivery-partners/p/driving_license/document.pdf"} {
+		if _, _, err := ReadPublicAsset(t.Context(), key); err == nil {
+			t.Error("private key accessible via public handler")
+		}
+	}
+	if _, err := s3Storage.signedURL(t.Context(), "chefs/c/pan/file.pdf", 16*time.Minute); err == nil {
+		t.Error("excessive lifetime")
+	}
+	if err := DeleteAssetURL(t.Context(), "chefs/c/menu/m", "https://api.example.com/assets/chefs/other/menu/m/x.png"); err == nil {
+		t.Error("deleted foreign image")
+	}
+}
+
+func TestOrderMediaScopeAndLegacyReads(t *testing.T) {
+	useTestS3(t, func(http.ResponseWriter, *http.Request) { t.Error("should sign locally") })
+	folder := "orders/one/handover"
+	base := "https://api.example.com/assets/"
+	for _, raw := range []string{base + "orders/two/handover/a.jpg", base + "orders/one/ready/a.jpg", "https://other.example.com/assets/" + folder + "/a.jpg", base + folder + "/a.jpg?other", "orders/two/handover/a.jpg"} {
+		if _, err := OrderPhotoDownload(t.Context(), folder, raw); err == nil {
+			t.Error("accepted foreign order, kind or origin")
+		}
+	}
+	for raw, bucket := range map[string]string{base + folder + "/a.jpg": "homechef-assets", folder + "/a.jpg": "homechef-documents"} {
+		link, err := OrderPhotoDownload(t.Context(), folder, raw)
+		if err != nil || !strings.Contains(link, "/"+bucket+"/"+folder+"/a.jpg?") || !strings.Contains(link, "X-Amz-Expires=900&") {
+			t.Error("wrong order download scope")
+		}
+	}
+}
+
+func TestOnlyDocumentFoldersCanBeSigned(t *testing.T) {
+	useTestS3(t, func(http.ResponseWriter, *http.Request) { t.Error("unexpected network") })
+	for _, folder := range []string{"account-archives/2026/01", "customers/u/avatar", "chefs/c/avatar", "chefs/c/menu/item", "orders/o/not-proof", "delivery-partners/p/photo", "chefs/other/../id_proof", "expenses/c/other"} {
+		if _, err := PrivateDownload(t.Context(), folder, folder+"/file.pdf"); err == nil {
+			t.Errorf("unexpected signing scope %s", folder)
+		}
 	}
 }

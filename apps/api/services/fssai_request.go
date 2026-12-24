@@ -135,7 +135,7 @@ func DiscardFssaiRequest(db *gorm.DB, r *models.FssaiRequest) error {
 	if err != nil {
 		return err
 	}
-	purgeFssaiObjects(r.ID, docs)
+	purgeFssaiObjects(r.ChefID, r.ID, docs)
 	return nil
 }
 
@@ -149,8 +149,8 @@ func FssaiDocumentsOfKind(db *gorm.DB, requestID uuid.UUID, kind string) ([]mode
 
 // PurgeFssaiObjects is purgeFssaiObjects for callers outside this package —
 // the handler that removes an optional document.
-func PurgeFssaiObjects(requestID uuid.UUID, docs []models.FssaiRequestDocument) {
-	purgeFssaiObjects(requestID, docs)
+func PurgeFssaiObjects(chefID, requestID uuid.UUID, docs []models.FssaiRequestDocument) {
+	purgeFssaiObjects(chefID, requestID, docs)
 }
 
 // purgeFssaiObjects deletes the stored files for documents whose rows are gone.
@@ -159,9 +159,12 @@ func PurgeFssaiObjects(requestID uuid.UUID, docs []models.FssaiRequestDocument) 
 // and a delete that fails must not roll back a discard the chef has been told
 // happened. A failure is logged loudly because what is left behind is somebody's
 // identity document.
-func purgeFssaiObjects(requestID uuid.UUID, docs []models.FssaiRequestDocument) {
+func purgeFssaiObjects(chefID, requestID uuid.UUID, docs []models.FssaiRequestDocument) {
 	ctx := context.Background()
 	for _, d := range docs {
+		if !InStorageFolder("chefs/"+chefID.String()+"/fssai/"+requestID.String(), d.FileURL) {
+			continue
+		}
 		if err := DeletePrivateFile(ctx, d.FileURL); err != nil {
 			log.Printf("FSSAI request %s: ORPHANED %s document at %s: %v",
 				requestID, d.Kind, d.FileURL, err)
@@ -236,7 +239,7 @@ func AttachFssaiDocument(db *gorm.DB, r *models.FssaiRequest, kind, fileURL, fil
 		Delete(&models.FssaiRequestDocument{}).Error; err != nil {
 		return err
 	}
-	purgeFssaiObjects(r.ID, superseded)
+	purgeFssaiObjects(r.ChefID, r.ID, superseded)
 
 	doc := models.FssaiRequestDocument{
 		ID:        uuid.New(),

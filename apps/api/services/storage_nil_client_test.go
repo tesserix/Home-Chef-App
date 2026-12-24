@@ -44,7 +44,7 @@ func TestGenerateSignedURLWithoutInitReturnsError(t *testing.T) {
 			t.Fatalf("GenerateSignedURL panicked on a nil client instead of erroring: %v", r)
 		}
 	}()
-	if _, err := GenerateSignedURL(context.Background(), "some/object.json", 0); err == nil {
+	if _, err := generateSignedURL(context.Background(), "some/object.json", 0); err == nil {
 		t.Fatal("GenerateSignedURL with a nil client returned no error")
 	}
 }

@@ -350,6 +350,7 @@ func (h *OrderIssueHandler) GetMyOrderIssues(c *gin.Context) {
 	var issues []models.OrderIssue
 	database.DB.Where("order_id = ? AND customer_id = ?", orderID, userID).
 		Order("created_at DESC").Find(&issues)
+	c.Header("Cache-Control", "private, no-store")
 	signIssuePhotoURLs(c.Request.Context(), issues)
 	c.JSON(http.StatusOK, gin.H{"data": issues, "count": len(issues)})
 }
@@ -357,8 +358,7 @@ func (h *OrderIssueHandler) GetMyOrderIssues(c *gin.Context) {
 // signIssuePhotoURLs replaces each stored private object path in an issue's
 // PhotoURLs with a short-lived signed URL so the client can render evidence
 // photos without the bucket being world-readable. The mutation is in-memory
-// only (never persisted). Rows written before the private-bucket switch may
-// already hold a full public URL — those are passed through unchanged.
+// only (never persisted). Do not forward unverified legacy URLs.
 func signIssuePhotoURLs(ctx context.Context, issues []models.OrderIssue) {
 	for i := range issues {
 		if len(issues[i].PhotoURLs) == 0 {
@@ -366,13 +366,9 @@ func signIssuePhotoURLs(ctx context.Context, issues []models.OrderIssue) {
 		}
 		signed := make([]string, 0, len(issues[i].PhotoURLs))
 		for _, p := range issues[i].PhotoURLs {
-			if strings.HasPrefix(p, "http://") || strings.HasPrefix(p, "https://") {
-				signed = append(signed, p) // legacy public URL
-				continue
-			}
-			u, err := services.GenerateSignedURL(ctx, p, 15*time.Minute)
+			u, err := services.PrivateDownload(ctx, "order_issues/"+issues[i].OrderID.String(), p)
 			if err != nil {
-				log.Printf("order issue: failed to sign photo %q: %v", p, err)
+				log.Printf("order issue: failed to sign photo: %v", err)
 				continue
 			}
 			signed = append(signed, u)
@@ -413,6 +409,7 @@ func (h *OrderIssueHandler) AdminListIssues(c *gin.Context) {
 	}
 	var issues []models.OrderIssue
 	q.Limit(200).Find(&issues)
+	c.Header("Cache-Control", "private, no-store")
 	signIssuePhotoURLs(c.Request.Context(), issues)
 	c.JSON(http.StatusOK, gin.H{"data": issues, "count": len(issues)})
 }

@@ -310,8 +310,8 @@ type Order struct {
 	//                      order ready. Shown to the customer for trust/appetite.
 	//   HandoverPhotoURL — proof-of-handover at pickup, captured when the chef
 	//                      marks a pickup order handed over (dispute evidence).
-	ReadyPhotoURL    string `gorm:"type:text" json:"readyPhotoUrl,omitempty"`
-	HandoverPhotoURL string `gorm:"type:text" json:"handoverPhotoUrl,omitempty"`
+	ReadyPhotoURL    string `gorm:"type:text" json:"-"`
+	HandoverPhotoURL string `gorm:"type:text" json:"-"`
 
 	// Payment gateway. PaymentProvider records which gateway handled this
 	// order so refunds, reconciliation, and webhooks read the correct
@@ -905,11 +905,10 @@ func (o *Order) ToResponse() OrderResponse {
 		RequestedFulfillmentAt: o.RequestedFulfillmentAt,
 		ConfirmedFulfillmentAt: o.ConfirmedFulfillmentAt,
 		FulfillmentTimeStatus:  o.FulfillmentTimeStatus,
-		ReadyPhotoURL:          o.ReadyPhotoURL,
-		HandoverPhotoURL:       o.HandoverPhotoURL,
-		CreatedAt:              o.CreatedAt,
-		PayoutHoldStatus:       o.PayoutHoldStatus,
-		CustomerConfirmedAt:    o.CustomerConfirmedAt,
+
+		CreatedAt:           o.CreatedAt,
+		PayoutHoldStatus:    o.PayoutHoldStatus,
+		CustomerConfirmedAt: o.CustomerConfirmedAt,
 		// Resolved here, on the wire, so every customer surface reads the same
 		// sentence — and builds already in customers' hands stop showing the enum.
 		CancelReason:    CustomerCancelReason(o.CancelReason),

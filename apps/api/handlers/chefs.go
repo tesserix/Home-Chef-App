@@ -1440,7 +1440,7 @@ func (h *ChefHandler) GetChefOrders(c *gin.Context) {
 	responses := make([]models.OrderResponse, len(orders))
 	for i, order := range orders {
 		// Chef view: area-only address, no phone, first name only (privacy).
-		responses[i] = order.ToChefResponse()
+		responses[i] = orderPhotos(c, order.ToChefResponse(), order)
 		responses[i].Source = sources[order.ID]
 		// Lets the app route a still-picked_up "couldn't deliver" order to
 		// History (isHistoryOrder) instead of leaving it in the live list.
@@ -1953,7 +1953,7 @@ func (h *ChefHandler) UpdateOrderStatus(c *gin.Context) {
 	}
 
 	// Chef view: area-only address, no customer PII (privacy).
-	c.JSON(http.StatusOK, order.ToChefResponse())
+	c.JSON(http.StatusOK, orderPhotos(c, order.ToChefResponse(), order))
 }
 
 // UploadOrderPhoto attaches a lifecycle photo to an order (multipart field
@@ -2011,7 +2011,7 @@ func (h *ChefHandler) UploadOrderPhoto(c *gin.Context) {
 	contentType = sniffed
 
 	folder := fmt.Sprintf("orders/%s/%s", order.ID.String(), kind)
-	fileURL, err := services.UploadPublicFile(c.Request.Context(), folder, header.Filename, file, contentType)
+	fileURL, err := services.UploadPrivateFile(c.Request.Context(), folder, header.Filename, file, contentType)
 	if err != nil {
 		log.Printf("Failed to upload order photo (order=%s kind=%s): %v", order.ID, kind, err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to upload photo"})
@@ -2028,7 +2028,7 @@ func (h *ChefHandler) UploadOrderPhoto(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"kind": kind, "url": fileURL})
+	c.JSON(http.StatusOK, gin.H{"kind": kind, "url": orderPhoto(c, order, kind, fileURL)})
 }
 
 // GetChefCapacitySettings — GET /chef/capacity-settings (#48). Cutoffs + auto-sold-out.
@@ -2243,7 +2243,7 @@ func (h *ChefHandler) GetOrderDetail(c *gin.Context) {
 	}
 
 	// Chef view: area-only address, no phone, first name only (privacy).
-	resp := order.ToChefResponse()
+	resp := orderPhotos(c, order.ToChefResponse(), order)
 	// What the chef is paid for it (D-21) — the persisted row once delivered,
 	// the same formula estimated from the live order before that.
 	resp.ChefPayout = services.ChefPayoutFor(database.DB, &order)

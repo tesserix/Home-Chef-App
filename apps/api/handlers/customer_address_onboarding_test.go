@@ -59,3 +59,14 @@ func TestCustomerOnboardingAddress(t *testing.T) {
 		})
 	}
 }
+
+func TestOnboardingStatusSeparatesMissingProfileFromOutage(t *testing.T) {
+	db := setupCustomerDPDPDB(t)
+	uid := seedUser(t, db, "profile@example.com", "customer")
+	status := func() int {
+		return callSelf(t, uid, "GET", "/status", func(r *gin.Engine) { r.GET("/status", NewCustomerHandler().GetOnboardingStatus) }, nil).Code
+	}
+	require.Equal(t, 503, status())
+	require.NoError(t, db.Exec("CREATE TABLE customer_profiles(id text PRIMARY KEY, user_id text UNIQUE, onboarding_completed boolean DEFAULT false,onboarding_step integer)").Error)
+	require.Equal(t, 200, status())
+}

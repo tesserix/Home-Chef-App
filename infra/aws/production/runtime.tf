@@ -27,11 +27,20 @@ resource "aws_iam_role" "runtime" {
   name               = "${local.name}-runtime"
   assume_role_policy = aws_iam_role.execution.assume_role_policy
 }
+locals {
+  assets_arn    = "arn:aws:s3:::${aws_s3_bucket.files["assets"].bucket}"
+  documents_arn = "arn:aws:s3:::${aws_s3_bucket.files["documents"].bucket}"
+}
+
 resource "aws_iam_role_policy" "storage" {
   role = aws_iam_role.runtime.id
   policy = jsonencode({ Version = "2012-10-17", Statement = [
-    { Effect = "Allow", Action = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload"], Resource = [for bucket in aws_s3_bucket.files : "${bucket.arn}/*"] },
-    { Effect = "Allow", Action = "s3:ListBucket", Resource = [for bucket in aws_s3_bucket.files : bucket.arn] }
+    { Sid = "ApplicationMedia", Effect = "Allow", Action = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload"], Resource = concat(
+      [for prefix in ["customers/*/avatar", "chefs/*/avatar", "chefs/*/profile_image", "chefs/*/kitchen", "chefs/*/banner", "chefs/*/menu", "reviews", "delivery-partners/*/photo"] : "${local.assets_arn}/${prefix}/*"],
+      [for prefix in ["chefs", "delivery-partners", "orders", "expenses", "order_issues"] : "${local.documents_arn}/${prefix}/*"]
+    ) },
+    { Sid = "LegacyOrderPhotos", Effect = "Allow", Action = "s3:GetObject", Resource = "${local.assets_arn}/orders/*" },
+    { Sid = "WriteOnlyArchives", Effect = "Allow", Action = ["s3:PutObject", "s3:AbortMultipartUpload"], Resource = "${local.documents_arn}/account-archives/*" }
   ] })
 }
 locals {
@@ -41,7 +50,7 @@ locals {
   account = "838547582458"
   hosts   = keys(local.sites)
   images = {
-    api      = "sha256:fe1b65a9f21f4828f5244c28e1723c3055222c05fb801dfd413dc2d9bafaa250"
+    api      = "sha256:ebe71fc3c4594e0050a16e5348ca2c849de583c09885ceb1d6f254421a4b26d6"
     auth-bff = "sha256:833a14d107efdd5f6c7c0a23a082b8be0a3408bbec61e7401772449ac96084de"
   }
   signup_parameter_arn = "arn:aws:ssm:ap-south-1:838547582458:parameter/fe3dr/production/slack/signup-webhook"

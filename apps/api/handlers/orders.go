@@ -867,7 +867,7 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 	// Record metrics (events now flow durably via the outbox relay)
 	middleware.RecordOrder(string(order.Status), order.Total)
 
-	c.JSON(http.StatusCreated, order.ToResponse())
+	c.JSON(http.StatusCreated, orderPhotos(c, order.ToResponse(), order))
 }
 
 // GetOrders returns the user's orders
@@ -951,7 +951,7 @@ func (h *OrderHandler) GetOrders(c *gin.Context) {
 
 	responses := make([]models.OrderResponse, len(orders))
 	for i, order := range orders {
-		responses[i] = order.ToResponse()
+		responses[i] = orderPhotos(c, order.ToResponse(), order)
 	}
 
 	c.JSON(http.StatusOK, gin.H{
@@ -987,7 +987,7 @@ func (h *OrderHandler) GetOrder(c *gin.Context) {
 		return
 	}
 
-	resp := order.ToResponse()
+	resp := orderPhotos(c, order.ToResponse(), order)
 	// Tell the customer app where this order came from. Without it the app cannot
 	// distinguish a meal-plan day from an à-la-carte order, so it offered a generic
 	// "Request cancellation" on orders the cancellation endpoint always refuses with
@@ -1105,7 +1105,7 @@ func (h *OrderHandler) CancelOrder(c *gin.Context) {
 		}
 	}()
 
-	c.JSON(http.StatusOK, order.ToResponse())
+	c.JSON(http.StatusOK, orderPhotos(c, order.ToResponse(), order))
 }
 
 // chefTrackCoords returns the chef coordinates to show the customer for an order.
@@ -1145,7 +1145,7 @@ func (h *OrderHandler) TrackOrder(c *gin.Context) {
 		"status":          order.Status,
 		"fulfillmentType": fulfillment,
 		// Food-ready photo (the prepared dish) for the tracking screen.
-		"readyPhotoUrl": order.ReadyPhotoURL,
+		"readyPhotoUrl": orderPhoto(c, order, "ready", order.ReadyPhotoURL),
 		"chef": func() gin.H {
 			m := gin.H{
 				"name":      order.Chef.BusinessName,

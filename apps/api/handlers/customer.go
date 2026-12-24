@@ -200,9 +200,13 @@ func (h *CustomerHandler) GetOnboardingStatus(c *gin.Context) {
 	userID, _ := middleware.GetUserID(c)
 
 	var profile models.CustomerProfile
-	result := database.DB.Where("user_id = ?", userID).First(&profile)
+	c.Header("Cache-Control", "private, no-store")
+	result := database.DB.WithContext(c.Request.Context()).Where("user_id = ?", userID).First(&profile)
 	if result.Error != nil {
-		// No profile yet = not completed
+		if !errors.Is(result.Error, gorm.ErrRecordNotFound) {
+			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Unable to check onboarding status"})
+			return
+		}
 		c.JSON(http.StatusOK, gin.H{
 			"onboardingCompleted": false,
 			"onboardingStep":      0,

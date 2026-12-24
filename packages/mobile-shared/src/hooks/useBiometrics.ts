@@ -3,7 +3,7 @@
 // Does NOT re-authenticate with the server — only unlocks the secure store token
 // Source: expo-local-authentication v55 docs
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, AppStateStatus } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { useAuthStore } from './useAuth';
@@ -47,40 +47,54 @@ export async function authenticateWithBiometrics(): Promise<boolean> {
 export function useBiometricLock(options: { onLockout: () => void }) {
   const { isAuthenticated, isLoading, biometricsEnabled } = useAuthStore();
   const [isLocked, setIsLocked] = useState(false);
-  const appState = useRef(AppState.currentState);
+  const onLockout = useRef(options.onLockout);
+  onLockout.current = options.onLockout;
+  const unlock = useRef<() => Promise<void>>(async () => {});
+  const retryUnlock = useCallback(() => unlock.current(), []);
 
   useEffect(() => {
-    // Gate: do not register the listener until hydration is complete.
-    // isLoading starts as true and flips to false only after hydrateFromStorage() resolves.
-    // Registering before that would read stale isAuthenticated/biometricsEnabled values.
-    if (isLoading) return;
-    if (!isAuthenticated || !biometricsEnabled) return;
-
-    const subscription = AppState.addEventListener(
-      'change',
-      async (nextState: AppStateStatus) => {
-        if (
-          appState.current?.match(/inactive|background/) &&
-          nextState === 'active'
-        ) {
-          // App came to foreground — prompt for biometrics
-          setIsLocked(true);
-          const success = await authenticateWithBiometrics();
-          if (success) {
-            setIsLocked(false);
-          } else {
-            setIsLocked(false);
-            options.onLockout();
-          }
-        }
-        appState.current = nextState;
+    if (isLoading || !isAuthenticated || !biometricsEnabled) {
+      setIsLocked(false);
+      return;
+    }
+    let disposed = false;
+    let pending = false;
+    let backgrounded = AppState.currentState === 'background';
+    let generation = 0;
+    setIsLocked(backgrounded);
+    const prompt = async () => {
+      if (disposed || pending || backgrounded) return;
+      pending = true;
+      const started = generation;
+      const success = await authenticateWithBiometrics().catch(() => false);
+      pending = false;
+      if (disposed || backgrounded) return;
+      if (generation !== started) {
+        // A second real background transition invalidated the old prompt.
+        void prompt();
+        return;
       }
-    );
-
-    return () => subscription.remove();
-  // Re-run when hydration completes (isLoading flips false) or auth state changes.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+      if (success) setIsLocked(false);
+      else onLockout.current();
+    };
+    unlock.current = prompt;
+    const subscription = AppState.addEventListener('change', (next: AppStateStatus) => {
+      // iOS permission sheets and Face ID itself cause inactive → active.
+      // Only a real trip into the background needs another unlock.
+      if (next === 'background' && !backgrounded) {
+        generation++;
+        backgrounded = true;
+        setIsLocked(true);
+      } else if (next === 'active' && backgrounded) {
+        backgrounded = false;
+        return prompt();
+      }
+    });
+    return () => {
+      disposed = true;
+      subscription.remove();
+    };
   }, [isLoading, isAuthenticated, biometricsEnabled]);
 
-  return { isLocked };
+  return { isLocked, retryUnlock };
 }

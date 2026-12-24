@@ -90,7 +90,7 @@ func (h *ChefOrderCancelHandler) CancelOrder(c *gin.Context) {
 	// Idempotency — same order cancelled already with a refund?
 	// Return the existing state instead of re-refunding.
 	if order.Status == models.OrderStatusCancelled && order.RefundID != "" {
-		c.JSON(http.StatusOK, order.ToChefResponse())
+		c.JSON(http.StatusOK, orderPhotos(c, order.ToChefResponse(), order))
 		return
 	}
 
@@ -287,7 +287,7 @@ func (h *ChefOrderCancelHandler) CancelOrder(c *gin.Context) {
 		}
 	}()
 
-	c.JSON(http.StatusOK, order.ToChefResponse())
+	c.JSON(http.StatusOK, orderPhotos(c, order.ToChefResponse(), order))
 }
 
 // chefCancelLeadHours is how much notice the customer got when the chef cancelled: the hours
@@ -431,7 +431,7 @@ func (h *ChefOrderCancelHandler) CancelOrderItem(c *gin.Context) {
 	}
 	if target.IsCancelled {
 		// Idempotent — return the current order state without re-refunding.
-		c.JSON(http.StatusOK, order.ToChefResponse())
+		c.JSON(http.StatusOK, orderPhotos(c, order.ToChefResponse(), order))
 		return
 	}
 
@@ -491,7 +491,7 @@ func (h *ChefOrderCancelHandler) CancelOrderItem(c *gin.Context) {
 	if !won {
 		// A concurrent cancel already claimed this line — respond idempotently, no refund.
 		_ = database.DB.Preload("Items").First(&order, "id = ?", order.ID).Error
-		c.JSON(http.StatusOK, order.ToChefResponse())
+		c.JSON(http.StatusOK, orderPhotos(c, order.ToChefResponse(), order))
 		return
 	}
 	// The reservation recomputed the refund under the lock; use it for the gateway so the amount
@@ -560,7 +560,7 @@ func (h *ChefOrderCancelHandler) CancelOrderItem(c *gin.Context) {
 
 	publishOrderUpdated(order)
 
-	c.JSON(http.StatusOK, order.ToChefResponse())
+	c.JSON(http.StatusOK, orderPhotos(c, order.ToChefResponse(), order))
 }
 
 // RefundOrder handles post-delivery refunds. Unlike CancelOrder
@@ -625,7 +625,7 @@ func (h *ChefOrderCancelHandler) RefundOrder(c *gin.Context) {
 	// misread as FULL and forfeit the chef's entire hold (the exact #549 bug).
 	remaining := services.RemainingRefundable(&order)
 	if remaining <= 0 {
-		c.JSON(http.StatusOK, order.ToChefResponse())
+		c.JSON(http.StatusOK, orderPhotos(c, order.ToChefResponse(), order))
 		return
 	}
 	if req.Amount > remaining {
@@ -656,7 +656,7 @@ func (h *ChefOrderCancelHandler) RefundOrder(c *gin.Context) {
 	}
 	if !proceed {
 		_ = database.DB.Preload("Items").First(&order, "id = ?", order.ID).Error
-		c.JSON(http.StatusOK, order.ToChefResponse())
+		c.JSON(http.StatusOK, orderPhotos(c, order.ToChefResponse(), order))
 		return
 	}
 	releaseClaim := func() { services.ReleaseRefundRequestClaim(database.DB, dedupKey) }
@@ -774,7 +774,7 @@ func (h *ChefOrderCancelHandler) RefundOrder(c *gin.Context) {
 
 	publishOrderUpdated(order)
 
-	c.JSON(http.StatusOK, order.ToChefResponse())
+	c.JSON(http.StatusOK, orderPhotos(c, order.ToChefResponse(), order))
 }
 
 // GetOrderInvoicePDF streams the tax-compliant PDF invoice for the
