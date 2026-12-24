@@ -229,12 +229,12 @@ func TestRequestDeletion_CleanAccountSoftDeletesAndStampsWindow(t *testing.T) {
 	db.Model(&models.User{}).Where("id = ?", user.ID).Count(&visible)
 	require.Zero(t, visible, "deleted user must be invisible to scoped queries")
 
-	// ...but still there, with a restore window ~180 days out.
+	// ...but still there, with the promised 90-day recovery period.
 	var stored models.User
 	require.NoError(t, db.Unscoped().First(&stored, "id = ?", user.ID).Error)
 	require.True(t, stored.DeletedAt.Valid)
 	require.NotNil(t, stored.PurgeAfter)
-	require.WithinDuration(t, time.Now().UTC().Add(RestoreWindow), *stored.PurgeAfter, time.Minute)
+	require.WithinDuration(t, stored.DeletedAt.Time.Add(90*24*time.Hour), *stored.PurgeAfter, time.Minute)
 
 	// Addresses survive the window. models.Address has no DeletedAt, so
 	// removing it here would be a hard delete and the restore promise would be

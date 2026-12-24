@@ -18,3 +18,13 @@ test("unknown hosts, internal paths and traversal never resolve to a portal",()=
   for (const uri of ["/internal/users/upsert","/../private","/.env","/%2e%2e/private","/bff","/auth","/api"])
     assert.equal(request("fe3dr.com",uri).statusCode,404);
 });
+
+test("reviewers receive public documents directly on clean URLs", () => {
+  for (const slug of ["privacy", "support", "account-deletion", "terms"]) {
+    for (const suffix of ["", "/"]) {
+      assert.equal(request("fe3dr.com", "/" + slug + suffix).uri, "/fe3dr.com/" + slug + ".html");
+    }
+    assert.equal(request("vendors.fe3dr.com", "/" + slug).uri, "/vendors.fe3dr.com/index.html");
+  }
+  assert.equal(request("fe3dr.com", "/privacy/extra").uri, "/fe3dr.com/index.html");
+});
