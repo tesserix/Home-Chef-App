@@ -50,3 +50,39 @@ Run SST from `infra/aws/sst` in account 838547582458. Review `npm run diff:produ
 Run `bash sites/publish.sh` to publish Customer, Vendor and Delivery. Each portal has its own prefix in the private, versioned S3 bucket. Upload new chunks before HTML and retain older chunks for open tabs. CloudFront excludes API, session and health responses from caching. The viewer function maps SPA navigation to the correct index using the requested host. Use `node --test sites/edge.test.mjs` and `python3 ../production/check-web.py`. A distribution change needs a direct check with the approved distribution hostname before the Terraform DNS rollout.
 
 For recovery, retain the previous web revision and its original routing until verification. A rollback requires approval. Restore the desired web count to one through SST and confirm all portal routes directly against the load balancer before changing DNS back through Terraform. An ECS task count of one on the backend still leaves a failure window while ECS replaces an unhealthy task.
+
+## Production capacity
+
+The private API task pairs the Go API with its loopback authentication proxy.
+The service starts at one 0.25 vCPU, 512 MiB ARM Fargate task. Application
+Auto Scaling owns the task count after creation. It targets 50% CPU and 65%
+memory, with a 60-second scale-out cooldown and a 300-second scale-in cooldown.
+AWS can expand on either signal. Both policies must agree before contraction.
+Cooldowns are not response deadlines. CloudWatch evaluation and task startup
+add time. One warm task limits idle cost but does not provide multi-AZ failover.
+
+At the three-task ceiling the application can open 12 Postgres connections,
+or 24 during a full rolling deployment. Check shared RDS connections, free
+memory and CPU credits before raising that ceiling. Check ALB target p95,
+HTTPCode_Target_5XX_Count, HTTPCode_ELB_5XX_Count, HealthyHostCount and
+ECS CPUUtilization and MemoryUtilization before tuning thresholds. High
+latency with low CPU can indicate a slow dependency. Scaling compute alone
+may increase pressure on that dependency.
+
+Valkey and NATS run together in a single private coordination task discovered
+as state.fe3dr.internal. Only clients with the application client security
+group can connect on TCP 6379 and 4222. The monitoring port is task-local.
+API scale-in no longer tears down the shared store. The coordination task
+itself is a single failure domain with ephemeral storage. Replacement stops
+the old task first and loses cached entries and local JetStream history.
+Do not treat this as durable event storage. Check pending work and schedule
+a maintenance window before changing the coordination task. Confirm both
+containers are healthy, Redis connected and /health/ready reports healthy
+NATS and database after a change. Review all in-process scheduled jobs for
+idempotence before expanding concurrency further.
+
+At Mumbai ARM on-demand pricing checked 2026-12-24, each task costs about
+USD 5.30 per 730-hour month (0.25 × 0.02383 + 0.5 × 0.00261 per hour).
+The baseline is USD 10.60 and three API tasks plus coordination cost
+USD 21.21 if held for the full month. Excludes rolling overlap, private
+DNS, discovery, ALB, networking, logging, monitoring, database and taxes.

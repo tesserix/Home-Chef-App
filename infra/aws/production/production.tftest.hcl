@@ -48,6 +48,10 @@ run "federated_mobile" {
 
 run "production_runtime" {
   assert {
+    condition     = length(aws_appautoscaling_target.api) == 0 && length(aws_appautoscaling_policy.api) == 0 && length(aws_ecs_service.coordination) == 0
+    error_message = "No scaling or coordination service before database initialization."
+  }
+  assert {
     condition     = !strcontains(aws_iam_role_policy.storage.policy, "s3:ListBucket") && !strcontains(aws_iam_role_policy.storage.policy, "838547582458/*") && strcontains(aws_iam_role_policy.storage.policy, "documents-838547582458/orders/*") && strcontains(aws_iam_role_policy.storage.policy, "assets-838547582458/customers/*/avatar/*")
     error_message = "Limit the runtime to known media folders without bucket listing."
   }
@@ -98,6 +102,35 @@ run "private_service_after_initialization" {
   override_data {
     target = data.aws_ssm_parameter.database_client
     values = { value = "sg-11111111111111111" }
+  }
+  assert {
+    condition = (
+      aws_ecs_task_definition.application.cpu == "256" &&
+      aws_ecs_task_definition.application.memory == "512" &&
+      aws_ecs_service.application[0].desired_count == 1 &&
+      aws_ecs_service.application[0].deployment_minimum_healthy_percent == 100 &&
+      aws_ecs_service.application[0].deployment_circuit_breaker[0].rollback &&
+      aws_appautoscaling_target.api[0].min_capacity == 1 &&
+      aws_appautoscaling_target.api[0].max_capacity == 3 &&
+      length(aws_appautoscaling_policy.api) == 2 &&
+      alltrue([for p in aws_appautoscaling_policy.api : (
+        p.target_tracking_scaling_policy_configuration[0].scale_in_cooldown >= 300 &&
+        p.target_tracking_scaling_policy_configuration[0].scale_out_cooldown <= 60 &&
+        !p.target_tracking_scaling_policy_configuration[0].disable_scale_in
+      )])
+    )
+    error_message = "Keep one warm API, bounded scale-out, gradual scale-in and rolling recovery."
+  }
+  assert {
+    condition = (
+      aws_ecs_service.coordination[0].desired_count == 1 &&
+      !aws_ecs_service.coordination[0].network_configuration[0].assign_public_ip &&
+      length(aws_ecs_service.coordination[0].load_balancer) == 0 &&
+      aws_ecs_service.coordination[0].deployment_maximum_percent == 100 &&
+      length(aws_vpc_security_group_ingress_rule.coordination) == 2 &&
+      length(aws_ecs_service.coordination[0].service_registries) == 1
+    )
+    error_message = "Replicas must share one private coordination service without a public endpoint."
   }
   assert {
     condition     = length(aws_ecs_service.application) == 1 && !aws_ecs_service.application[0].network_configuration[0].assign_public_ip
@@ -162,7 +195,7 @@ run "serverless_web" {
     values = { value = "prod-postgres.cp20a0gocbpb.ap-south-1.rds.amazonaws.com" }
   }
   assert {
-    condition     = alltrue([for host in keys(local.sites) : cloudflare_dns_record.origin[host].content == "d1rptvmfjf9to0.cloudfront.net"]) && aws_ecs_task_definition.application.cpu == "256" && aws_ecs_task_definition.application.memory == "1024"
+    condition     = alltrue([for host in keys(local.sites) : cloudflare_dns_record.origin[host].content == "d1rptvmfjf9to0.cloudfront.net"]) && aws_ecs_task_definition.application.cpu == "256" && aws_ecs_task_definition.application.memory == "512"
     error_message = "Use CloudFront for portals and a bounded backend task."
   }
 }

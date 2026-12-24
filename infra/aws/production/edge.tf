@@ -90,17 +90,18 @@ resource "aws_lb" "edge" {
 }
 
 resource "aws_lb_target_group" "app" {
-  for_each    = local.targets
-  name        = "${local.name}-${each.key}"
-  port        = each.value.port
-  protocol    = "HTTP"
-  target_type = "ip"
-  vpc_id      = "vpc-025f1580efc00ec41"
+  for_each             = local.targets
+  name                 = "${local.name}-${each.key}"
+  port                 = each.value.port
+  protocol             = "HTTP"
+  target_type          = "ip"
+  vpc_id               = "vpc-025f1580efc00ec41"
+  deregistration_delay = 60
   health_check {
     path              = each.value.check
     matcher           = "200"
     healthy_threshold = 2
-    interval          = 30
+    interval          = 15
     timeout           = 5
   }
 }
