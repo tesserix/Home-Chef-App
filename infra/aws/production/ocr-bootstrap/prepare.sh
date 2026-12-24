@@ -9,12 +9,13 @@ dir=$RUNNER_TEMP/ocr
 mkdir -m 700 "$dir"
 sed 's/aws_iam_role.runtime.id/"fe3dr-production-runtime"/' ocr.tf > "$dir/ocr.tf"
 jq '{ocr_image}' production.auto.tfvars.json > "$dir/ocr.auto.tfvars.json"
-cp .terraform.lock.hcl "$dir/"
+sed -n '/^provider "registry.terraform.io\/hashicorp\/aws" {$/,/^}$/p' .terraform.lock.hcl > "$dir/.terraform.lock.hcl"
+test -s "$dir/.terraform.lock.hcl"
 cd "$dir"
 cat > versions.tf <<'TF'
 terraform {
   required_providers {
-    aws = { source = "hashicorp/aws", version = "= 6.75.0" }
+    aws = { source = "hashicorp/aws", version = "~> 6.28" }
   }
 }
 provider "aws" {
