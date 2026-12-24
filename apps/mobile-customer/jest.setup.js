@@ -43,3 +43,6 @@ jest.mock('@react-native-async-storage/async-storage', () => {
     },
   };
 });
+
+// Analytics loads native modules that store tests do not need.
+jest.mock('./lib/analytics', () => ({ analytics: { capture: jest.fn() } }));

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { analytics } from '../lib/analytics';
 import type { CartBakeryConfig, CartItem, SelectedModifier } from '../types/customer';
 
 interface ChefSummary {
@@ -153,6 +154,7 @@ export const useCartStore = create<CartState>()(persist((set, get) => {
       baskets[chef.id] = { chefId: chef.id, chefName: chef.name, items: next, updatedAt: Date.now(), locationKey: state.locationKey };
       const visible = state.locationKey === null || state.eligibleChefIds?.includes(chef.id);
       set({ baskets, ...(visible ? { chefId: chef.id, chefName: chef.name, items: next } : {}) });
+      void analytics.capture('cart_item_added', { chef_id: chef.id, quantity: item.quantity });
       return 'ok';
     },
     removeItem: id => updateItems(get().items.filter(i => i.lineId !== id)),

@@ -2,6 +2,9 @@ import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCartStore } from './cart-store';
 import type { CartItem } from '../types/customer';
+import { analytics } from '../lib/analytics';
+
+jest.mock('../lib/analytics', () => ({ analytics: { capture: jest.fn() } }));
 
 const chefA = { id: 'chef-a', name: 'Anita Kitchen' };
 const chefB = { id: 'chef-b', name: 'Bhim Bites' };
@@ -24,6 +27,11 @@ beforeEach(() => {
 });
 
 describe('cart-store', () => {
+  it('records an added item without its name', () => {
+    useCartStore.getState().addItem(item({ quantity: 2 }), chefA);
+    expect(analytics.capture).toHaveBeenCalledWith('cart_item_added', { chef_id: 'chef-a', quantity: 2 });
+  });
+
   it('limits new vendor carts to ten without replacing saved contents', () => {
     const store = useCartStore.getState();
     for (let i = 0; i < 10; i++) {

@@ -18,6 +18,8 @@ import * as Notifications from 'expo-notifications';
 import { theme } from '@homechef/mobile-shared/theme';
 import { useToast, useAlert, showAlertOutsideReact } from '@homechef/mobile-shared/ui';
 import { api } from '../lib/api';
+import { analytics } from '../lib/analytics';
+import { AnalyticsSetting } from '@homechef/mobile-shared/analytics';
 import { useVendorPendingOrders } from '../hooks/useVendorOrders';
 
 // ---- Types ------------------------------------------------------------------
@@ -499,6 +501,13 @@ export default function SettingsScreen() {
               onValueChange={handleAutoScheduleToggle}
               hasBorderBottom={false}
             />
+          </View>
+        </View>
+
+        <Text style={styles.sectionLabel}>PRIVACY</Text>
+        <View style={styles.card}>
+          <View style={styles.cardInner}>
+            <AnalyticsSetting analytics={analytics} />
           </View>
         </View>
 

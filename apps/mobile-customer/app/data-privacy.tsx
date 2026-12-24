@@ -28,6 +28,8 @@ import {
 } from '../hooks/useDataPrivacy';
 import { friendlyErrorMessage } from '../lib/errors';
 import { useAuthStore } from '../store/auth-store';
+import { analytics } from '../lib/analytics';
+import { AnalyticsSetting } from '@homechef/mobile-shared/analytics';
 
 // Android ripple tints — translucent tokens, never a new literal colour.
 const CANVAS_RIPPLE = `${customerColors.canvas}33`;
@@ -189,6 +191,10 @@ export default function DataPrivacyScreen() {
               </View>
             )}
           </Pressable>
+        </View>
+
+        <View className="mx-4 mt-6 rounded-xl border border-hairline bg-canvas px-4">
+          <AnalyticsSetting analytics={analytics} />
         </View>
 
         {/* ── Pause (reversible) — offered before the destructive option so
