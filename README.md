@@ -115,19 +115,18 @@ Before you can run any mobile app you need:
    - `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` and `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` —
      from GCP Console → APIs & Services → Credentials → `home-chief-web`.
 
-2. **Firebase config files** (one per app per platform). These are NOT in the
-   repo. From the Firebase Console (project `tesseracthub-480811`):
-   - Download `google-services.json` and place at
-     `apps/mobile-{customer,vendor,delivery}/google-services.json` (Android).
-   - Download `GoogleService-Info.plist` and place at
-     `apps/mobile-{customer,vendor,delivery}/GoogleService-Info.plist` (iOS).
-   - Reference both in each app's `app.config.ts` under the `android` /
-     `ios` blocks.
+2. **Firebase config files** (one per app per platform). These are never
+   committed. Download `google-services.json` (Android) and
+   `GoogleService-Info.plist` (iOS) from the Firebase Console (project
+   `tesseracthub-480811`) into each `apps/mobile-{customer,vendor,delivery,admin}/`,
+   or point `GOOGLE_SERVICES_JSON` and `GOOGLE_SERVICE_INFO_PLIST` at copies.
+   CI reads them from the GitHub secrets `FIREBASE_ANDROID_<APP>` and
+   `FIREBASE_IOS_<APP>` (base64). Update a secret with
+   `base64 -i <file> | tr -d '\n' | gh secret set FIREBASE_ANDROID_<APP>`.
 
 3. **EAS builds.** Expo Application Services does not read `.env*` files at
    build time. Mirror every `EXPO_PUBLIC_*` var into the build profile's
-   `env` block in each `eas.json`. Firebase config files can be committed
-   (they contain no real secrets) or injected via `eas secrets`.
+   `env` block in each `eas.json`.
 
 ## Lint / typecheck / test
 
