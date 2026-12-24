@@ -1,3 +1,4 @@
+import { addressCountry } from "../lib/address";
 import { addressSchema } from '../lib/address';
 import { AddressCountrySelect } from '../components/address/AddressCountrySelect';
 // Checkout screen — address selection, order summary, then payment.
@@ -395,15 +396,20 @@ export default function CheckoutScreen() {
     }
   }, [addresses]);
 
+  const deliveryCountry = addressCountry(
+    (addresses.find(a => a.id === selectedAddressId) ?? addresses.find(a => a.isDefault) ?? addresses[0])?.country,
+  );
+
   // ─── Address form ─────────────────────────────────────────────────────────
 
   const {
     control: addrControl,
     handleSubmit: handleAddrSubmit,
     reset: resetAddrForm,
+    resetField: resetAddrField,
     setValue: setAddrValue,
     watch: watchAddress,
-    formState: { errors: addrErrors, isSubmitting: addrSubmitting },
+    formState: { errors: addrErrors, isSubmitting: addrSubmitting, isDirty: addrDirty },
   } = useForm<AddressFormValues>({
     resolver: zodResolver(addressSchema),
     defaultValues: {
@@ -413,10 +419,14 @@ export default function CheckoutScreen() {
       city: "",
       state: "",
       pincode: "",
-      country: "IN",
+      country: deliveryCountry,
       isDefault: false,
     },
   });
+
+  useEffect(() => {
+    if (showAddressForm && !addrDirty) resetAddrField("country", { defaultValue: deliveryCountry });
+  }, [showAddressForm, deliveryCountry, addrDirty, resetAddrField]);
 
   // Address autocomplete (Mappls + Photon via backend) — fills the form fields
   // below, which stay editable. Same UX as the onboarding address step.

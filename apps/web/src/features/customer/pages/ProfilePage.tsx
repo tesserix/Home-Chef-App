@@ -1,3 +1,5 @@
+import { isMarket, addressMarket } from '@/shared/utils/address-market';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useForm } from 'react-hook-form';
@@ -630,7 +632,7 @@ const emptyAddressForm: AddressFormData = {
   city: '',
   state: '',
   postalCode: '',
-  country: 'IN',
+  country: addressMarket(),
   isDefault: false,
 };
 
@@ -639,11 +641,12 @@ interface LocationOption {
   name: string;
 }
 
-const ADDRESS_LABELS = ['Home', 'Work', 'Other'];
+const ADDRESS_LABELS = ['Home', 'Office', 'Other'];
 
 const selectClass = 'w-full h-10 px-4 text-sm rounded-lg border-2 border-input bg-background shadow-1 hover:border-herb-tint focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-herb/20 focus-visible:border-herb disabled:opacity-50';
 
 function AddressesTab() {
+  const queryClient = useQueryClient();
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [loading, setLoading] = useState(true);
   const [formMode, setFormMode] = useState<'hidden' | 'add' | 'edit'>('hidden');
@@ -669,7 +672,7 @@ function AddressesTab() {
   // Load countries on mount
   useEffect(() => {
     apiClient.get<LocationOption[]>('/locations/countries')
-      .then(setCountries)
+      .then((options) => setCountries(options.filter((c) => isMarket(c.code))))
       .catch(() => {});
   }, []);
 
@@ -694,7 +697,8 @@ function AddressesTab() {
 
 
   const openAdd = () => {
-    setFormData(emptyAddressForm);
+    const saved = addresses.find((address) => address.isDefault) ?? addresses[0];
+    setFormData({ ...emptyAddressForm, country: addressMarket(saved?.country), isDefault: !addresses.length });
     setEditingId(null);
     setFormMode('add');
     setFormKey((k) => k + 1);
@@ -702,13 +706,13 @@ function AddressesTab() {
 
   const openEdit = (address: Address) => {
     setFormData({
-      label: address.label,
+      label: address.label === 'Work' ? 'Office' : address.label,
       line1: address.line1,
       line2: address.line2 || '',
       city: address.city,
       state: address.state,
       postalCode: address.postalCode,
-      country: address.country || 'IN',
+      country: addressMarket(address.country),
       isDefault: address.isDefault,
     });
     setEditingId(address.id);
@@ -736,6 +740,7 @@ function AddressesTab() {
         toast.success('Address updated');
       }
       cancelForm();
+      void queryClient.invalidateQueries({ queryKey: ['addresses'] });
       fetchAddresses();
     } catch {
       toast.error('Failed to save address');
@@ -749,6 +754,7 @@ function AddressesTab() {
     try {
       await apiClient.delete(`/addresses/${id}`);
       toast.success('Address deleted');
+      void queryClient.invalidateQueries({ queryKey: ['addresses'] });
       fetchAddresses();
     } catch {
       toast.error('Failed to delete address');

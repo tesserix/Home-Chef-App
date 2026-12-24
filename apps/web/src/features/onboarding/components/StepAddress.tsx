@@ -1,3 +1,4 @@
+import { isMarket } from '@/shared/utils/address-market';
 import { useState, useEffect } from 'react';
 import { useOnboardingStore } from '@/app/store/onboarding-store';
 import { Card } from '@/shared/components/ui/Card';
@@ -11,7 +12,7 @@ interface LocationOption {
   name: string;
 }
 
-const ADDRESS_LABELS = ['Home', 'Work', 'Other'];
+const ADDRESS_LABELS = ['Home', 'Office', 'Other'];
 
 export function StepAddress() {
   const { data, updateData } = useOnboardingStore();
@@ -21,7 +22,7 @@ export function StepAddress() {
   // Load countries on mount
   useEffect(() => {
     apiClient.get<LocationOption[]>('/locations/countries')
-      .then(setCountries)
+      .then((options) => setCountries(options.filter((c) => isMarket(c.code))))
       .catch(() => {});
   }, []);
 
@@ -62,7 +63,7 @@ export function StepAddress() {
           <span id="onboarding-address-type-label" className="mb-1.5 block text-sm font-medium text-foreground">Address type</span>
           <div className="flex gap-2">
             {ADDRESS_LABELS.map((label) => {
-              const isSelected = data.addressLabel === label;
+              const isSelected = (data.addressLabel === 'Work' ? 'Office' : data.addressLabel) === label;
               return (
                 <button
                   key={label}

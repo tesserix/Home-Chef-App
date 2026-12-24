@@ -1,3 +1,5 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { cacheOnboardingAddress, type ApiAddress } from '../../hooks/useAddresses';
 import { useState } from 'react';
 import { View, Text, Platform, Pressable, ScrollView, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -103,6 +105,7 @@ export default function PreferencesScreen() {
   const allergyPrefs = draft.foodAllergies;
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const queryClient = useQueryClient();
   const setOnboardingComplete = useAuthStore(
     (s) => s.setOnboardingComplete
   );
@@ -125,7 +128,7 @@ export default function PreferencesScreen() {
       // Backend (CompleteOnboarding) reads FLAT address fields, not a nested
       // `address` object — addressCity / addressState / addressPostalCode.
       // Sending a nested object silently dropped the address before.
-      await api.post('/v1/customer/onboarding/complete', {
+      const { data } = await api.post<{address?: ApiAddress}>('/v1/customer/onboarding/complete', {
         firstName: draft.firstName,
         lastName: draft.lastName,
         phone: draft.phone,
@@ -147,6 +150,9 @@ export default function PreferencesScreen() {
         dietaryPreferences: dietPrefs,
         foodAllergies: allergyPrefs,
       });
+
+      await cacheOnboardingAddress(queryClient, data.address);
+      void queryClient.invalidateQueries({ queryKey: ['profile'] });
 
       // Application saved — clear the local draft so a future re-onboard
       // (or a different account on this device) starts clean.

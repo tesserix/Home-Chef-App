@@ -12,8 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
-import { api } from '../../lib/api';
+import { useKitchenMarketState } from '../../hooks/useKitchenMarket';
 import { theme } from '@homechef/mobile-shared/theme';
 import { Skeleton, EmptyState } from '@homechef/mobile-shared/ui';
 import { useVendorMenu } from '../../hooks/useVendorMenu';
@@ -39,12 +38,7 @@ interface ListEntry {
 
 export default function MenuScreen() {
   const { data, isLoading, isError, refetch } = useVendorMenu();
-  const { data: profile } = useQuery({
-    queryKey: ['chef', 'profile'],
-    queryFn: () => api.get<{ payoutCountry?: string }>('/chef/profile').then(r => r.data),
-    staleTime: 60_000,
-  });
-  const currency = profile?.payoutCountry === 'NZ' ? 'NZD' : profile?.payoutCountry === 'AU' ? 'AUD' : 'INR';
+  const { market, isError: marketError, refetch: reloadMarket } = useKitchenMarketState();
   const [selectedCategoryId, setSelectedCategoryId] =
     useState<string>(ALL_CATEGORIES);
   const [searchQuery, setSearchQuery] = useState('');
@@ -138,12 +132,12 @@ export default function MenuScreen() {
 
   const hasItems = items.length > 0;
 
-  if (isError) {
+  if (isError || marketError) {
     return (
       <SafeAreaView style={styles.errorScreen}>
         <Text style={styles.errorBody}>Failed to load menu</Text>
         <Pressable
-          onPress={() => refetch()}
+          onPress={() => { reloadMarket(); void refetch(); }}
           accessibilityRole="button"
           accessibilityLabel="Retry loading menu"
           android_ripple={{ color: `${theme.colors.paper}33`, borderless: false }}
@@ -228,7 +222,7 @@ export default function MenuScreen() {
       )}
 
       {/* List / loading / empty */}
-      {isLoading ? (
+      {isLoading || !market ? (
         <View style={styles.skeletonStack}>
           <Skeleton height={64} style={{ marginBottom: 1 }} />
           <Skeleton height={64} style={{ marginBottom: 1 }} />
@@ -289,7 +283,7 @@ export default function MenuScreen() {
                 >
                   <MenuItemRow
                     item={entry.item}
-                    currency={currency}
+                    currency={market.currency}
                     onPress={() =>
                       router.push(`/menu/${entry.item!.id}/edit` as never)
                     }

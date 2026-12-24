@@ -13,7 +13,6 @@ import { customerColors } from '@homechef/mobile-shared/theme';
 import { useActiveAddress } from '../../hooks/useCustomerCoords';
 import { useIsGuest } from '../../hooks/useRequireAccount';
 import { useDeviceLocation } from '../../hooks/useDeviceLocation';
-import { savedAddressLabel } from '../../lib/address-label';
 
 interface AddressSwitcherProps {
   /** Opens the address sheet. The sheet is mounted at the screen root (a
@@ -54,7 +53,7 @@ export function AddressSwitcher({ onOpen }: AddressSwitcherProps) {
     : isLoading
       ? 'Loading address…'
       : address
-        ? savedAddressLabel(address)
+        ? [address.label, address.addressLine1, address.city].filter(Boolean).join(' · ')
         : hasAnyAddress
           ? 'Select delivery address'
           : 'Add delivery address';
@@ -64,7 +63,7 @@ export function AddressSwitcher({ onOpen }: AddressSwitcherProps) {
       ? `Showing kitchens near ${deviceLocation.label}. Tap to change your area.`
       : 'No location set. Tap to choose your area.'
     : address
-      ? `Delivering to ${savedAddressLabel(address)}. Tap to change address.`
+      ? `Delivering to ${triggerLabel}. Tap to change address.`
       : hasAnyAddress
         ? 'No address selected for delivery. Tap to choose one.'
         : 'No delivery address saved. Tap to add one.';

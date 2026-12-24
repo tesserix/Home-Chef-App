@@ -191,6 +191,8 @@ export default function ReviewScreen() {
             : old,
       );
       queryClient.invalidateQueries({ queryKey: ['chef', 'onboarding', 'status'] });
+      void queryClient.invalidateQueries({ queryKey: ['chef', 'market'] });
+      void queryClient.invalidateQueries({ queryKey: ['chef', 'profile'] });
       store.reset();
       router.replace('/(onboarding)/pending');
     } catch (error: unknown) {

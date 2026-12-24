@@ -1,4 +1,4 @@
-import { addressSchema } from "./address";
+import { addressCountry, addressSchema } from "./address";
 import { expect, it } from "@jest/globals";
 
 const address = {
@@ -15,6 +15,7 @@ it.each([
   ["NZ", "0620"],
   ["IN", "560001"],
 ])("accepts a %s postcode and preserves its country", (country, pincode) => {
+  expect(addressCountry(country)).toBe(country);
   expect(addressSchema.parse({ ...address, country, pincode })).toMatchObject({
     country,
     pincode,
@@ -32,4 +33,8 @@ it.each([
   expect(
     addressSchema.safeParse({ ...address, country, pincode }).success,
   ).toBe(false);
+});
+
+it('requires an explicit address label during setup',()=>{
+ expect(addressSchema.safeParse({...address,label:" "}).success).toBe(false);
 });

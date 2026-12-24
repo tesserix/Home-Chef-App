@@ -7,7 +7,7 @@
 // staying inline in checkout. Reuses AddressLabelSelect (components/address/)
 // and useAddressAutocomplete — no new address-entry UI invented.
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -23,7 +23,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { addressSchema as schema } from '../../lib/address';
+import { useActiveAddress } from '../../hooks/useCustomerCoords';
+import { addressCountry, addressSchema as schema } from '../../lib/address';
 import { AddressCountrySelect } from '../../components/address/AddressCountrySelect';
 import { router } from 'expo-router';
 import { ChevronLeft, Search } from 'lucide-react-native';
@@ -62,6 +63,8 @@ type AddressForm = z.infer<typeof schema>;
 
 export default function AddAddressScreen() {
   const { showAlert } = useAlert();
+  const { address, addresses } = useActiveAddress();
+  const country = addressCountry(address?.country);
   const createAddress = useCreateAddress();
   const [focusedField, setFocusedField] = useState<AddressField | null>(null);
 
@@ -69,8 +72,8 @@ export default function AddAddressScreen() {
     control,
     handleSubmit,
     setValue,
-    watch,
-    formState: { errors },
+    watch, resetField,
+    formState: { errors, isDirty },
   } = useForm<AddressForm>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -80,9 +83,13 @@ export default function AddAddressScreen() {
       city: '',
       state: '',
       pincode: '',
-      country: 'IN',
+      country,
     },
   });
+
+  useEffect(() => {
+    if (!isDirty) resetField('country', { defaultValue: country });
+  }, [country, isDirty, resetField]);
 
   // Address autocomplete (Photon/OpenStreetMap via the backend) — a shortcut
   // that fills the fields below; they stay editable.
@@ -124,7 +131,7 @@ export default function AddAddressScreen() {
         country: data.country,
         latitude: coords ? coords.lat : undefined,
         longitude: coords ? coords.lon : undefined,
-        isDefault: false,
+        isDefault: addresses.length === 0,
       });
       router.back();
     } catch (err) {

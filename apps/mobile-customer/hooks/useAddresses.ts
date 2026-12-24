@@ -10,13 +10,13 @@
 // in hooks/useChefs.ts. Without this map, addressData.data is undefined and the
 // checkout "Delivery Address" list renders empty even when a row exists.
 
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import { useAuthStore } from '../store/auth-store';
 import type { Address } from '../types/customer';
 
 // Raw address shape as returned by the Go API.
-interface ApiAddress {
+export interface ApiAddress {
   id: string;
   label?: string;
   line1: string;
@@ -44,6 +44,22 @@ function mapAddress(a: ApiAddress): Address {
     longitude: a.longitude,
     isDefault: a.isDefault,
   };
+}
+
+// A request started before onboarding can otherwise overwrite the saved default.
+export async function cacheOnboardingAddress(client: QueryClient, saved?: ApiAddress) {
+  const queryKey = ['addresses'];
+  await client.cancelQueries({ queryKey });
+  if (saved?.id) {
+    client.setQueryData<{ data: Address[] }>(queryKey, (old) => ({
+      data: [
+        mapAddress(saved),
+        ...(old?.data ?? []).filter((a) => a.id !== saved.id).map((a) => ({ ...a, isDefault: false })),
+      ],
+    }));
+  }
+  // Fetch the full list on the next mount, keeping the saved address visible.
+  await client.invalidateQueries({ queryKey, refetchType: 'none' });
 }
 
 export function useAddresses() {

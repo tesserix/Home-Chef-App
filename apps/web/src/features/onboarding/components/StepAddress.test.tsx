@@ -35,3 +35,11 @@ it.each([
     addressCountry: country, addressState: state, addressCity: city, addressPostalCode: postcode,
   });
 });
+
+it('offers Office and starts without a preselected address label', async()=>{
+ vi.spyOn(apiClient,'get').mockResolvedValue([]);
+ render(<StepAddress/>);
+ expect(useOnboardingStore.getState().data.addressLabel).toBe('');
+ await userEvent.click(screen.getByRole('radio',{name:'Office'}));
+ expect(useOnboardingStore.getState().data.addressLabel).toBe('Office');
+});

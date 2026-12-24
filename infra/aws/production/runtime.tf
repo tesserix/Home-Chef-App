@@ -41,7 +41,7 @@ locals {
   account = "838547582458"
   hosts   = keys(local.sites)
   images = {
-    api      = "sha256:81d69292fa9669a8f044ebff9aa2d07401cf0f1d10aa70dd8f4a0203ffded456"
+    api      = "sha256:fe1b65a9f21f4828f5244c28e1723c3055222c05fb801dfd413dc2d9bafaa250"
     auth-bff = "sha256:833a14d107efdd5f6c7c0a23a082b8be0a3408bbec61e7401772449ac96084de"
   }
   signup_parameter_arn = "arn:aws:ssm:ap-south-1:838547582458:parameter/fe3dr/production/slack/signup-webhook"

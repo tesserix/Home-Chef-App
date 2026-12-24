@@ -64,7 +64,7 @@ export default function PersonalScreen() {
     resolver: zodResolver(personalSchema),
     defaultValues: {
       country:
-        personalInfo.city || personalInfo.state || personalInfo.emergencyPhone
+        personalInfo.countryChosen || personalInfo.city || personalInfo.state || personalInfo.emergencyPhone
           ? personalInfo.country
           : deviceMarket(),
       state: personalInfo.state ?? '',
@@ -78,7 +78,7 @@ export default function PersonalScreen() {
 
   const manualCountry = useRef(false);
   useEffect(() => {
-    if (personalInfo.city || personalInfo.state || personalInfo.emergencyPhone) return;
+    if (personalInfo.countryChosen || personalInfo.city || personalInfo.state || personalInfo.emergencyPhone) return;
     let active = true;
     void import('expo-location')
       .then((location) => locateAddress(location))

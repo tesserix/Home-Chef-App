@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 interface PersonalInfo {
   country: 'IN' | 'AU' | 'NZ';
+  countryChosen?: boolean;
   state: string;
   city: string;
   emergencyContact: string;
