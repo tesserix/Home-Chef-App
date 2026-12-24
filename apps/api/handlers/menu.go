@@ -203,6 +203,10 @@ func (h *MenuHandler) CreateMenuItem(c *gin.Context) {
 		return
 	}
 
+	review, ok := checkPrice(c, *chef, req.Price, req.PriceReview)
+	if !ok {
+		return
+	}
 	item := models.MenuItem{
 		ChefID:        chef.ID,
 		Name:          req.Name,
@@ -232,12 +236,36 @@ func (h *MenuHandler) CreateMenuItem(c *gin.Context) {
 		}
 	}
 
-	if err := database.DB.Create(&item).Error; err != nil {
-		log.Printf("Failed to create menu item: %v", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create menu item"})
+	var approvalReq models.ApprovalRequest
+	if err := database.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&item).Error; err != nil {
+			return err
+		}
+		// Create approval request for admin review
+		submittedData, _ := json.Marshal(map[string]interface{}{
+			"name": item.Name, "description": item.Description,
+			"priceReview": review, "price": item.Price, "comparePrice": item.ComparePrice,
+			"dietaryTags": item.DietaryTags, "allergens": item.Allergens,
+			"prepTime": item.PrepTime, "portionSize": item.PortionSize,
+			"serves": item.Serves, "isFeatured": item.IsFeatured,
+		})
+		approvalReq = models.ApprovalRequest{
+			Type:          models.ApprovalMenuItemNew,
+			Status:        models.ApprovalPending,
+			Priority:      "normal",
+			ChefID:        &chef.ID,
+			SubmittedByID: userID,
+			EntityType:    "menu_item",
+			EntityID:      item.ID,
+			Title:         fmt.Sprintf("New Menu Item: %s", item.Name),
+			Description:   fmt.Sprintf("New item ₹%.0f - %s", item.Price, item.Name),
+			SubmittedData: string(submittedData),
+		}
+		return tx.Create(&approvalReq).Error
+	}); err != nil {
+		c.JSON(500, gin.H{"error": "Failed to save menu item and approval"})
 		return
 	}
-
 	// Save add-on groups + combo components (#52, replace-all).
 	if err := saveItemModifiers(item.ID, chef.ID, req.ModifierGroups, req.ComboItems); err != nil {
 		log.Printf("Failed to save item modifiers/combo: %v", err)
@@ -249,27 +277,6 @@ func (h *MenuHandler) CreateMenuItem(c *gin.Context) {
 		return
 	}
 
-	// Create approval request for admin review
-	submittedData, _ := json.Marshal(map[string]interface{}{
-		"name": item.Name, "description": item.Description,
-		"price": item.Price, "comparePrice": item.ComparePrice,
-		"dietaryTags": item.DietaryTags, "allergens": item.Allergens,
-		"prepTime": item.PrepTime, "portionSize": item.PortionSize,
-		"serves": item.Serves, "isFeatured": item.IsFeatured,
-	})
-	approvalReq := models.ApprovalRequest{
-		Type:          models.ApprovalMenuItemNew,
-		Status:        models.ApprovalPending,
-		Priority:      "normal",
-		ChefID:        &chef.ID,
-		SubmittedByID: userID,
-		EntityType:    "menu_item",
-		EntityID:      item.ID,
-		Title:         fmt.Sprintf("New Menu Item: %s", item.Name),
-		Description:   fmt.Sprintf("New item ₹%.0f - %s", item.Price, item.Name),
-		SubmittedData: string(submittedData),
-	}
-	database.DB.Create(&approvalReq)
 	if err := services.EnqueueEvent(database.DB, services.SubjectApprovalCreated, "approval.created", userID, map[string]interface{}{
 		"approval_id": approvalReq.ID.String(), "type": string(approvalReq.Type),
 		"chef_id": chef.ID.String(), "title": approvalReq.Title,
@@ -379,14 +386,56 @@ func (h *MenuHandler) UpdateMenuItem(c *gin.Context) {
 		priceChanged = true
 	}
 
+	var review gin.H
+	if priceChanged {
+		var ok bool
+		review, ok = checkPrice(c, chef, *req.Price, req.PriceReview)
+		if !ok {
+			return
+		}
+	} else {
+		delete(updates, "price")
+	}
+	var approvalReq models.ApprovalRequest
 	if len(updates) > 0 {
-		if err := database.DB.Model(&item).Updates(updates).Error; err != nil {
-			log.Printf("Failed to update menu item: %v", err)
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update menu item"})
+		err := database.DB.Transaction(func(tx *gorm.DB) error {
+			q := tx.Model(&item)
+			if priceChanged {
+				q = q.Where("price = ?", oldPrice)
+			}
+			saved := q.Updates(updates)
+			if saved.Error != nil {
+				return saved.Error
+			}
+			if !priceChanged {
+				return nil
+			}
+			if saved.RowsAffected != 1 {
+				return gorm.ErrRecordNotFound
+			}
+			submittedData, _ := json.Marshal(map[string]interface{}{
+				"itemName": item.Name, "currentPrice": oldPrice,
+				"priceReview": review, "newPrice": *req.Price, "reason": "Price updated by chef",
+			})
+			approvalReq = models.ApprovalRequest{
+				Type:          models.ApprovalPricingChange,
+				Status:        models.ApprovalPending,
+				Priority:      "normal",
+				ChefID:        &chef.ID,
+				SubmittedByID: userID,
+				EntityType:    "menu_item",
+				EntityID:      item.ID,
+				Title:         fmt.Sprintf("Price Change: %s", item.Name),
+				Description:   fmt.Sprintf("₹%.0f → ₹%.0f for %s", oldPrice, *req.Price, item.Name),
+				SubmittedData: string(submittedData),
+			}
+			return tx.Create(&approvalReq).Error
+		})
+		if err != nil {
+			c.JSON(500, gin.H{"error": "Could not save changes and approval. Refresh the item and try again."})
 			return
 		}
 	}
-
 	// Replace add-on groups + combo components when the chef edited them (#52).
 	if req.ModifierGroups != nil || req.ComboItems != nil {
 		groups := []ModifierGroupInput{}
@@ -413,25 +462,7 @@ func (h *MenuHandler) UpdateMenuItem(c *gin.Context) {
 		}
 	}
 
-	// Create approval request for significant changes (price, name)
 	if priceChanged {
-		submittedData, _ := json.Marshal(map[string]interface{}{
-			"itemName": item.Name, "currentPrice": oldPrice,
-			"newPrice": *req.Price, "reason": "Price updated by chef",
-		})
-		approvalReq := models.ApprovalRequest{
-			Type:          models.ApprovalPricingChange,
-			Status:        models.ApprovalPending,
-			Priority:      "normal",
-			ChefID:        &chef.ID,
-			SubmittedByID: userID,
-			EntityType:    "menu_item",
-			EntityID:      item.ID,
-			Title:         fmt.Sprintf("Price Change: %s", item.Name),
-			Description:   fmt.Sprintf("₹%.0f → ₹%.0f for %s", oldPrice, *req.Price, item.Name),
-			SubmittedData: string(submittedData),
-		}
-		database.DB.Create(&approvalReq)
 		if err := services.EnqueueEvent(database.DB, services.SubjectApprovalCreated, "approval.created", userID, map[string]interface{}{
 			"approval_id": approvalReq.ID.String(), "type": string(approvalReq.Type),
 			"chef_id": chef.ID.String(), "title": approvalReq.Title,
@@ -814,19 +845,20 @@ func (h *MenuHandler) DeleteMenuItemImage(c *gin.Context) {
 // ---------- Request types ----------
 
 type CreateMenuItemRequest struct {
-	Name         string   `json:"name" binding:"required"`
-	Description  string   `json:"description"`
-	Price        float64  `json:"price" binding:"required,gt=0"`
-	ComparePrice float64  `json:"comparePrice"`
-	CategoryID   string   `json:"categoryId"`
-	ImageURL     string   `json:"imageUrl"`
-	DietaryTags  []string `json:"dietaryTags"`
-	Allergens    []string `json:"allergens"`
-	Ingredients  []string `json:"ingredients"`
-	PrepTime     int      `json:"prepTime"`
-	PortionSize  string   `json:"portionSize"`
-	Serves       int      `json:"serves"`
-	SpiceLevel   int      `json:"spiceLevel"`
+	PriceReview  *PriceReview `json:"priceReview"`
+	Name         string       `json:"name" binding:"required"`
+	Description  string       `json:"description"`
+	Price        float64      `json:"price" binding:"required,gt=0"`
+	ComparePrice float64      `json:"comparePrice"`
+	CategoryID   string       `json:"categoryId"`
+	ImageURL     string       `json:"imageUrl"`
+	DietaryTags  []string     `json:"dietaryTags"`
+	Allergens    []string     `json:"allergens"`
+	Ingredients  []string     `json:"ingredients"`
+	PrepTime     int          `json:"prepTime"`
+	PortionSize  string       `json:"portionSize"`
+	Serves       int          `json:"serves"`
+	SpiceLevel   int          `json:"spiceLevel"`
 	// IsVeg is nullable: send true/false to set, omit/null to leave unset.
 	IsVeg      *bool `json:"isVeg"`
 	IsFeatured bool  `json:"isFeatured"`
@@ -895,19 +927,20 @@ type ComboItemInput struct {
 }
 
 type UpdateMenuItemRequest struct {
-	Name         *string   `json:"name"`
-	Description  *string   `json:"description"`
-	Price        *float64  `json:"price"`
-	ComparePrice *float64  `json:"comparePrice"`
-	CategoryID   *string   `json:"categoryId"`
-	ImageURL     *string   `json:"imageUrl"`
-	DietaryTags  *[]string `json:"dietaryTags"`
-	Allergens    *[]string `json:"allergens"`
-	Ingredients  *[]string `json:"ingredients"`
-	PrepTime     *int      `json:"prepTime"`
-	PortionSize  *string   `json:"portionSize"`
-	Serves       *int      `json:"serves"`
-	SpiceLevel   *int      `json:"spiceLevel"`
+	PriceReview  *PriceReview `json:"priceReview"`
+	Name         *string      `json:"name"`
+	Description  *string      `json:"description"`
+	Price        *float64     `json:"price"`
+	ComparePrice *float64     `json:"comparePrice"`
+	CategoryID   *string      `json:"categoryId"`
+	ImageURL     *string      `json:"imageUrl"`
+	DietaryTags  *[]string    `json:"dietaryTags"`
+	Allergens    *[]string    `json:"allergens"`
+	Ingredients  *[]string    `json:"ingredients"`
+	PrepTime     *int         `json:"prepTime"`
+	PortionSize  *string      `json:"portionSize"`
+	Serves       *int         `json:"serves"`
+	SpiceLevel   *int         `json:"spiceLevel"`
 	// IsVeg: send true/false to set, omit to leave unchanged.
 	// Note: to explicitly clear the flag (reset to "not set"), the API would
 	// need a tri-state sentinel — deferred for v2.

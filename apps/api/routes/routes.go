@@ -623,6 +623,9 @@ func SetupRouter() *gin.Engine {
 		chefMenu.Use(bffAuth(bffKey, bffWindow), middleware.RequirePool(models.PoolBusiness))
 		{
 			chefMenu.GET("", menuHandler.GetChefMenuItems)
+			chefMenu.GET("/price-guide", menuHandler.PriceGuide)
+			chefMenu.POST("/photo-review", middleware.RateLimitByUser(0.1, 5), menuHandler.ReviewPhoto)
+			chefMenu.POST("/compare", middleware.RateLimitByUser(0.5, 8), menuHandler.CompareMenu)
 			chefMenu.GET("/categories", menuHandler.GetCategories)
 			chefMenu.POST("/categories", menuHandler.CreateCategory)
 			chefMenu.PUT("/categories/:categoryId", menuHandler.UpdateCategory)

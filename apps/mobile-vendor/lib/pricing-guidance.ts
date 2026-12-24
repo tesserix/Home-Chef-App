@@ -6,9 +6,7 @@
  * restaurant instead, and the chef gets no order at all. Chefs set prices in
  * isolation with no view of that, so the form nudges at the moment they type.
  *
- * This is guidance, never a block: the chef knows their dish, their portion
- * and their ingredient cost better than we do. A premium biryani for six can
- * legitimately sit above the line.
+ * Premium prices require a chef explanation and acknowledgement.
  */
 
 /**
@@ -52,27 +50,10 @@ export function pricingHint(
   const value = Number(String(price).trim());
   if (!Number.isFinite(value) || value <= 0) return null;
 
-  if (isBakery) {
-    if (value < BAKERY_PARITY_PRICE) return null;
-    return {
-      tone: 'warn',
-      message:
-        `At ₹${Math.round(value)} this is above what a bakery charges for a cake this ` +
-        `size. Customers order from a home baker for a better cake at a fairer price — ` +
-        `keep it below ₹${BAKERY_PARITY_PRICE} unless the tiers, weight or decoration ` +
-        `genuinely justify it.`,
-    };
-  }
-
-  if (value >= RESTAURANT_PARITY_PRICE) {
-    return {
-      tone: 'warn',
-      message:
-        `At ₹${Math.round(value)} this is restaurant pricing. Customers pick home chefs ` +
-        `for better food at a lower price — if it costs the same, they'll order from a ` +
-        `restaurant instead. Keep it below ₹${RESTAURANT_PARITY_PRICE} unless the portion ` +
-        `genuinely justifies it.`,
-    };
-  }
-  return null;
+  const guide = isBakery ? BAKERY_PARITY_PRICE : RESTAURANT_PARITY_PRICE;
+  if (value < guide) return null;
+  return {
+    tone: 'warn',
+    message: `Your price is ₹${value}. Fe3dr suggests staying below ₹${guide} to encourage repeat orders. This ${isBakery ? 'bakery' : 'restaurant'} guide is independent of local quotes.`,
+  };
 }

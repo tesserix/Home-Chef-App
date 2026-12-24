@@ -69,6 +69,8 @@ export default function NewMenuItemScreen() {
       const result = await createMutation.mutateAsync({
         name: values.name,
         description: values.description,
+        portionSize: values.portionSize,
+        priceReview: values.priceReview,
         price: Number(values.price),
         categoryId: values.categoryId,
         isVeg: values.isVeg,

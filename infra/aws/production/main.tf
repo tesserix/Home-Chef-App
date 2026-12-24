@@ -1,5 +1,5 @@
 resource "aws_ecr_repository" "images" {
-  for_each             = toset(["api", "auth-bff", "web"])
+  for_each             = toset(["api", "auth-bff", "web", "chef-agent"])
   name                 = "fe3dr-production/${each.key}"
   image_tag_mutability = "IMMUTABLE"
   image_scanning_configuration { scan_on_push = true }

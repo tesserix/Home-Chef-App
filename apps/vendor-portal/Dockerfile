@@ -24,6 +24,7 @@ RUN --mount=type=secret,id=npm_token \
     pnpm install --frozen-lockfile --filter @homechef/vendor-portal... && \
     sed -i '/_authToken/d' .npmrc
 
+COPY packages/chef-assist ./packages/chef-assist
 COPY apps/vendor-portal ./apps/vendor-portal
 COPY packages/web-analytics ./packages/web-analytics
 WORKDIR /app/apps/vendor-portal

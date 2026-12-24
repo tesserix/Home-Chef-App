@@ -132,6 +132,8 @@ export interface MenuResponse {
 }
 
 export interface CreateMenuItemPayload {
+  portionSize?: string;
+  priceReview?: { reason:string; acknowledged:boolean };
   name: string;
   description: string;
   price: number;

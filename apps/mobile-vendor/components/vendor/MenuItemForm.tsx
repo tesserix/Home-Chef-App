@@ -9,6 +9,8 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
+  Button,
+  Switch,
   ActivityIndicator,
   Animated,
   KeyboardAvoidingView,
@@ -29,6 +31,10 @@ import { ChevronLeft, Plus } from 'lucide-react-native';
 import { theme } from '@homechef/mobile-shared/theme';
 import { useToast, useAlert } from '@homechef/mobile-shared/ui';
 import { validationSummary } from '../../lib/menu-validation';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { DishReview } from './DishReview';
+import { api } from '../../lib/api';
+import { comparison, fillBlanks, risk, validReview, type Comparison, type Review } from '../../../../packages/chef-assist/menu';
 import { pricingHint } from '../../lib/pricing-guidance';
 import { DIET_OPTIONS, ALLERGEN_OPTIONS } from '@homechef/mobile-shared/dietary';
 import { SelectField } from '../SelectField';
@@ -75,6 +81,8 @@ export interface MenuItemFormValues {
   name: string;
   description: string;
   price: string;
+  portionSize?: string;
+  priceReview?: Review;
   categoryId: string;
   isVeg: boolean;
   // Extra diet tags + declared allergens (#41).
@@ -492,6 +500,18 @@ export function MenuItemForm({
   // Form state — plain useState mirrors profile.tsx's EditableField pattern
   const [name, setName] = useState(initialValues.name);
   const [description, setDescription] = useState(initialValues.description);
+  const [photo, setPhoto] = useState('');
+  const [reason, setReason] = useState('');
+  const [acknowledged, setAcknowledged] = useState(false);
+  const [portionSize, setPortionSize] = useState(initialValues.portionSize ?? '');
+  const {data: policy} = useQuery({
+    queryKey: ['chef','price-guide'],
+    queryFn: () => api.get<{priceGuide?:number;photoReview:boolean}>('/chef/menu/price-guide').then(r=>r.data),
+    retry: false,
+  });
+  const market = useMutation({
+    mutationFn: (input:{name:string;portion:string}) => api.post<Comparison>('/chef/menu/compare',input).then(r=>r.data),
+  });
   const [price, setPrice] = useState(initialValues.price);
   const [categoryId, setCategoryId] = useState(initialValues.categoryId);
   const [isVeg, setIsVeg] = useState(initialValues.isVeg);
@@ -520,6 +540,7 @@ export function MenuItemForm({
       name,
       description,
       price,
+      portionSize,
       categoryId,
       isVeg,
       dietaryTags: dietTags,
@@ -536,6 +557,7 @@ export function MenuItemForm({
     name,
     description,
     price,
+    portionSize,
     categoryId,
     isVeg,
     dietTags,
@@ -573,6 +595,7 @@ export function MenuItemForm({
   const isDirty =
     name !== initialValues.name ||
     description !== initialValues.description ||
+    portionSize !== (initialValues.portionSize ?? '') ||
     price !== initialValues.price ||
     categoryId !== initialValues.categoryId ||
     isVeg !== initialValues.isVeg ||
@@ -623,6 +646,9 @@ export function MenuItemForm({
     if (!price.trim() || isNaN(priceNum) || priceNum <= 0 || priceNum > 10_000) {
       next.price = `Price must be between ${symbol}1 and ${symbol}10,000`;
     }
+    if (premium && !validReview(reason,acknowledged)) {
+      next.price = 'Explain the price in 15–400 characters and confirm the retention risk.';
+    }
     if (!categoryId) next.categoryId = 'Select a category';
     setErrors(next);
     errorsRef.current = next;
@@ -631,7 +657,9 @@ export function MenuItemForm({
 
   // ---- Handlers -------------------------------------------------------------
 
-  const priceGuidance = pricingHint(price, { isBakery, currency });
+  const guide = policy?.priceGuide ?? (isBakery ? 2500 : 500);
+  const priceGuidance = guide > 0 && Number(price) >= guide ? pricingHint(price, { isBakery: guide === 2500, currency }) : null;
+  const premium = !!priceGuidance && (mode !== 'edit' || Number(price) !== Number(initialValues.price));
 
   function handleSave() {
     if (!validate()) {
@@ -649,6 +677,8 @@ export function MenuItemForm({
         name: name.trim(),
         description: description.trim(),
         price,
+        portionSize,
+        priceReview: premium ? {reason, acknowledged} : undefined,
         categoryId,
         isVeg,
         dietaryTags: dietTags,
@@ -738,7 +768,10 @@ export function MenuItemForm({
       aspect: [4, 3],
     });
     const asset = result.canceled ? null : result.assets[0];
-    if (asset && acceptImage(asset)) addPhoto(asset.uri);
+    if (asset && acceptImage(asset)) {
+      if (policy?.photoReview) setPhoto(asset.uri);
+      else addPhoto(asset.uri);
+    }
   }
 
   async function pickFromLibrary() {
@@ -750,7 +783,10 @@ export function MenuItemForm({
       aspect: [4, 3],
     });
     const asset = result.canceled ? null : result.assets[0];
-    if (asset && acceptImage(asset)) addPhoto(asset.uri);
+    if (asset && acceptImage(asset)) {
+      if (policy?.photoReview) setPhoto(asset.uri);
+      else addPhoto(asset.uri);
+    }
   }
 
   // Let the chef take a live photo or pick from the library, with a clear
@@ -758,7 +794,7 @@ export function MenuItemForm({
   function handleAddMedia() {
     showAlert(
       'Add a photo',
-      "Show the dish only — please don't include people's faces, IDs, addresses, vehicle number plates, or any personal information.",
+      (policy?.photoReview ? 'AI checks a smaller copy for lighting and suggests dish details. ' : '') + "Show the dish only — please don't include people's faces, IDs, addresses, vehicle number plates, or any personal information.",
       [
         { text: 'Take Photo', onPress: () => void takePhoto() },
         { text: 'Choose from Library', onPress: () => void pickFromLibrary() },
@@ -878,6 +914,15 @@ export function MenuItemForm({
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
+          {!!photo && <DishReview uri={photo} canFill={!name.trim() || !description.trim()} finish={(uri,draft)=>{
+            setPhoto('');
+            if (draft) {
+              const fields=fillBlanks(name,description,draft);
+              if(fields.name)setName(fields.name);
+              if(fields.description)setDescription(fields.description);
+            }
+            if(uri)addPhoto(uri);
+          }} />}
           {/* PHOTOS section */}
           <Text style={styles.sectionLabel}>PHOTOS</Text>
           <View style={styles.card}>
@@ -971,6 +1016,15 @@ export function MenuItemForm({
               />
             </FormField>
 
+            <FormField label="Portion size">
+              <TextInput style={styles.textInput} value={portionSize} onChangeText={setPortionSize} placeholder="For example, 250 g" maxLength={60}/>
+              <Text style={styles.priceHelp}>Compare local prices by dish and weight. Public dish references may be available.</Text>
+              <Button title={market.isPending?'Checking…':'Compare prices'} disabled={!name || !portionSize || market.isPending}
+                onPress={()=>market.mutate({name,portion:portionSize})}/>
+              {market.variables?.name===name && market.variables?.portion===portionSize &&
+                <Text accessibilityLiveRegion="polite" style={styles.priceHelp}>{market.data ? comparison(market.data) : market.isError ? 'Comparison unavailable. Check the weight or try later.' : ''}</Text>}
+            </FormField>
+
             {/* Price — inline currency prefix + tabular value. Matches body-size
                 inputs above for consistent rhythm; the dashboard / detail
                 hero treatments are where the Geist-Bold display weight
@@ -985,6 +1039,7 @@ export function MenuItemForm({
                   value={price}
                   onChangeText={(t) => {
                     setPrice(t);
+                    setAcknowledged(false);
                     if (errors.price) setErrors((e) => ({ ...e, price: undefined }));
                   }}
                   placeholder="0"
@@ -999,9 +1054,14 @@ export function MenuItemForm({
                   onBlur={() => setFocusedField((f) => (f === 'price' ? null : f))}
                 />
               </View>
-              {/* Always-on positioning guidance, plus a louder nudge once the
-                  price reaches restaurant parity. Guidance only — never a
-                  block; the chef knows their portion and ingredient cost. */}
+              {premium && <>
+                <Text style={styles.priceWarn}>What justifies this price? (15–400 characters)</Text>
+                <TextInput accessibilityLabel="Price explanation" style={styles.textInput} multiline maxLength={400} value={reason} onChangeText={setReason} placeholder="For example, a family pack for four adults"/>
+                <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
+                  <Switch accessibilityLabel={risk} value={acknowledged} onValueChange={setAcknowledged}/>
+                  <Text style={[styles.priceHelp,{flex:1}]}>{risk}</Text>
+                </View>
+              </>}
               {priceGuidance ? (
                 <Text style={styles.priceWarn}>{priceGuidance.message}</Text>
               ) : (
