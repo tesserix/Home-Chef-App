@@ -262,6 +262,24 @@ func DeleteVendorSecret(ctx context.Context, vendorID, field string) error {
 	return nil
 }
 
+// DeletePlatformSecret destroys every version of a purged gateway key.
+func DeletePlatformSecret(ctx context.Context, secretName string) error {
+	if SecretWritesPaused() {
+		return ErrSecretWritesPaused
+	}
+	if baoClient != nil {
+		return baoClient.Delete(ctx, secretName)
+	}
+	if secretClient == nil {
+		return fmt.Errorf("secret manager not initialized")
+	}
+	name := fmt.Sprintf("projects/%s/secrets/%s", config.AppConfig.GCSProjectID, secretName)
+	if err := secretClient.DeleteSecret(ctx, &secretmanagerpb.DeleteSecretRequest{Name: name}); err != nil && !isNotFound(err) {
+		return fmt.Errorf("failed to delete secret %s: %w", secretName, err)
+	}
+	return nil
+}
+
 // isAlreadyExists checks if the error is an "already exists" gRPC error
 func isAlreadyExists(err error) bool {
 	if err == nil {

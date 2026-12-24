@@ -4,7 +4,10 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+	"github.com/homechef/api/database"
 	"github.com/homechef/api/middleware"
+	"github.com/homechef/api/models"
 	"github.com/homechef/api/services"
 )
 
@@ -62,7 +65,7 @@ func (h *PlatformHandler) GetPublicConfig(c *gin.Context) {
 	p := services.GetPlatformPolicy()
 	open, msg := services.IsPlatformOpen()
 	resp := publicPlatformConfig{
-		PlatformFeePercent: p.PlatformFeePercent,
+		PlatformFeePercent: services.PlatformFeePercentFor(database.DB, chefCurrency(c.Query("chefId")), p.PlatformFeePercent),
 		TaxPercent:         p.TaxPercent,
 		BaseDeliveryFee:    p.BaseDeliveryFee,
 		Timezone:           p.Timezone,
@@ -171,4 +174,17 @@ func (h *PlatformHandler) AdminUpdatePolicy(c *gin.Context) {
 	}
 	services.LogAudit(c, "platform.policy.update", "platform_policy", "", nil, current)
 	c.JSON(http.StatusOK, current)
+}
+
+// chefCurrency is empty for an unknown chef, which keeps the default platform fee.
+func chefCurrency(chefID string) string {
+	id, err := uuid.Parse(chefID)
+	if err != nil {
+		return ""
+	}
+	var chef models.ChefProfile
+	if err := database.DB.Select("payout_country").First(&chef, "id = ?", id).Error; err != nil {
+		return ""
+	}
+	return services.CurrencyForCountry(chef.PayoutCountry)
 }

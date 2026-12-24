@@ -352,8 +352,7 @@ func approveOneRequest(id uuid.UUID, adminUserID uuid.UUID, notes, mode string) 
 	previousStatus := string(approval.Status)
 	now := time.Now()
 
-	// Persist the admin's live/test choice on the approval BEFORE any activation
-	// path runs, so the durable Temporal activity can read it back on retry.
+	// Persist the admin's live/test choice before activation reads it.
 	mode = models.NormalizeMode(mode)
 	database.DB.Model(&approval).Updates(map[string]interface{}{
 		"status":         models.ApprovalApproved,
@@ -375,13 +374,8 @@ func approveOneRequest(id uuid.UUID, adminUserID uuid.UUID, notes, mode string) 
 	// Apply side effects based on type
 	switch approval.Type {
 	case models.ApprovalKitchenOnboarding:
-		// Activation (verify + activate chef, promote user role). Runs durably via
-		// a Temporal workflow when ONBOARDING_WORKFLOW_ENABLED is on — so a crash
-		// mid-activation retries instead of leaving the chef approved-but-inactive
-		// — otherwise inline. Same idempotent op either way (#126).
-		if services.OnboardingWorkflowActive() {
-			services.StartOnboardingActivation(approval.ID)
-		} else if err := services.ActivateChefOnboarding(database.DB, approval.ID, mode); err != nil {
+		// Verify and activate the chef, and promote the user role.
+		if err := services.ActivateChefOnboarding(database.DB, approval.ID, mode); err != nil {
 			log.Printf("onboarding: inline activation failed for approval %s: %v", approval.ID, err)
 		}
 

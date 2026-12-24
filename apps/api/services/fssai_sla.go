@@ -1,12 +1,4 @@
-// FSSAI filing-request SLA bridge. The request lifecycle publishes
-// fssai.request.* to NATS; this consumer turns those into the
-// FssaiRequestWorkflow loop: `submitted` SignalWithStarts the per-request
-// workflow, every later status signals it, and a terminal status lets it
-// complete.
-//
-// The chef pays up front and cannot get a refund, so a request going quiet is
-// the one outcome that must not be possible. When Temporal is disabled this
-// degrades to nothing — the admin queue is still the primary surface.
+// FSSAI request SLA: NATS events set the clock, the reminder sweep sends the nudges.
 package services
 
 import (
@@ -21,9 +13,6 @@ import (
 
 	"github.com/homechef/api/database"
 	"github.com/homechef/api/models"
-	apitemporal "github.com/homechef/api/temporal"
-	"github.com/homechef/api/temporal/workflows"
-	"go.temporal.io/api/serviceerror"
 )
 
 // RegisterFssaiSlaConsumers binds the durable consumer for filing-request
@@ -36,6 +25,24 @@ func RegisterFssaiSlaConsumers(ctx context.Context, cm *ConsumerManager) error {
 		Subjects: []string{"fssai.request.>"},
 		Handler:  handleFssaiRequestEvent,
 	})
+}
+
+// Nudge kinds.
+const (
+	FssaiNoticeUnworked  = "unworked"
+	FssaiNoticeStalled   = "stalled"
+	FssaiNoticeChefChase = "chef_chase"
+)
+
+// FssaiNotice is one SLA nudge.
+type FssaiNotice struct {
+	Kind        string        `json:"kind"`
+	RequestID   string        `json:"requestId"`
+	ChefID      string        `json:"chefId"`
+	UserID      string        `json:"userId"`
+	KitchenName string        `json:"kitchenName"`
+	Mode        string        `json:"mode"`
+	Waiting     time.Duration `json:"waiting"`
 }
 
 // fssaiEventEnvelope is the Event shape PublishEvent writes, narrowed to the
@@ -61,43 +68,45 @@ func handleFssaiRequestEvent(ctx context.Context, subject string, data []byte) e
 	if ev.Data.RequestID == "" {
 		return nil
 	}
-	if temporalRT == nil {
-		return nil // Temporal disabled — admin queue remains the surface
-	}
+	return applyFssaiEvent(ev)
+}
 
-	wfID := "homechef:fssai:" + ev.Data.RequestID
-	sig := workflows.FssaiRequestSignal{
-		Status:       ev.Data.Status,
-		AwaitingChef: ev.Data.AwaitingChef,
+func applyFssaiEvent(ev fssaiEventEnvelope) error {
+	timer, err := loadSLATimer(database.DB, slaFssai, ev.Data.RequestID)
+	if err != nil {
+		return err
 	}
-
-	if ev.Data.Status == models.FssaiSubmitted {
-		in := workflows.FssaiRequestInput{
-			RequestID:   ev.Data.RequestID,
-			ChefID:      ev.Data.ChefID,
-			UserID:      ev.UserID,
-			KitchenName: ev.Data.KitchenName,
-			Mode:        ev.Data.Mode,
+	if timer == nil {
+		if ev.Data.Status != models.FssaiSubmitted {
+			return nil
 		}
-		return temporalRT.SignalWithStart(ctx, apitemporal.TaskQueueOnboarding, wfID,
-			workflows.FssaiRequestSignalName, sig, workflows.FssaiRequestWorkflow, in)
+		payload, err := json.Marshal(FssaiNotice{
+			RequestID: ev.Data.RequestID, ChefID: ev.Data.ChefID, UserID: ev.UserID,
+			KitchenName: ev.Data.KitchenName, Mode: ev.Data.Mode,
+		})
+		if err != nil {
+			return fmt.Errorf("encode fssai timer: %w", err)
+		}
+		return saveSLATimer(database.DB, &models.SLATimer{Kind: slaFssai, SubjectID: ev.Data.RequestID,
+			Payload: string(payload), Since: time.Now(), AwaitingChef: ev.Data.AwaitingChef, Active: true})
 	}
-
-	err := temporalRT.Signal(ctx, wfID, workflows.FssaiRequestSignalName, sig)
-	if _, notFound := err.(*serviceerror.NotFound); notFound {
-		// Already completed, or a request that predates this workflow.
-		return nil
+	switch ev.Data.Status {
+	case models.FssaiIssued, models.FssaiRejected, models.FssaiRefunded:
+		timer.Active = false
+	default:
+		if timer.AwaitingChef == ev.Data.AwaitingChef {
+			return nil
+		}
+		timer.AwaitingChef, timer.Since = ev.Data.AwaitingChef, time.Now()
 	}
-	return err
+	return saveSLATimer(database.DB, timer)
 }
 
 // SendFssaiSlaNotice delivers one nudge — to the chef when we are waiting on
 // them, to onboarding when the request is sitting unworked.
-//
-// Wired to workflows.FssaiNotifyFunc by the worker.
-func SendFssaiSlaNotice(_ context.Context, n workflows.FssaiNotice) error {
+func SendFssaiSlaNotice(_ context.Context, n FssaiNotice) error {
 	waited := int(n.Waiting.Hours())
-	if n.Kind == workflows.FssaiNoticeChefChase {
+	if n.Kind == FssaiNoticeChefChase {
 		userID, err := uuid.Parse(n.UserID)
 		if err != nil {
 			return nil // nothing to notify without a user
@@ -117,7 +126,7 @@ func SendFssaiSlaNotice(_ context.Context, n workflows.FssaiNotice) error {
 
 	// Staff-facing: the request is paid and nobody has moved it.
 	subject := fmt.Sprintf("FSSAI request unworked for %dh — %s", waited, n.KitchenName)
-	if n.Kind == workflows.FssaiNoticeStalled {
+	if n.Kind == FssaiNoticeStalled {
 		subject = fmt.Sprintf("FSSAI request STALLED %dh — %s", waited, n.KitchenName)
 	}
 	svc := GetEmailService()

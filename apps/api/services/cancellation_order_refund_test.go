@@ -119,7 +119,7 @@ func setupCancelRefundDB(t *testing.T) *gorm.DB {
 		// coordinator, which records every attempt here before calling the gateway.
 		`CREATE TABLE refund_transactions (id TEXT PRIMARY KEY, order_id TEXT NOT NULL, provider TEXT NOT NULL,
 			provider_payment_id TEXT, provider_refund_id TEXT, amount REAL NOT NULL,
-			currency_code TEXT NOT NULL DEFAULT 'INR', status TEXT NOT NULL DEFAULT 'pending', reason TEXT,
+			currency_code TEXT NOT NULL DEFAULT 'INR', provider_amount REAL DEFAULT 0, status TEXT NOT NULL DEFAULT 'pending', reason TEXT,
 			idempotency_key TEXT NOT NULL UNIQUE, scope_id TEXT NOT NULL, actor TEXT, failure_reason TEXT,
 			created_at DATETIME, updated_at DATETIME, completed_at DATETIME)`,
 	} {

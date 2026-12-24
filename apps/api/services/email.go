@@ -72,8 +72,7 @@ func InitEmailService() {
 	}
 }
 
-// Send dispatches a raw HTML email. Exported wrapper around send for generic
-// senders such as the Temporal notification activity (see services/temporal_notify.go).
+// Send dispatches a raw HTML email.
 func (s *EmailService) Send(to, subject, htmlBody string) error {
 	return s.send(to, subject, htmlBody)
 }

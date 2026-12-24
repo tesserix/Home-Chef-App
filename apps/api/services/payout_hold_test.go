@@ -7,7 +7,6 @@ package services
 // the models' gen_random_uuid() default can't run on sqlite).
 
 import (
-	"context"
 	"testing"
 	"time"
 
@@ -130,7 +129,7 @@ func TestSettleSaga_RegularOrder_HoldsNoRelease_FlagOn(t *testing.T) {
 	defer func() { database.DB = origDB }()
 
 	id := seedRegularOrder(t, db, models.PayoutHoldNone)
-	require.NoError(t, SettleOrderPayouts(context.Background(), id))
+	require.NoError(t, SetOrderHoldAwaitingConfirmation(db, id))
 
 	o := loadOrder(t, db, id)
 	require.Equal(t, models.PayoutHoldAwaitingConfirmation, o.PayoutHoldStatus, "delivery must park the hold, not release")

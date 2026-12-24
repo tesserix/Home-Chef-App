@@ -312,7 +312,7 @@ func computeOrderBreakdown(row earningsOrderRow, chefState string, commissionRat
 		DeliveryState:        row.DeliveryState,
 		// Per-row frozen rate (#390), falling back to the once-resolved live rate
 		// for legacy orders so the breakdown matches the settlement statement.
-		CommissionRate: rowRate(row.CommissionRate, commissionRate),
+		CommissionRate: services.ResolveCommissionRate(row.CommissionRate, commissionRate, row.Currency),
 	}, chefState)
 
 	return earningsOrderResponse{
@@ -391,14 +391,4 @@ func payoutBucket(status models.PayoutHoldStatus) (held, released bool) {
 	default:
 		return false, false
 	}
-}
-
-// rowRate returns the per-order FROZEN commission rate when set (>0), else the
-// resolved live/default fallback (#390). Legacy orders placed before the
-// commission_rate column existed carry 0 and settle on the live rate.
-func rowRate(frozen, fallback float64) float64 {
-	if frozen > 0 {
-		return frozen
-	}
-	return fallback
 }

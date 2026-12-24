@@ -1,0 +1,81 @@
+name: HomeChef checks
+on:
+  push:
+    branches: [main]
+    paths: ['apps/auth-bff/**', 'apps/web/**', 'apps/web-landing/**', 'apps/vendor-portal/**', 'packages/**', 'pnpm-lock.yaml', '.github/workflows/homechef-checks.yml']
+  pull_request:
+    branches: [main]
+    paths: ['apps/auth-bff/**', 'apps/web/**', 'apps/web-landing/**', 'apps/vendor-portal/**', 'packages/**', 'pnpm-lock.yaml', '.github/workflows/homechef-checks.yml']
+  workflow_dispatch: {}
+permissions:
+  contents: read
+  packages: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  auth-bff:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/auth-bff/go.mod
+          cache-dependency-path: apps/auth-bff/go.sum
+      - working-directory: apps/auth-bff
+        run: |
+          go test -race ./internal/...
+          go test -race -tags=integration ./internal/... -run TestEndToEnd
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@v6
+      - name: Authenticate package registry
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: printf '//npm.pkg.github.com/:_authToken=%s\n' "$NODE_AUTH_TOKEN" >> ~/.npmrc
+      - run: pnpm install --frozen-lockfile
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - run: pnpm --dir apps/web lint
+      - run: pnpm --dir apps/web exec tsc --noEmit
+      - run: pnpm --dir apps/web test -- --passWithNoTests
+  vendor-portal:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@v6
+      - name: Authenticate package registry
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: printf '//npm.pkg.github.com/:_authToken=%s\n' "$NODE_AUTH_TOKEN" >> ~/.npmrc
+      - run: pnpm install --frozen-lockfile
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - run: pnpm --dir apps/vendor-portal lint
+      - run: pnpm --dir apps/vendor-portal exec tsc --noEmit
+      - run: pnpm --dir apps/vendor-portal test -- --passWithNoTests
+  web-landing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@v6
+      - name: Authenticate package registry
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: printf '//npm.pkg.github.com/:_authToken=%s\n' "$NODE_AUTH_TOKEN" >> ~/.npmrc
+      - run: pnpm install --filter @homechef/web-landing... --frozen-lockfile
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - run: pnpm --dir apps/web-landing lint
+      - run: pnpm --dir apps/web-landing exec tsc --noEmit

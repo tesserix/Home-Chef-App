@@ -1,27 +1,7 @@
 package services
 
-// pickup.go — the collection side of a pickup order.
-//
-// A delivery order has a carrier: once the chef marks it ready, a rider is
-// dispatched and the platform keeps driving it to a conclusion. A PICKUP order
-// has nobody. The food is cooked, it sits on the chef's counter, and the only
-// actor left is a customer who has to remember to turn up. Before this, the
-// entire platform-side handling of that moment was one generic "Your order is
-// ready for pickup/delivery" push riding on orders.updated — after which
-// nothing else ever happened, no matter how long the food sat there.
-//
-// This file supplies the three messages that moment actually needs:
-//
-//	NotifyOrderReadyForPickup   → customer: it's ready, here's the kitchen
-//	SendPickupReminder          → customer: you still haven't collected it
-//	EscalateUncollectedPickup   → chef: nobody came; it's your call now
-//
-// The SCHEDULE for the last two is not here — a ticker would lose its place on
-// every restart. temporal/workflows/pickup.go owns the timing durably, and
-// services/temporal_pickup.go starts it. Every function here is safe to call
-// more than once: each re-reads the order and no-ops once it is no longer
-// awaiting collection, which is what makes an at-least-once activity retry
-// harmless.
+// pickup.go holds the pickup-order messages; reminder_sweep.go owns their timing.
+// Each re-reads the order and no-ops once it is no longer awaiting collection.
 
 import (
 	"fmt"

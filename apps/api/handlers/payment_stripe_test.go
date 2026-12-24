@@ -6,8 +6,10 @@ import (
 	"errors"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/homechef/api/config"
 	"github.com/homechef/api/models"
 	"github.com/homechef/api/services"
 	"github.com/stretchr/testify/require"
@@ -152,6 +154,29 @@ func TestStripeCreateReusesStoredIntent(t *testing.T) {
 	require.Equal(t, "fe3dr-order-"+orderID.String(), stub.created[0].IdempotencyKey)
 }
 
+func TestStripeCreateKeepsChefShareWhenWeeklyPayoutsAreOn(t *testing.T) {
+	db := setupPayDB(t)
+	require.NoError(t, db.AutoMigrate(&models.ChefStripePayout{}))
+	previous := config.AppConfig
+	config.AppConfig = &config.Config{StripeWeeklyPayouts: true}
+	t.Cleanup(func() { config.AppConfig = previous })
+	customer := payUser(t, db, "customer")
+	chef := payChef(t, db, payUser(t, db, "chef"))
+	orderID := payOrder(t, db, customer, chef, "pending", 50, "", "")
+	require.NoError(t, db.Exec("UPDATE chef_profiles SET payout_country = 'AU', stripe_account_id = 'acct_vendor', stripe_charges_enabled = 1 WHERE id = ?", chef).Error)
+	require.NoError(t, db.Exec("UPDATE orders SET currency = 'AUD', mode = 'test', commission_rate = 10 WHERE id = ?", orderID).Error)
+	stub := &stripeGatewayStub{intent: &services.StripePaymentIntent{ID: "pi_created", OnBehalfOf: "acct_vendor", Amount: 5000, Currency: "aud", Status: "requires_payment_method", ClientSecret: "fixture_secret"}}
+
+	response := callPay(customer, http.MethodPost, "/payments/order/"+orderID.String()+"/create", func(r *gin.Engine, h *PaymentHandler) {
+		h.stripe = stub
+		regCreate(r, h)
+	}, nil)
+
+	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+	require.True(t, stub.created[0].DeferTransfer)
+	require.True(t, services.IsChefTransferDeferred(db, orderID))
+}
+
 func TestStripeCreateRejectsUnsupportedCreditWithoutCharging(t *testing.T) {
 	db := setupPayDB(t)
 	customer := payUser(t, db, "customer")
@@ -272,4 +297,37 @@ func TestStripeRetryRepairsUnconfirmedDestinationSettlement(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestStripeRefundWebhookLeavesPartialRefundUnmarked(t *testing.T) {
+	db := setupPayDB(t)
+	customer := payUser(t, db, "customer")
+	chef := payChef(t, db, payUser(t, db, "chef"))
+	orderID := payOrder(t, db, customer, chef, "completed", 50, "", "")
+	require.NoError(t, db.Exec("UPDATE orders SET stripe_payment_intent_id = 'pi_part', refund_amount = 10 WHERE id = ?", orderID).Error)
+
+	require.NoError(t, applyStripeRefund("pi_part", "re_1", "succeeded"))
+
+	require.Equal(t, "re_1", orderColumn(t, db, orderID, "refund_id"))
+	require.Empty(t, orderColumn(t, db, orderID, "refunded_at"))
+}
+
+func TestStripeCreateRefusesNewPaymentsWhenProviderIsOff(t *testing.T) {
+	db := setupPayDB(t)
+	require.NoError(t, db.AutoMigrate(&models.PaymentProviderState{}))
+	require.NoError(t, services.DisablePaymentProvider(db, "AU", "stripe", time.Now()))
+	customer := payUser(t, db, "customer")
+	chef := payChef(t, db, payUser(t, db, "chef"))
+	orderID := payOrder(t, db, customer, chef, "pending", 50, "", "")
+	require.NoError(t, db.Exec("UPDATE chef_profiles SET payout_country = 'AU', stripe_account_id = 'acct_vendor', stripe_charges_enabled = 1 WHERE id = ?", chef).Error)
+	require.NoError(t, db.Exec("UPDATE orders SET currency = 'AUD', mode = 'test', commission_rate = 10 WHERE id = ?", orderID).Error)
+	stub := &stripeGatewayStub{}
+
+	response := callPay(customer, http.MethodPost, "/payments/order/"+orderID.String()+"/create", func(r *gin.Engine, h *PaymentHandler) {
+		h.stripe = stub
+		regCreate(r, h)
+	}, nil)
+
+	require.Equal(t, http.StatusServiceUnavailable, response.Code, response.Body.String())
+	require.Empty(t, stub.created)
 }

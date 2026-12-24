@@ -38,11 +38,8 @@ import (
 	"github.com/homechef/api/models"
 )
 
-// DeferredCancelRefundPrefix is the single source of truth for the deferred-gateway-refund
-// sentinel written into orders.refund_id. handlers.ChefOrderCancelHandler.CancelOrder builds
-// the sentinel from this exported constant (handlers can import services) instead of keeping
-// its own duplicate literal — two independently-maintained copies risk drifting, which would
-// silently strand a refund the cron/Temporal retry can never match.
+// DeferredCancelRefundPrefix marks a deferred gateway refund in orders.refund_id.
+// Handlers must use this constant so the retry cron can match it.
 const DeferredCancelRefundPrefix = "pending:gateway-retry:"
 
 // deferredRefundGrace is how long a deferred sentinel must sit before the retry sweep
@@ -57,7 +54,7 @@ func RetryDeferredCancelRefunds() int {
 	cutoff := time.Now().Add(-deferredRefundGrace)
 	var orders []models.Order
 	if err := database.DB.
-		Where("status = ? AND refund_id LIKE ? AND gateway_payment_id <> '' AND updated_at < ?",
+		Where("status = ? AND refund_id LIKE ? AND (gateway_payment_id <> '' OR stripe_payment_intent_id <> '') AND updated_at < ?",
 			models.OrderStatusCancelled, DeferredCancelRefundPrefix+"%", cutoff).
 		Limit(sweepBatchLimit).
 		Find(&orders).Error; err != nil {
@@ -90,7 +87,7 @@ func retryOneDeferredCancelRefund(orderID uuid.UUID) bool {
 		// mode/provider/order-id are part of the routing, not decoration: without them
 		// GatewayRefundAvailable reads a zero provider and every Cashfree order is
 		// skipped forever.
-		if e := lockTx.Select("id", "mode", "refund_id", "payment_provider", "gateway_payment_id", "gateway_order_id").
+		if e := lockTx.Select("id", "mode", "refund_id", "payment_provider", "gateway_payment_id", "gateway_order_id", "stripe_payment_intent_id", "currency").
 			First(&o, "id = ?", orderID).Error; e != nil {
 			return e
 		}

@@ -54,7 +54,7 @@ func setupCancelDB(t *testing.T) (*gorm.DB, uuid.UUID, uuid.UUID, uuid.UUID) {
 		// here inside its own transaction, so a fixture without this table fails the
 		// whole refund rather than silently skipping the record.
 		`CREATE TABLE refund_transactions (id text PRIMARY KEY, order_id text, provider text,
-			provider_payment_id text, provider_refund_id text, amount real, currency_code text,
+			provider_payment_id text, provider_refund_id text, amount real, currency_code text, provider_amount real DEFAULT 0,
 			status text, reason text, idempotency_key text UNIQUE, scope_id text, actor text,
 			failure_reason text, created_at datetime, updated_at datetime, completed_at datetime)`,
 		`CREATE TABLE outbox_events (id text PRIMARY KEY, subject text, msg_id text, aggregate_type text, aggregate_id text,

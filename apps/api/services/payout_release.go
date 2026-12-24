@@ -418,6 +418,10 @@ func orderRefundBlocks(db *gorm.DB, orderID uuid.UUID) (bool, error) {
 	if order.PaymentStatus == models.PaymentRefunded {
 		return true, nil
 	}
+	disputed, err := hasBlockingDispute(db, orderID)
+	if err != nil || disputed {
+		return disputed, err
+	}
 	return HasOpenOrderIssue(db, orderID), nil
 }
 
@@ -690,6 +694,16 @@ func releaseMoney(db *gorm.DB, aggType string, id uuid.UUID) error {
 // real transition; callers invoke this best-effort so a hold-drive failure never
 // fails the refund (the release-side guard is the backstop).
 func WithholdOrReverseOrderHoldForRefund(db *gorm.DB, orderID uuid.UUID, reason string) error {
+	// A weekly-paid order keeps its hold on a partial refund; the payout run takes the share off.
+	if IsChefTransferDeferred(db, orderID) {
+		var o models.Order
+		if err := db.Select("total", "refund_amount", "refunded_at").First(&o, "id = ?", orderID).Error; err != nil {
+			return err
+		}
+		if o.RefundedAt == nil && o.RefundAmount > 0 && o.RefundAmount < o.Total {
+			return nil
+		}
+	}
 	// Drive the order aggregate itself, then fan out (#498) to any meal-plan-day /
 	// group-order carrying its hold on the linked order: each per-day fulfillment
 	// order maps to exactly one day and each consolidated order to one group, and a
@@ -717,19 +731,6 @@ func WithholdOrReverseOrderHoldForRefund(db *gorm.DB, orderID uuid.UUID, reason 
 		}
 	}
 
-	// Stop any confirm-receipt reminder loop still running for this order (#956).
-	//
-	// Hooked HERE rather than at each cancellation site on purpose. Every full
-	// refund and cancellation path already funnels through this cross-guard —
-	// the arbitration flow, the chef reject and chef cancel, the direct
-	// CancelOrder, the order-issue refunds, and the reconcile sweeps — so one
-	// call covers them all. Adding it per-caller meant enumerating eight sites
-	// and silently leaving the flow running wherever one was missed, which is
-	// the failure this issue is about.
-	//
-	// Best-effort by contract: it drops harmlessly when no flow is running, and
-	// it must never fail a refund that has already moved money.
-	SignalOrderCancelledFlow(orderID)
 	return nil
 }
 

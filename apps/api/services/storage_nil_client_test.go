@@ -8,8 +8,8 @@ import (
 )
 
 // TestUploadFileWithoutInitReturnsError locks the fix for a production erasure
-// failure. InitStorage is non-fatal in both entrypoints and cmd/worker never
-// called it at all, so storageClient was nil in the worker process. UploadFile
+// failure. InitStorage is non-fatal and the former worker process never
+// called it, so storageClient was nil there. UploadFile
 // dereferenced it, and because the account-purge sweeper recovers at the top of
 // its scan rather than per account, that panic abandoned every remaining account
 // in the batch — no account was ever erased, with one recovered-panic line as the

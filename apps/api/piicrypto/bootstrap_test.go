@@ -22,21 +22,10 @@ func TestInitIfEnabled_DisabledIsNoOp(t *testing.T) {
 	}
 }
 
-// The regression guard for the outage this package caused: PII_ENCRYPTION_ENABLED
-// was true in prod, but ONLY apps/api/main.go initialized the key. The Temporal
-// worker — a full app process whose activities GORM-scan orders — never did, so
-// every activity that loaded a row with an encrypted column failed permanently
-// with "encrypted value but crypto not initialized" and Temporal retried it
-// forever. A delivery dispatch burned 50+ attempts, and the confirm-receipt
-// reminder + auto-confirm flow could never run.
-//
-// Any binary that talks to the database must initialize PII crypto at startup.
-// This asserts it structurally rather than by comment, so a new entrypoint that
-// forgets fails here instead of in production.
+// Any binary that reads the database must initialize PII crypto, or encrypted rows fail to load.
 func TestEveryEntrypointInitializesPIICrypto(t *testing.T) {
 	entrypoints := map[string]string{
-		"API server":      "../main.go",
-		"Temporal worker": "../cmd/worker/main.go",
+		"API server": "../main.go",
 	}
 
 	for name, path := range entrypoints {

@@ -40,9 +40,7 @@ func TestApproveDefaultsToLive(t *testing.T) {
 	require.NotNil(t, chef.FirstLiveAt, "going live stamps FirstLiveAt")
 }
 
-// The durable Temporal activity passes an empty mode and reads the admin's
-// choice back off the approval row, so a crash mid-activation retries into the
-// SAME world rather than silently defaulting to live.
+// An empty mode reads the admin's choice off the approval row, never defaulting to live.
 func TestActivationReadsModeBackFromTheApproval(t *testing.T) {
 	db := setupOnboardingDB(t)
 	chefID, approvalID := seedPendingOnboarding(t, db)

@@ -146,11 +146,11 @@ func TestClonedOrdersCarryNoGatewayIdentifiers(t *testing.T) {
 	require.NoError(t, err)
 
 	type row struct {
-		ID                string
+		ID               string
 		GatewayOrderID   string
 		GatewayPaymentID string
-		ClonedFromID      *string
-		TestSessionID     *string
+		ClonedFromID     *string
+		TestSessionID    *string
 	}
 	var rows []row
 	require.NoError(t, db.Raw(
@@ -169,7 +169,7 @@ func TestClonedOrdersCarryNoGatewayIdentifiers(t *testing.T) {
 	}
 }
 
-// billed_statement_id is a uuid in Postgres, so the '' a blanked text column
+// billed_statement_id is a uuid in Postgres, so the ” a blanked text column
 // gets is not a value it can hold — the flip died on it in production. Emptiness
 // for a foreign key is NULL.
 func TestClonedOrdersDropTheStatementLinkAsNull(t *testing.T) {
@@ -191,9 +191,7 @@ func TestClonedOrdersDropTheStatementLinkAsNull(t *testing.T) {
 	}
 }
 
-// The single biggest correctness risk in this feature. Cloning 118 orders must
-// not fire 118 order-created pushes at a real customer, enqueue 118 NATS
-// events, or start 118 Temporal workflows.
+// Cloning orders must not fire pushes or events to real customers.
 func TestCloneEmitsNoSideEffects(t *testing.T) {
 	db := setupSessionDB(t)
 	chefID := seedChefWithData(t, db)

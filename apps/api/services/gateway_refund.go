@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/homechef/api/database"
 	"github.com/homechef/api/models"
 )
 
@@ -135,16 +136,29 @@ func IssueOrderGatewayRefund(order *models.Order, amountPaise int, notes map[str
 		// amountPaise is INR minor units. For a Stripe order the order's own
 		// currency governs, and its minor unit may not be 1/100 — so convert back
 		// through rupees and re-scale rather than passing paise straight through.
-		r, err := st.CreateRefund(&StripeRefundRequest{
+		transferred := !IsChefTransferDeferred(database.DB, order.ID)
+		request := &StripeRefundRequest{
 			IdempotencyKey:       idempotencyKey,
 			PaymentIntent:        reference,
 			Amount:               ToMinor(FromPaise(amountPaise), currency),
 			Reason:               "requested_by_customer",
-			ReverseTransfer:      true,
-			RefundApplicationFee: true,
+			ReverseTransfer:      transferred,
+			RefundApplicationFee: transferred,
 			Metadata:             notes,
-		})
+		}
+		// A coordinator refund has a ledger row: record what is sent so it can be resolved.
+		row, err := stampLedgerStripeSend(database.DB, idempotencyKey, reference, currency, FromPaise(amountPaise))
 		if err != nil {
+			return nil, err
+		}
+		if row != nil {
+			request = stripeRefundRequest(database.DB, *row, order.OrderNumber)
+		}
+		r, err := st.CreateRefund(request)
+		if err != nil {
+			if row != nil && !StripeRejected(err) {
+				return nil, fmt.Errorf("%w: %v", ErrRefundUnconfirmed, err)
+			}
 			return nil, err
 		}
 		return &GatewayRefundResult{RefundID: r.ID, Status: r.Status}, nil

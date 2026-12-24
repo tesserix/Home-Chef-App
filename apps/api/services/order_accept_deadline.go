@@ -1,40 +1,7 @@
 package services
 
-// order_accept_deadline.go — when does a chef run out of time to accept? (#694)
-//
-// THE RULE
-//
-// An order stays the chef's to accept until THEIR KITCHEN CLOSES for the meal it
-// was placed for, on the date it was placed for. Order today's lunch and the
-// chef's lunch service ends at 14:00 → they have until 14:00 today. Order
-// tomorrow's dinner and their dinner ends at 22:00 → they have until 22:00
-// tomorrow.
-//
-// WHAT THIS REPLACES, AND WHY IT MATTERED
-//
-// The first cut of the sweep — and temporal/workflows/order.go's
-// chefAcceptTimeout — both used "30 minutes after payment". That is not a
-// slightly-wrong number, it is the wrong MODEL: it would have voided and
-// refunded every ADVANCE order half an hour after it was placed. A customer
-// booking tomorrow's dinner would have been refunded before the chef ever
-// plausibly looked. The deadline has to come from the chef's own schedule, not
-// from a stopwatch started at checkout.
-//
-// WHERE THE TIME COMES FROM (the chef's own configuration, in order)
-//
-//  1. The slot's END for that meal (ChefCapacitySettings.LunchSlotEnd /
-//     DinnerSlotEnd) — the chef's stated "my lunch service runs until 14:00".
-//     This is the closest thing to "the kitchen is closed for this meal".
-//  2. The kitchen's CLOSE for that weekday (ChefSchedule.CloseTime) — a chef who
-//     hasn't configured slot windows still says when they shut.
-//  3. A platform default per meal, so an unconfigured chef still has a deadline
-//     and the customer's money is never captured forever.
-//
-// Deliberately NOT used: LunchCutoff / DinnerCutoff. Those are ORDER cutoffs —
-// when the chef stops ACCEPTING NEW orders (e.g. "no lunch orders after 11:00").
-// Voiding against them would kill an order placed at 10:55 at 11:00, five minutes
-// later, while the chef is still cooking that very lunch. A cutoff is a door
-// closing on new business, not a kitchen closing.
+// order_accept_deadline.go: a chef may accept until their kitchen closes for that meal (#694).
+// Order cutoffs are not used: they close new business, not the kitchen.
 
 import (
 	"fmt"

@@ -1,10 +1,6 @@
 package services
 
-// cancellation_cron.go — the durable sweep that makes cancellation refunds
-// never-lost and vendor timeouts self-resolving (#475). Runs via a Temporal
-// Schedule (exactly-once, survives restarts, catches missed windows) when
-// Temporal is enabled, else an in-process ticker — same pattern as the meal-plan
-// and payout-reconcile crons.
+// cancellation_cron.go retries cancellation refunds and resolves vendor timeouts (#475).
 
 import (
 	"context"
@@ -31,7 +27,7 @@ func runCancellationSweep(ctx context.Context) {
 	SweepCancellationChefEntitlements()
 }
 
-// StartCancellationCron is the in-process ticker fallback (Temporal disabled).
+// StartCancellationCron is the in-process ticker.
 func StartCancellationCron(ctx context.Context) {
 	go func() {
 		runCancellationSweep(ctx)

@@ -317,8 +317,7 @@ func claimCampaignDispatch(ctx context.Context, campaignID uuid.UUID) bool {
 	return acquired
 }
 
-// StartCampaignCron runs the due-campaign scan as an in-process ticker (the
-// Temporal-schedule path calls runCampaignDispatch directly).
+// StartCampaignCron is the in-process ticker for the due-campaign scan.
 func StartCampaignCron(ctx context.Context) {
 	go func() {
 		runCampaignDispatch(ctx)

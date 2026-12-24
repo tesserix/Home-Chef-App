@@ -144,11 +144,8 @@ func isIntraState(deliveryState, chefState string) bool {
 
 func ComputeOrderEarnings(in EarningsInput, chefState string) OrderEarnings {
 	// The flat commission rate is injected per order; 0/unset (or out of range)
-	// falls back to the flat DefaultCommissionRate.
-	rate := in.CommissionRate
-	if rate <= 0 || rate >= 1 {
-		rate = DefaultCommissionRate
-	}
+	// falls back to DefaultCommissionRate, except in AUD.
+	rate := ResolveCommissionRate(in.CommissionRate, DefaultCommissionRate, in.Currency)
 	// A chef-funded promo (#39) comes out of the chef's food revenue before
 	// commission/gross/TDS — the chef bears the discount they funded. Floored at 0.
 	itemRevenue := in.ItemRevenue - in.ChefFundedDiscount

@@ -14,6 +14,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/homechef/api/config"
 	"github.com/homechef/api/database"
 	"github.com/homechef/api/middleware"
 	"github.com/homechef/api/models"
@@ -114,7 +115,7 @@ func (h *PaymentHandler) CreateOrderPayment(c *gin.Context) {
 	// for the chef/driver split — a later admin retune of the runtime rate can no
 	// longer make the settlement statement disagree with the transfer already sent.
 	// Skip if already frozen (idempotent on a retry of an unpaid order).
-	if order.CommissionRate <= 0 {
+	if order.CommissionRate <= 0 && !strings.EqualFold(order.Currency, "AUD") {
 		rate := services.GetCommissionRate(database.DB)
 		database.DB.Model(&order).Update("commission_rate", rate)
 		order.CommissionRate = rate // same request uses the frozen rate
@@ -186,8 +187,6 @@ func (h *PaymentHandler) settleFullWalletOrder(c *gin.Context, order *models.Ord
 	} else {
 		// Referral reward (#38) on the referee's first paid order — idempotent.
 		services.MaybeGrantReward(database.DB, order.ID)
-		// Start the durable order saga (#122) — gated, idempotent, no-op when off.
-		services.StartOrderSaga(order.ID)
 		// Store credit covered the whole total — still a payment, and the only
 		// confirmation the customer gets (#notify-money).
 		services.NotifyPaymentSucceeded(database.DB, order.ID)
@@ -249,6 +248,20 @@ func (h *PaymentHandler) createStripePayment(c *gin.Context, order *models.Order
 		applicationFee = 0
 	}
 
+	if order.StripePaymentIntentID == "" && !services.PaymentProviderActive(database.DB, services.StripeMarketForCurrency(currency), "stripe") {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Card payments are temporarily unavailable"})
+		return
+	}
+	// Decided once, before the first charge attempt, so every retry sends the same request.
+	if config.AppConfig != nil && config.AppConfig.StripeWeeklyPayouts && order.StripePaymentIntentID == "" {
+		if err := services.DeferChefTransfer(database.DB, order, order.Chef.StripeAccountID, currency); err != nil {
+			log.Printf("Failed to record chef payout for order %s: %v", order.ID, err)
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to initiate payment"})
+			return
+		}
+	}
+	deferTransfer := services.IsChefTransferDeferred(database.DB, order.ID)
+
 	createIntent := func(key string) (*services.StripePaymentIntent, error) {
 		return st.CreatePaymentIntent(c.Request.Context(), &services.StripePaymentIntentRequest{
 			IdempotencyKey:      key,
@@ -257,6 +270,7 @@ func (h *PaymentHandler) createStripePayment(c *gin.Context, order *models.Order
 			ReceiptEmail:        order.Customer.Email,
 			DestinationAccount:  order.Chef.StripeAccountID,
 			ApplicationFeeCents: applicationFee,
+			DeferTransfer:       deferTransfer,
 			Description:         fmt.Sprintf("Fe3dr order %s", order.OrderNumber),
 			Metadata: map[string]string{
 				"order_id":     order.ID.String(),
@@ -431,7 +445,7 @@ func (h *PaymentHandler) verifyStripePayment(c *gin.Context, order *models.Order
 		c.JSON(http.StatusConflict, gin.H{"error": "Order has been refunded"})
 		return
 	}
-	completed, err := completeStripeOrder(c.Request.Context(), order, pi)
+	completed, err := services.CompleteStripeOrder(c.Request.Context(), database.DB, order, pi)
 	if err != nil {
 		log.Printf("Stripe payment completion failed for order %s: %v", order.ID, err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Payment verification could not be saved; retry verification"})
@@ -654,28 +668,11 @@ func (h *PaymentHandler) InitiateRefund(c *gin.Context) {
 		order.Status != models.OrderStatusDelivered &&
 		order.Status != models.OrderStatusCancelled &&
 		order.Status != models.OrderStatusRefunded
-	refundCapDay := services.CapacityDay(order.CreatedAt, services.OrderLocation(&order))
 	releaseRefundCapacity := func(tx *gorm.DB) error {
 		if !releaseCapOnRefund {
 			return nil
 		}
-		var items []models.OrderItem
-		if err := tx.Where("order_id = ?", order.ID).Find(&items).Error; err != nil {
-			return err
-		}
-		for _, it := range items {
-			if err := services.ReleaseCapacity(tx, it.MenuItemID, it.Quantity, refundCapDay); err != nil {
-				return err
-			}
-		}
-		// Release the scheduled delivery-slot booking too (#51), keyed to the
-		// order's scheduled delivery day.
-		if order.DeliverySlot != "" && order.ScheduledFor != nil {
-			if err := services.ReleaseSlot(tx, order.ChefID, order.DeliverySlot, 1, services.CapacityDay(*order.ScheduledFor, services.OrderLocation(&order))); err != nil {
-				return err
-			}
-		}
-		return nil
+		return services.ReleaseOrderCapacity(tx, &order)
 	}
 
 	// Refund-to-wallet (#33): credit the customer's store credit instead of
@@ -880,20 +877,15 @@ func (h *PaymentHandler) InitiateRefund(c *gin.Context) {
 		if refundCurrency == "" {
 			refundCurrency = services.CurrencyForCountry(order.Chef.PayoutCountry)
 		}
-		r, err := st.CreateRefund(&services.StripeRefundRequest{
-			IdempotencyKey:       services.RefundPartialIdempotencyKey(order.ID, services.ToPaise(priorRefunded)),
-			PaymentIntent:        order.StripePaymentIntentID,
-			Amount:               services.ToMinor(refundAmount, refundCurrency),
-			Reason:               "requested_by_customer",
-			ReverseTransfer:      true, // pull money back from the chef's Connect account
-			RefundApplicationFee: true, // also refund our platform cut
-			Metadata: map[string]string{
-				"order_id":     order.ID.String(),
-				"order_number": order.OrderNumber,
-				"reason":       req.Reason,
-				"initiated_by": initiatedBy,
-			},
+		r, err := services.SendStripeRefund(database.DB, st, order.OrderNumber, order.StripePaymentIntentID, models.RefundTransaction{
+			OrderID: order.ID, Amount: refundAmount, CurrencyCode: strings.ToUpper(refundCurrency), Reason: req.Reason, Actor: initiatedBy,
+			IdempotencyKey: services.RefundPartialIdempotencyKey(order.ID, services.ToPaise(priorRefunded)),
 		})
+		if errors.Is(err, services.ErrRefundUnconfirmed) {
+			log.Printf("Stripe refund unconfirmed for order %s: %v", order.OrderNumber, err)
+			c.JSON(http.StatusAccepted, gin.H{"message": "Refund is awaiting confirmation from Stripe", "status": "pending"})
+			return
+		}
 		if err != nil {
 			log.Printf("Failed to create Stripe refund for order %s: %v", order.OrderNumber, err)
 			releaseReservation()
@@ -1116,7 +1108,9 @@ func (h *PaymentHandler) StripeWebhook(c *gin.Context) {
 				c.JSON(422, gin.H{"error": "Stripe event country mismatch"})
 				return
 			}
-		case "payment_intent.succeeded", "payment_intent.payment_failed", "charge.refunded", "refund.updated":
+		case "payment_intent.succeeded", "payment_intent.payment_failed", "charge.refunded",
+			"refund.created", "refund.updated", "refund.failed",
+			"charge.dispute.created", "charge.dispute.updated", "charge.dispute.closed":
 			if !strings.EqualFold(object.Currency, services.CurrencyForCountry(market)) {
 				c.JSON(422, gin.H{"error": "Stripe event currency mismatch"})
 				return
@@ -1133,15 +1127,38 @@ func (h *PaymentHandler) StripeWebhook(c *gin.Context) {
 			return
 		}
 	case "payment_intent.payment_failed":
-		h.handleStripePaymentFailed(event.Data.Object)
-	case "charge.refunded":
-		// Top-level object is a Charge with a nested refunds.data[]. Pick
-		// the most recent refund to stamp on the order.
-		h.handleStripeChargeRefunded(event.Data.Object)
-	case "refund.updated":
-		h.handleStripeRefund(event.Data.Object)
+		if err := h.handleStripePaymentFailed(event.Data.Object); err != nil {
+			log.Printf("Stripe webhook %s failed: %v", event.ID, err)
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Payment event could not be processed"})
+			return
+		}
+	case "charge.refunded", "refund.created", "refund.updated", "refund.failed":
+		handle := h.handleStripeRefund
+		if event.Type == "charge.refunded" {
+			handle = h.handleStripeChargeRefunded
+		}
+		if err := handle(event.Data.Object); err != nil {
+			log.Printf("Stripe webhook %s failed: %v", event.ID, err)
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Refund event could not be processed"})
+			return
+		}
+	case "charge.dispute.created", "charge.dispute.updated", "charge.dispute.closed":
+		var dispute services.StripeDispute
+		err := json.Unmarshal(event.Data.Object, &dispute)
+		if err == nil {
+			err = services.ApplyStripeDispute(database.DB, dispute)
+		}
+		if err != nil {
+			log.Printf("Stripe webhook %s failed: %v", event.ID, err)
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Dispute event could not be processed"})
+			return
+		}
 	case "account.updated":
-		h.handleStripeAccountUpdated(event.Data.Object)
+		if err := h.handleStripeAccountUpdated(event.Data.Object); err != nil {
+			log.Printf("Stripe webhook %s failed: %v", event.ID, err)
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Account event could not be processed"})
+			return
+		}
 	default:
 		log.Printf("Unhandled Stripe webhook event: %s", event.Type)
 	}
@@ -1164,54 +1181,14 @@ func (h *PaymentHandler) handleStripePaymentSucceeded(ctx context.Context, obj j
 	if err := services.ValidateStripeOrderPayment(&order, &pi); err != nil {
 		return err
 	}
-	_, err := completeStripeOrder(ctx, &order, &pi)
+	_, err := services.CompleteStripeOrder(ctx, database.DB, &order, &pi)
 	return err
 }
 
-func completeStripeOrder(ctx context.Context, order *models.Order, pi *services.StripePaymentIntent) (bool, error) {
-	completed := false
-	if err := database.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		changed, err := services.CompleteOrderPaymentTx(tx, order,
-			map[string]interface{}{"payment_method": "card"},
-			map[string]interface{}{
-				"order_id": order.ID.String(), "order_number": order.OrderNumber,
-				"amount": services.FromMinor(pi.Amount, order.Currency),
-				"method": "card", "provider": "stripe", "currency": order.Currency,
-			})
-		if err != nil {
-			return err
-		}
-		if changed {
-			completed = true
-			return services.EnqueueEvent(tx, services.SubjectPaymentSuccess, "payment_success", order.CustomerID, map[string]interface{}{
-				"type": "payment_success", "orderId": order.ID.String(), "orderNumber": order.OrderNumber,
-				"amount": services.FromMinor(pi.AmountReceived, order.Currency), "orderTotal": order.Total,
-				"method": "card", "currency": order.Currency,
-			})
-		}
-		var current models.Order
-		if err := tx.Select("payment_status").Where("id = ?", order.ID).First(&current).Error; err != nil {
-			return err
-		}
-		completed = current.PaymentStatus == models.PaymentCompleted
-		return nil
-	}); err != nil {
-		return false, fmt.Errorf("complete stripe order: %w", err)
-	}
-	if completed {
-		if strings.EqualFold(order.Currency, "INR") {
-			services.MaybeGrantReward(database.DB.WithContext(ctx), order.ID)
-		}
-		services.StartOrderSaga(order.ID)
-	}
-	return completed, nil
-}
-
-func (h *PaymentHandler) handleStripePaymentFailed(obj json.RawMessage) {
+func (h *PaymentHandler) handleStripePaymentFailed(obj json.RawMessage) error {
 	var pi services.StripePaymentIntent
 	if err := json.Unmarshal(obj, &pi); err != nil {
-		log.Printf("Failed to parse stripe payment_intent: %v", err)
-		return
+		return fmt.Errorf("parse stripe payment intent: %w", err)
 	}
 	log.Printf("Stripe payment failed: %s", pi.ID)
 
@@ -1223,8 +1200,7 @@ func (h *PaymentHandler) handleStripePaymentFailed(obj json.RawMessage) {
 		}).
 		Update("payment_status", models.PaymentFailed)
 	if res.Error != nil {
-		log.Printf("Failed to apply stripe payment_intent.payment_failed for %s: %v", pi.ID, res.Error)
-		return
+		return fmt.Errorf("record stripe payment failure %s: %w", pi.ID, res.Error)
 	}
 	// Single transition only, so a redelivery can't notify twice (#notify-money).
 	if res.RowsAffected > 0 {
@@ -1234,13 +1210,14 @@ func (h *PaymentHandler) handleStripePaymentFailed(obj json.RawMessage) {
 			services.NotifyPaymentFailed(database.DB, ord.ID, "card declined")
 		}
 	}
+	return nil
 }
 
 // handleStripeAccountUpdated syncs the cached capability flags on the chef
 // profile whenever Stripe signals a Connect account change. Keeps the
 // CreateOrderPayment guard (StripeChargesEnabled) accurate without needing
 // a Stripe round-trip on every order.
-func (h *PaymentHandler) handleStripeAccountUpdated(obj json.RawMessage) {
+func (h *PaymentHandler) handleStripeAccountUpdated(obj json.RawMessage) error {
 	var acct struct {
 		ID      string `json:"id"`
 		Charges bool   `json:"charges_enabled"`
@@ -1248,54 +1225,76 @@ func (h *PaymentHandler) handleStripeAccountUpdated(obj json.RawMessage) {
 		Country string `json:"country"`
 	}
 	if err := json.Unmarshal(obj, &acct); err != nil {
-		log.Printf("Failed to parse stripe account.updated: %v", err)
-		return
+		return fmt.Errorf("parse stripe account: %w", err)
 	}
 	if acct.ID == "" || (acct.Country != "AU" && acct.Country != "NZ") {
-		return
+		return nil
 	}
 	log.Printf("Stripe account.updated: %s (charges=%v, payouts=%v)", acct.ID, acct.Charges, acct.Payouts)
 
-	database.DB.Model(&models.ChefProfile{}).
+	if err := database.DB.Model(&models.ChefProfile{}).
 		Where("stripe_account_id = ? AND payout_country = ?", acct.ID, acct.Country).
 		Updates(map[string]interface{}{
 			"stripe_charges_enabled": acct.Charges,
 			"stripe_payouts_enabled": acct.Payouts,
-		})
-	database.DB.Model(&models.DeliveryPartner{}).Where("stripe_account_id=? AND payout_country=?", acct.ID, acct.Country).Updates(map[string]any{"stripe_charges_enabled": acct.Charges, "stripe_payouts_enabled": acct.Payouts})
+		}).Error; err != nil {
+		return fmt.Errorf("sync chef stripe account: %w", err)
+	}
+	if err := database.DB.Model(&models.DeliveryPartner{}).Where("stripe_account_id=? AND payout_country=?", acct.ID, acct.Country).Updates(map[string]any{"stripe_charges_enabled": acct.Charges, "stripe_payouts_enabled": acct.Payouts}).Error; err != nil {
+		return fmt.Errorf("sync driver stripe account: %w", err)
+	}
+	return nil
 }
 
 // handleStripeRefund handles refund.updated where the top-level object IS a
 // Refund with payment_intent at the root.
-func (h *PaymentHandler) handleStripeRefund(obj json.RawMessage) {
-	var r struct {
-		ID            string `json:"id"`
-		PaymentIntent string `json:"payment_intent"`
-		Amount        int    `json:"amount"`
-		Status        string `json:"status"`
-	}
+func (h *PaymentHandler) handleStripeRefund(obj json.RawMessage) error {
+	var r stripeRefundEvent
 	if err := json.Unmarshal(obj, &r); err != nil {
-		log.Printf("Failed to parse stripe refund: %v", err)
-		return
+		return fmt.Errorf("parse stripe refund: %w", err)
 	}
-	if r.PaymentIntent == "" {
-		return
-	}
-	log.Printf("Stripe refund.updated: %s (payment_intent: %s, status: %s)", r.ID, r.PaymentIntent, r.Status)
-
-	now := time.Now()
-	database.DB.Model(&models.Order{}).
-		Where("stripe_payment_intent_id = ?", r.PaymentIntent).
-		Updates(map[string]interface{}{
-			"refund_id":   r.ID,
-			"refunded_at": &now,
-		})
+	return applyStripeRefund(r.PaymentIntent, r.ID, r.Status)
 }
 
-// handleStripeChargeRefunded handles charge.refunded where the top-level
-// object is a Charge; refunds live at charge.refunds.data[]. Picks the last
-// refund entry so we record the most recent ID/state.
-func (h *PaymentHandler) handleStripeChargeRefunded(obj json.RawMessage) {
+type stripeRefundEvent struct {
+	ID            string `json:"id"`
+	PaymentIntent string `json:"payment_intent"`
+	Status        string `json:"status"`
+}
+
+// refunded_at means money returned: set on success, cleared if that refund later fails.
+func applyStripeRefund(intentID, refundID, status string) error {
+	if intentID == "" || refundID == "" {
+		return nil
+	}
+	query := database.DB.Model(&models.Order{}).Where("stripe_payment_intent_id = ?", intentID)
+	var updates map[string]interface{}
+	switch status {
+	case "succeeded":
+		var order models.Order
+		if err := database.DB.Select("total", "refund_amount").Where("stripe_payment_intent_id = ?", intentID).Limit(1).Find(&order).Error; err != nil {
+			return err
+		}
+		updates = map[string]interface{}{"refund_id": refundID}
+		// A known partial keeps the order payable; an unknown amount (dashboard refund) stays conservative.
+		if order.RefundAmount <= 0 || services.ToPaise(order.RefundAmount) >= services.ToPaise(order.Total) {
+			now := time.Now()
+			updates["refunded_at"] = &now
+		}
+	case "failed", "canceled":
+		log.Printf("ALERT: Stripe refund %s %s (payment_intent %s)", refundID, status, intentID)
+		query = query.Where("refund_id = ?", refundID)
+		updates = map[string]interface{}{"refunded_at": nil}
+	default:
+		return nil
+	}
+	if err := query.Updates(updates).Error; err != nil {
+		return fmt.Errorf("record stripe refund %s: %w", refundID, err)
+	}
+	return nil
+}
+
+func (h *PaymentHandler) handleStripeChargeRefunded(obj json.RawMessage) error {
 	var ch struct {
 		ID            string `json:"id"`
 		PaymentIntent string `json:"payment_intent"`
@@ -1309,21 +1308,14 @@ func (h *PaymentHandler) handleStripeChargeRefunded(obj json.RawMessage) {
 		} `json:"refunds"`
 	}
 	if err := json.Unmarshal(obj, &ch); err != nil {
-		log.Printf("Failed to parse stripe charge.refunded: %v", err)
-		return
+		return fmt.Errorf("parse stripe charge: %w", err)
 	}
 	if ch.PaymentIntent == "" || len(ch.Refunds.Data) == 0 {
-		return
+		return nil
 	}
 	latest := ch.Refunds.Data[len(ch.Refunds.Data)-1]
 	log.Printf("Stripe charge.refunded: charge=%s pi=%s refund=%s status=%s",
 		ch.ID, ch.PaymentIntent, latest.ID, latest.Status)
 
-	now := time.Now()
-	database.DB.Model(&models.Order{}).
-		Where("stripe_payment_intent_id = ?", ch.PaymentIntent).
-		Updates(map[string]interface{}{
-			"refund_id":   latest.ID,
-			"refunded_at": &now,
-		})
+	return applyStripeRefund(ch.PaymentIntent, latest.ID, latest.Status)
 }

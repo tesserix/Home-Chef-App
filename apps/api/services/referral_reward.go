@@ -10,10 +10,7 @@ import (
 	"github.com/homechef/api/models"
 )
 
-// referral_reward.go — the referral reward engine (#38). Called from every
-// order-paid path; idempotent end-to-end so duplicate webhooks / retries never
-// double-pay. The reward is a plain in-tx wallet credit (no Temporal) — the
-// wallet's idempotency key + the referral's status make it exactly-once.
+// referral_reward.go grants referral rewards on paid orders, exactly once per referral (#38).
 
 // referralSpendThisMonth sums all referral wallet credits issued since the start
 // of the current (UTC) month — the figure the monthly spend cap is checked against.
@@ -108,8 +105,8 @@ func MaybeGrantReward(db *gorm.DB, orderID uuid.UUID) {
 
 	now := time.Now()
 	db.Model(&models.Referral{}).Where("id = ?", ref.ID).Updates(map[string]any{
-		"status":          models.ReferralStateRewarded,
-		"order_id":        order.ID,
+		"status":   models.ReferralStateRewarded,
+		"order_id": order.ID,
 		// Recorded in RUPEES so the monthly budget cap and the admin reporting
 		// keep working in the unit they are expressed in.
 		"referrer_reward": referrerValue,

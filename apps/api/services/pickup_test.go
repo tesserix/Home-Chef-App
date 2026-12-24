@@ -1,11 +1,6 @@
 package services
 
-// pickup_test.go — the guard that keeps the ready-to-collect flow honest.
-//
-// Every message in pickup.go re-reads the order and no-ops unless it is still
-// genuinely awaiting collection. That is what makes an at-least-once Temporal
-// activity retry safe, and it is the only thing stopping the flow from nagging a
-// customer about an order they already collected or cancelled.
+// Every pickup message must no-op once the order is collected or cancelled.
 
 import (
 	"testing"

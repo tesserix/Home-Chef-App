@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -269,9 +270,12 @@ type StripePaymentIntentRequest struct {
 	DestinationAccount  string // acct_... — funds transfer to this account
 	ApplicationFeeCents int    // platform's cut in cents
 	Description         string
+	// DeferTransfer keeps the funds on the platform; the chef stays the settlement merchant.
+	DeferTransfer bool
 }
 
 type StripePaymentIntent struct {
+	LatestCharge   string `json:"latest_charge"`
 	OnBehalfOf     string `json:"on_behalf_of"`
 	Livemode       bool   `json:"livemode"`
 	ID             string `json:"id"`
@@ -285,7 +289,7 @@ type StripePaymentIntent struct {
 	Description    string `json:"description"`
 }
 
-func (c *StripeClient) CreatePaymentIntent(ctx context.Context, req *StripePaymentIntentRequest) (*StripePaymentIntent, error) {
+func paymentIntentForm(req *StripePaymentIntentRequest) url.Values {
 	form := url.Values{}
 	form.Set("amount", strconv.Itoa(req.Amount))
 	form.Set("currency", strings.ToLower(req.Currency))
@@ -300,17 +304,22 @@ func (c *StripeClient) CreatePaymentIntent(ctx context.Context, req *StripePayme
 		form.Set("description", req.Description)
 	}
 	if req.DestinationAccount != "" {
-		form.Set("transfer_data[destination]", req.DestinationAccount)
 		form.Set("on_behalf_of", req.DestinationAccount)
+		if !req.DeferTransfer {
+			form.Set("transfer_data[destination]", req.DestinationAccount)
+		}
 	}
-	if req.ApplicationFeeCents > 0 {
+	if req.ApplicationFeeCents > 0 && !req.DeferTransfer {
 		form.Set("application_fee_amount", strconv.Itoa(req.ApplicationFeeCents))
 	}
 	for k, v := range req.Metadata {
 		form.Set("metadata["+k+"]", v)
 	}
+	return form
+}
 
-	resp, err := c.doFormRequestContext(ctx, "POST", "/payment_intents", form, req.IdempotencyKey)
+func (c *StripeClient) CreatePaymentIntent(ctx context.Context, req *StripePaymentIntentRequest) (*StripePaymentIntent, error) {
+	resp, err := c.doFormRequestContext(ctx, "POST", "/payment_intents", paymentIntentForm(req), req.IdempotencyKey)
 	if err != nil {
 		return nil, err
 	}
@@ -365,6 +374,8 @@ type StripeTransferRequest struct {
 	TransferGroup  string // order number or id so related txns group in dashboard
 	Description    string
 	Metadata       map[string]string
+	// SourceTransaction funds the transfer from that charge rather than the platform balance.
+	SourceTransaction string
 }
 
 type StripeTransfer struct {
@@ -384,6 +395,9 @@ func (c *StripeClient) CreateTransfer(req *StripeTransferRequest) (*StripeTransf
 	form.Set("amount", strconv.Itoa(req.Amount))
 	form.Set("currency", strings.ToLower(req.Currency))
 	form.Set("destination", req.Destination)
+	if req.SourceTransaction != "" {
+		form.Set("source_transaction", req.SourceTransaction)
+	}
 	if req.TransferGroup != "" {
 		form.Set("transfer_group", req.TransferGroup)
 	}
@@ -403,6 +417,12 @@ func (c *StripeClient) CreateTransfer(req *StripeTransferRequest) (*StripeTransf
 		return nil, fmt.Errorf("failed to parse transfer: %w", err)
 	}
 	return &result, nil
+}
+
+func (c *StripeClient) CreateTransferReversal(transferID string, amount int, idempotencyKey string) error {
+	form := url.Values{"amount": {strconv.Itoa(amount)}}
+	_, err := c.doFormRequestContext(context.Background(), "POST", "/transfers/"+url.PathEscape(transferID)+"/reversals", form, idempotencyKey)
+	return err
 }
 
 // --- Refunds ---
@@ -456,6 +476,18 @@ func (c *StripeClient) CreateRefund(req *StripeRefundRequest) (*StripeRefund, er
 	var result StripeRefund
 	if err := json.Unmarshal(resp, &result); err != nil {
 		return nil, fmt.Errorf("failed to parse refund: %w", err)
+	}
+	return &result, nil
+}
+
+func (c *StripeClient) FetchRefund(ctx context.Context, id string) (*StripeRefund, error) {
+	resp, err := c.doFormRequestContext(ctx, "GET", "/refunds/"+url.PathEscape(id), nil, "")
+	if err != nil {
+		return nil, err
+	}
+	var result StripeRefund
+	if err := json.Unmarshal(resp, &result); err != nil {
+		return nil, fmt.Errorf("parse refund: %w", err)
 	}
 	return &result, nil
 }
@@ -575,6 +607,18 @@ func (c *StripeClient) doFormRequest(method, path string, form url.Values) ([]by
 	return c.doFormRequestContext(context.Background(), method, path, form, "")
 }
 
+// StripeAPIError is a response Stripe actually sent; transport failures are not one.
+type StripeAPIError struct{ Status int }
+
+func (e *StripeAPIError) Error() string { return fmt.Sprintf("stripe API error (HTTP %d)", e.Status) }
+
+// StripeRejected reports that Stripe definitely did not act; anything else is unknown.
+func StripeRejected(err error) bool {
+	var e *StripeAPIError
+	return errors.As(err, &e) && e.Status >= 400 && e.Status < 500 &&
+		e.Status != http.StatusConflict && e.Status != http.StatusTooManyRequests
+}
+
 func (c *StripeClient) doFormRequestContext(ctx context.Context, method, path string, form url.Values, idempotencyKey string) ([]byte, error) {
 	fullURL := stripeBaseURL + path
 
@@ -614,7 +658,7 @@ func (c *StripeClient) doFormRequestContext(ctx context.Context, method, path st
 	}
 
 	if resp.StatusCode >= 400 {
-		return nil, fmt.Errorf("stripe API error (HTTP %d)", resp.StatusCode)
+		return nil, &StripeAPIError{Status: resp.StatusCode}
 	}
 	return respBody, nil
 }

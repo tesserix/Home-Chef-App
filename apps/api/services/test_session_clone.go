@@ -29,38 +29,9 @@ var partitionedTables = []string{
 	"chef_schedules",
 }
 
-// CloneChefIntoSession copies a live kitchen into a fresh test session.
-//
-// Depth is CONFIGURATION IN FULL plus a bounded window of order history. That
-// reproduces essentially any production issue while completing in seconds; a
-// recursive copy of a year of ledger entries would be slower, far more fragile,
-// and no more useful for debugging.
-//
-// Four invariants hold for every step, and the tests enforce all four:
-//
-//  1. INSERT ONLY, NO HOOKS. Rows are written with SkipHooks so no
-//     BeforeSave/AfterCreate fires. Cloning 118 orders must not push 118
-//     notifications at a real customer, enqueue 118 NATS events, or start 118
-//     Temporal workflows. This is the single biggest correctness risk here.
-//  2. NO GATEWAY IDENTIFIERS. Order/payment/transfer ids are cleared,
-//     so a cloned order can be inspected and driven through its status machine
-//     but can never be charged or refunded against a real payment.
-//  3. PROVENANCE. Every row carries mode=test, the session id, and
-//     cloned_from_id pointing at its original — so a clone is always
-//     distinguishable from something actually done in the sandbox, and the
-//     purge can find every row it created.
-//  4. ALL OR NOTHING. The caller runs this inside one transaction. A partial
-//     clone would leave a kitchen half-copied and in test mode with no way to
-//     tell what is missing.
-//
-// PII columns (including the #710 encrypted companions) are copied verbatim
-// rather than re-encrypted, so no key material is touched.
-//
-// NOT cloned: ledger entries, payout records, statements, invoices, wallet
-// balances and loyalty lots. Those are real-money artefacts — a copy is
-// meaningless in a sandbox and dangerous if it ever leaked into reporting.
-//
-// Returns a JSON object of per-table row counts for the session summary.
+// CloneChefIntoSession copies a live kitchen into a test session, all or nothing.
+// Rows insert with hooks skipped, no gateway ids, mode=test and cloned_from_id.
+// Ledger, payout, invoice, wallet and loyalty records are never copied.
 func CloneChefIntoSession(tx *gorm.DB, chefID uuid.UUID, session *models.ChefTestSession, windowDays int) (string, error) {
 	if windowDays <= 0 {
 		windowDays = models.DefaultTestCloneWindowDays
@@ -117,11 +88,11 @@ func CloneChefIntoSession(tx *gorm.DB, chefID uuid.UUID, session *models.ChefTes
 		"t.chef_id = ? AND t.mode = ? AND t.created_at >= ? AND t.deleted_at IS NULL",
 		[]any{chefID, models.ChefModeLive, since},
 		map[string]any{
-			"order_number":        sqlExpr("t.order_number || '-T" + shortID(session.ID) + "'"),
+			"order_number":       sqlExpr("t.order_number || '-T" + shortID(session.ID) + "'"),
 			"gateway_order_id":   "",
 			"gateway_payment_id": "",
-			"payout_transfer_id":  "",
-			"refund_id":           "",
+			"payout_transfer_id": "",
+			"refund_id":          "",
 		}, "")
 	if err != nil {
 		return "", err

@@ -73,7 +73,7 @@ func (r statementOrderRow) earningsInput(flatRate float64) EarningsInput {
 		ChefTip:              r.ChefTip,
 		DriverTip:            r.DriverTip,
 		DeliveryState:        r.DeliveryState,
-		CommissionRate:       rowRate(r.CommissionRate, flatRate),
+		CommissionRate:       ResolveCommissionRate(r.CommissionRate, flatRate, r.Currency),
 	}
 }
 
@@ -194,6 +194,8 @@ func loadStatementOrderRows(weekStart, weekEnd time.Time) ([]statementOrderRow, 
 		-- Easy Split orders settled the chef's share at the gateway; putting
 		-- them on the weekly statement would pay that share a second time.
 		AND    COALESCE(o.gateway_split_paise, 0) = 0
+		-- Stripe pays the chef itself (at charge time or by the weekly transfer).
+		AND    COALESCE(o.stripe_payment_intent_id, '') = ''
 		-- #927: a refunded order must never bill the chef. status stays 'delivered'
 		-- on the order-issue refund path (it stamps refunded_at instead), so
 		-- filtering on status alone lets a fully-refunded order onto the statement.

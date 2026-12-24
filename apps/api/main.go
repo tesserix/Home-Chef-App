@@ -24,7 +24,6 @@ import (
 	"github.com/homechef/api/piicrypto"
 	"github.com/homechef/api/routes"
 	"github.com/homechef/api/services"
-	"github.com/homechef/api/temporal"
 	"github.com/homechef/api/tracing"
 
 	// Aligns GOMAXPROCS with the Knative container CPU limit (cgroup quota)
@@ -189,20 +188,6 @@ func main() {
 		log.Printf("Warning: Failed to initialize push service: %v", err)
 	}
 
-	// Initialize Temporal (durable execution). Opt-in: only dials when
-	// TEMPORAL_HOSTPORT is set, so the API boots normally with inline fallbacks
-	// until the shared cluster (#119) is deployed. Workers run as a separate
-	// process (cmd/worker); the API is the producer that starts workflows.
-	if tcfg := temporal.LoadConfig(); tcfg.Enabled() {
-		if rt, err := temporal.NewRuntime(); err != nil {
-			log.Printf("Warning: Temporal enabled but connect failed: %v — using inline fallbacks", err)
-		} else {
-			services.SetTemporalRuntime(rt)
-			defer rt.Close()
-			log.Printf("Temporal connected (namespace=%s)", tcfg.Namespace)
-		}
-	}
-
 	// Connect to Redis
 	redisClient := services.GetRedisClient()
 	if err := redisClient.Connect(); err != nil {
@@ -296,16 +281,10 @@ func main() {
 	// via Redis SETNX (or fails open on Redis outage).
 	cronCtx, cronCancel := context.WithCancel(context.Background())
 	defer cronCancel()
-	// Scheduled jobs: weekly settlement statements, daily reconciliation, FSSAI
-	// expiry reminders, kitchen auto-resume, and audit-log retention. When
-	// Temporal is enabled these run as durable Schedules (exactly-once,
-	// leader-elected, catching up on windows missed during downtime); otherwise
-	// the legacy in-process tickers run unchanged. See #116 / #125.
+	// Scheduled jobs: run from SQS when configured, else in-process tickers.
 	services.StartCronJobs(cronCtx)
 
-	// Keep the homechef_fssai_locked_chefs gauge current (#94) — recounts
-	// locked chefs every 10 min so dashboards/alerts can watch the lockout.
-	// (Prometheus gauge updater, not a Temporal-scheduled job.)
+	// Keep the homechef_fssai_locked_chefs gauge current (#94).
 	services.StartFSSAILockedGaugeUpdater(cronCtx)
 
 	// One-time-ish: geocode chefs missing coordinates. Background so boot isn't

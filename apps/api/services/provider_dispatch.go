@@ -241,3 +241,12 @@ func joinAddress(parts ...string) string {
 	}
 	return strings.Join(nonEmpty, ", ")
 }
+
+// EnqueueDeliveryDispatch books the 3PL off the request path; booking is idempotent per order.
+func EnqueueDeliveryDispatch(orderID uuid.UUID) {
+	go func() {
+		if err := DispatchOrderDelivery(orderID); err != nil {
+			log.Printf("delivery dispatch: order %s: %v", orderID, err)
+		}
+	}()
+}

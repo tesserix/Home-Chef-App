@@ -47,7 +47,7 @@ Webhook endpoints for development:
 - NZ test: `https://api.dev.fe3dr.com/api/webhooks/stripe?market=NZ&mode=test`
 
 Subscribe to `payment_intent.succeeded`, `payment_intent.payment_failed`,
-`charge.refunded`, `refund.updated`, and Connect `account.updated`. Register the
+`charge.refunded`, `refund.created`, `refund.updated`, `refund.failed`, `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed`, and Connect `account.updated`. Register the
 matching signing secret in its market/mode slot. Signatures and event currency/
 country are checked before processing. Order completion is transactional and
 replays cannot complete the order twice.

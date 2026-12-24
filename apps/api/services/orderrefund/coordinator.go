@@ -77,6 +77,9 @@ var (
 
 	// errOverAsked is internal: it unwinds the reserve transaction (releasing the
 	// claim via rollback) when an explicit amount exceeded the remaining.
+	// ErrUnconfirmed means the gateway may have moved the money; the reservation must stay.
+	ErrUnconfirmed = errors.New("orderrefund: refund not yet confirmed by the gateway")
+
 	errOverAsked = errors.New("over-asked")
 )
 
@@ -214,10 +217,14 @@ func (c *Coordinator) reserveLedgerRow(tx *gorm.DB, cmd RefundCommand, key strin
 		// would hit the constraint and strand the refund forever.
 		if err := tx.Model(&models.RefundTransaction{}).Where("id = ?", retryID).
 			Updates(map[string]any{
-				"status":         models.RefundTxnPending,
-				"amount":         amount,
-				"failure_reason": "",
-				"completed_at":   nil,
+				"status":          models.RefundTxnPending,
+				"amount":          amount,
+				"reason":          cmd.Reason,
+				"actor":           cmd.Actor,
+				"failure_reason":  "",
+				"completed_at":    nil,
+				"provider_amount": 0,
+				"created_at":      time.Now(),
 			}).Error; err != nil {
 			return uuid.Nil, err
 		}
@@ -393,6 +400,9 @@ func (c *Coordinator) Refund(ctx context.Context, cmd RefundCommand) (RefundResu
 
 	// ── tx#2 — finalize ──────────────────────────────────────────────────────
 	now := time.Now()
+	if errors.Is(gwErr, ErrUnconfirmed) {
+		return RefundResult{}, fmt.Errorf("orderrefund: %w", gwErr)
+	}
 	if gwErr != nil {
 		// No money moved, so RELEASE the reservation — payment_status back to
 		// completed and refund_amount decremented — or the order is left looking

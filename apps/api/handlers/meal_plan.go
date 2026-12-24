@@ -29,7 +29,7 @@ import (
 // strict per-customer / per-vendor isolation (every query scoped to the authed
 // owner; 404 — never 403 — to avoid leaking existence). The escrow money flow
 // (capture/refund/release) is gated by config.MealPlanEscrowEnabled (#194) and the
-// expiry sweeps run via the Temporal cron (services/meal_plan_cron.go, #197).
+// expiry sweeps run via the the meal-plan cron (services/meal_plan_cron.go, #197).
 
 const (
 	mealPlanMaxDays = 31
@@ -1092,13 +1092,7 @@ func (h *MealPlanHandler) VerifyMealPlanPayment(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Meal plan not found"})
 		return
 	}
-	// Nothing in the body is read: the client is given no payment id or signature it
-	// could send, so the server verifies the capture from the gateway instead.
-	//
-	// Validate the captured advance (order + amount), confirm the plan in a fast local
-	// tx, and hold the chef payouts outside it — the SAME durable seam the webhook and
-	// the Temporal workflow use, so a client verify and a webhook confirm can never
-	// diverge. Idempotent + status-guarded; escrow-off is a no-op ack.
+	// The server verifies the capture with the gateway; shares the webhook's confirm path.
 	if _, err := services.ConfirmMealPlanAdvance(database.DB, &plan); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Payment verification failed"})
 		return

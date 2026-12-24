@@ -77,13 +77,13 @@ func StartOrderPaymentReconcileCron(ctx context.Context) {
 // database.DB, real clock, panic recovery, and a summary log line. The scan
 // body lives in reconcileOrderPayments so it is testable without a ticker or a
 // live DB.
-func runOrderPaymentReconcileScan(_ context.Context) {
+func runOrderPaymentReconcileScan(ctx context.Context) {
 	defer func() {
 		if r := recover(); r != nil {
 			log.Printf("order-payment-reconcile: panic recovered: %v", r)
 		}
 	}()
-	if n := reconcileOrderPayments(database.DB, time.Now()); n > 0 {
+	if n := reconcileOrderPayments(ctx, database.DB, time.Now()); n > 0 {
 		log.Printf("order-payment-reconcile: settled %d captured-but-unconfirmed order(s)", n)
 	}
 }
@@ -91,20 +91,16 @@ func runOrderPaymentReconcileScan(_ context.Context) {
 // reconcileOrderPayments settles captured-but-unconfirmed order payments and
 // returns how many it settled. Belt-and-suspenders behind the HTTP client
 // verify path AND step 1's stale-order gateway gate.
-func reconcileOrderPayments(db *gorm.DB, now time.Time) int {
+func reconcileOrderPayments(ctx context.Context, db *gorm.DB, now time.Time) int {
 	// No top-level client: each order is settled against the mode that took its
 	// payment, so a live order and a test order in the same sweep talk to
 	// different accounts. Bail only when NO slot at all is configured (a
 	// per-order unconfigured slot is handled per-row below).
-	if GetCashfreeFor(models.ChefModeLive) == nil && GetCashfreeFor(models.ChefModeTest) == nil {
-		return 0
-	}
-
 	cutoff := now.Add(-orderPaymentReconcileGrace)
 	var orders []models.Order
 	if err := db.
 		Preload("Chef").Preload("Delivery.DeliveryPartner").
-		Where("payment_status = ? AND "+models.GatewayOrderIDColumn+" <> '' AND status NOT IN ? AND created_at < ?",
+		Where("payment_status = ? AND "+"("+models.GatewayOrderIDColumn+" <> '' OR stripe_payment_intent_id <> '') AND status NOT IN ? AND created_at < ?",
 			models.PaymentPending,
 			[]models.OrderStatus{
 				models.OrderStatusCancelled,
@@ -136,9 +132,9 @@ func reconcileOrderPayments(db *gorm.DB, now time.Time) int {
 		switch models.NormalizeProvider(order.PaymentProvider) {
 		case models.PaymentProviderCashfree:
 			ok, reason, _ = SettleCashfreeOrder(order)
+		case models.PaymentProviderStripe:
+			ok, reason = settleStripeOrder(ctx, db, order)
 		default:
-			// Stripe and wallet are not this cron's job. Not a transient
-			// condition, so no log.
 			continue
 		}
 
@@ -155,4 +151,28 @@ func reconcileOrderPayments(db *gorm.DB, now time.Time) int {
 		}
 	}
 	return settled
+}
+
+func settleStripeOrder(ctx context.Context, db *gorm.DB, order *models.Order) (bool, string) {
+	client := GetStripeFor(order.Mode, StripeMarketForCurrency(order.Currency))
+	if client == nil || order.StripePaymentIntentID == "" {
+		return false, ""
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	pi, err := client.FetchPaymentIntent(ctx, order.StripePaymentIntentID)
+	if err != nil {
+		return false, err.Error()
+	}
+	if pi.Status != "succeeded" {
+		return false, ""
+	}
+	if err := ValidateStripeOrderPayment(order, pi); err != nil {
+		return false, err.Error()
+	}
+	settled, err := CompleteStripeOrder(ctx, db, order, pi)
+	if err != nil {
+		return false, err.Error()
+	}
+	return settled, ""
 }

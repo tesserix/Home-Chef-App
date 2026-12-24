@@ -24,7 +24,7 @@ import (
 // Reading it as the price of silence would pay a chef for not replying.
 const refundDeadlineSweepInterval = 5 * time.Minute
 
-// StartMealPlanRefundDeadlineCron is the legacy in-process fallback (used when Temporal is off).
+// StartMealPlanRefundDeadlineCron is the in-process ticker.
 func StartMealPlanRefundDeadlineCron(ctx context.Context) {
 	go func() {
 		runMealPlanRefundDeadlineSweep(ctx)

@@ -1,34 +1,6 @@
 package services
 
-// unaccepted_order_cron.go — refund a PAID order no chef ever accepted (#694).
-//
-// THE HOLE THIS CLOSES
-//
-// A customer pays, the money is captured, and no chef accepts. Nothing happened.
-// No timeout, no escalation, no refund. The order sat `pending` forever and the
-// customer was simply out of pocket until they contacted support.
-//
-// stale_order_cron.go looks like it covers this and does not: it filters
-// payment_status = pending, i.e. abandoned checkouts where nothing was captured.
-// The money case had no sweeper at all.
-//
-// WHY THIS EXISTS RATHER THAN JUST ENABLING THE SAGA
-//
-// temporal/workflows/order.go already implements this: a 30-minute
-// chefAcceptTimeout that compensates. It is written, merged, tested — and gated
-// behind ORDER_SAGA_ENABLED, which defaults false and is set NOWHERE (not in
-// tesserix-k8s, not on the running pod). So it never runs.
-//
-// Turning it on is the better long-term answer (#127), but it is not a one-line
-// swap today, because the saga's compensation (CompensateOrderRefund) credits
-// WALLET STORE CREDIT — not the original payment method. Customer-facing policy
-// is refund-to-original (#686), and the wallet is not spendable. Flipping the
-// flag would trade "no refund" for "a refund they cannot use", which is the #691
-// bug in a new place.
-//
-// So this sweep refunds through RefundOrderForCancellation → the #689
-// coordinator → the provider the customer actually paid with. When the saga does
-// come on, sagaActive() below hands the job straight back to it.
+// unaccepted_order_cron.go refunds paid orders no chef accepted, to the original method (#694, #686).
 
 import (
 	"context"
@@ -73,15 +45,6 @@ func runUnacceptedOrderScan(ctx context.Context) {
 			log.Printf("unaccepted-order: panic recovered: %v", r)
 		}
 	}()
-
-	// The saga owns this when it is on. Two things auto-refunding the same order
-	// is exactly the double-refund the whole payments epic exists to prevent —
-	// the shared reservation would stop the money moving twice, but the customer
-	// would still get two cancellation notifications and we would be racing our
-	// own compensation for no reason.
-	if sagaActive() {
-		return
-	}
 
 	voided := refundUnacceptedOrders(ctx, database.DB, time.Now())
 	if voided > 0 {
