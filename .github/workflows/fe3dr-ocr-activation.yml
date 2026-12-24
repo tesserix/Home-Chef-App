@@ -5,13 +5,8 @@ on:
       - .github/workflows/fe3dr-ocr-activation.yml
       - infra/aws/production/ocr-activation/**
   workflow_dispatch:
-    inputs:
-      worker_run:
-        description: Successful Fe3dr OCR bootstrap run ID
-        required: true
 permissions:
   contents: read
-  actions: read
 concurrency: vendor-review-${{ github.ref }}
 jobs:
   verify-task:
@@ -21,17 +16,35 @@ jobs:
       - run: |
           bash -n infra/aws/production/ocr-activation/deploy.sh
           bash infra/aws/production/ocr-activation/task.test.sh
-      - if: github.event_name == 'workflow_dispatch'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          WORKER_RUN: ${{ inputs.worker_run }}
-        run: |
-          [[ $WORKER_RUN =~ ^[0-9]+$ ]]
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$WORKER_RUN" | jq -e '
-            .head_branch == "main" and .event == "workflow_dispatch" and
-            .path == ".github/workflows/fe3dr-ocr-bootstrap.yml" and .conclusion == "success"'
-  deploy:
+      - run: |
+          if ! command -v pdftoppm >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y poppler-utils; fi
+          cd infra/aws/production/ocr-bootstrap
+          python3 -c 'import smoke; assert smoke.png().startswith(b"\x89PNG")'
+  check-worker:
     needs: verify-task
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: fe3dr-ocr-bootstrap
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: |
+          if ! command -v pdftoppm >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y poppler-utils; fi
+      - name: Verify private worker and fresh document results
+        env:
+          AWS_REGION: ap-south-1
+          AWS_ACCESS_KEY_ID: ${{ secrets.OCR_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.OCR_SECRET_KEY }}
+          AWS_SESSION_TOKEN: ${{ secrets.OCR_SESSION }}
+        run: |
+          [[ $(aws sts get-caller-identity --query Account --output text) == 838547582458 ]]
+          config=$(aws lambda get-function-configuration --function-name fe3dr-production-document-ocr --query '[State,Role,Timeout]' --output json)
+          jq -e '. == ["Active","arn:aws:iam::838547582458:role/fe3dr-production-document-ocr",12]' <<< "$config"
+          python3 infra/aws/production/ocr-bootstrap/smoke.py --images
+  deploy:
+    needs: check-worker
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
