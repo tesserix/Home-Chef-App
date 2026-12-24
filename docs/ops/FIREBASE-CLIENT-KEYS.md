@@ -1,8 +1,9 @@
 # Firebase client identifier policy
 
-The tracked `apps/mobile-*/google-services.json` files and `EXPO_PUBLIC_*`
-Firebase values in `apps/mobile-*/eas.json` contain Firebase client
-configuration. Firebase API keys in a mobile bundle identify the Firebase
+The `google-services.json` and `GoogleService-Info.plist` files contain Firebase
+client configuration. They are not committed: builds take them from the GitHub
+secrets `FIREBASE_ANDROID_<APP>` and `FIREBASE_IOS_<APP>`. Earlier commits,
+including `EXPO_PUBLIC_*` values in `eas.json`, still carry them in Git history. Firebase API keys in a mobile bundle identify the Firebase
 project; they are not server credentials and cannot be kept secret from someone
 who installs the app. The repository secret scan therefore classifies these as
 public client identifiers, not leaked authentication secrets.

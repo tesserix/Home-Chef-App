@@ -17,6 +17,10 @@ apps/api/bin/
 *.so
 *.dylib
 
+# Firebase client config, supplied by CI secrets
+google-services.json
+GoogleService-Info.plist
+
 # Environment files
 .env
 .env.local
