@@ -1,4 +1,4 @@
-import { ScrollView, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import Constants from 'expo-constants';
 import { Screen } from '@homechef/mobile-shared/ui';
 import { theme } from '@homechef/mobile-shared/theme';
@@ -63,6 +63,14 @@ export default function SettingsScreen() {
 
         <SectionTitle>Privacy</SectionTitle>
         <Card>
+          <Pressable
+            accessibilityRole="link"
+            style={{ minHeight: 44, justifyContent: 'center' }}
+            onPress={() => Linking.openURL('https://fe3dr.com/privacy').catch(() =>
+              Alert.alert('Open in your browser', 'https://fe3dr.com/privacy'))}
+          >
+            <Text style={{ textDecorationLine: 'underline' }}>Privacy Policy</Text>
+          </Pressable>
           <AnalyticsSetting analytics={analytics} />
         </Card>
 

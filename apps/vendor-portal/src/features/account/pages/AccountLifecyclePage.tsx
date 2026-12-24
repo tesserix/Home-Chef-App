@@ -134,7 +134,7 @@ export function AccountLifecyclePage() {
             <p className="mt-1 text-sm text-ink-soft">
               Your kitchen is removed from the platform and your menu stops being visible. We keep
               your data for{' '}
-              <strong className="text-foreground">{eligibility?.retentionDays ?? 180} days</strong>{' '}
+              <strong className="text-foreground">{eligibility?.retentionDays ?? 90} days</strong>{' '}
               so you can restore the account by signing in again — after that it is permanently
               purged. Restoring resets your approval, so you would be re-verified before trading.
             </p>

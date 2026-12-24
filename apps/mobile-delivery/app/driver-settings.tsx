@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Linking, ScrollView, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
@@ -168,6 +168,12 @@ export default function DriverSettingsScreen() {
             />
           }
         />
+
+        <SectionHeader title="Privacy and help" />
+        <ActionRow label="Privacy Policy" onPress={() => Linking.openURL('https://fe3dr.com/privacy')
+          .catch(() => Alert.alert('Open in your browser', 'https://fe3dr.com/privacy'))} />
+        <ActionRow label="Support" onPress={() => Linking.openURL('https://fe3dr.com/support')
+          .catch(() => Alert.alert('Open in your browser', 'https://fe3dr.com/support'))} />
 
         {/* Account */}
         <SectionHeader title="Account" />

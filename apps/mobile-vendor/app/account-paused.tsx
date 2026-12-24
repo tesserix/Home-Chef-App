@@ -47,7 +47,7 @@ export default function AccountPausedScreen() {
         </Text>
         <Text style={styles.copy}>
           {deleted
-            ? 'You can come back any time — sign up again with the same email within 180 days and your menu and history come with you. Your kitchen will need approving again before customers can order.'
+            ? 'To request recovery, sign up again with the same email within 90 days and your menu and history come with you. Your kitchen will need approving again before customers can order.'
             : 'Your kitchen is resting. Your menu, reviews and approval are all safe, and customers simply will not see you until you reopen. No orders can come in while you are paused.'}
         </Text>
 

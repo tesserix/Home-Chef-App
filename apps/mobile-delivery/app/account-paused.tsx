@@ -47,7 +47,7 @@ export default function AccountPausedScreen() {
         </Text>
         <Text style={styles.copy}>
           {deleted
-            ? 'You can come back any time — sign up again with the same email within 180 days and your history comes with you. You will need to be verified again before taking deliveries.'
+            ? 'To request recovery, sign up again with the same email within 90 days and your history comes with you. You will need to be verified again before taking deliveries.'
             : 'You are taking a break. Your earnings history and verification are all safe, and no delivery requests will come through until you are ready to start again.'}
         </Text>
 

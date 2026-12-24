@@ -53,7 +53,7 @@ export default function AccountLifecycleScreen() {
   const blocked = blockers.length > 0;
   // Fallback mirrors services.RestoreWindow — the API's retentionDays is the
   // source of truth; this only covers the moment before eligibility loads.
-  const retentionDays = eligibility.data?.retentionDays ?? 360;
+  const retentionDays = eligibility.data?.retentionDays ?? 90;
   const canDelete =
     !blocked &&
     email.length > 0 &&
@@ -115,7 +115,7 @@ export default function AccountLifecycleScreen() {
   function handleDelete() {
     showAlert(
       'Delete account',
-      `Your account is removed straight away and your sign-in stops working. If you sign up again with this email within ${retentionDays} days your menu and history come back — but your kitchen has to be approved again and you will need to re-upload your identity documents. After ${retentionDays} days everything is erased for good.`,
+      `Your account is removed straight away and your sign-in stops working. If you sign up again with this email within ${retentionDays} days your menu and history come back — but your kitchen has to be approved again and you will need to re-upload your identity documents. After ${retentionDays} days personal records are scheduled for deletion, subject to legal retention requirements.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {

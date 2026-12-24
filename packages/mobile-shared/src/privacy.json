@@ -1,0 +1,68 @@
+{
+  "title": "Privacy Policy",
+  "lastUpdated": "25 December 2026",
+  "intro": "Tesserix Pty Ltd (Australia, ACN 694 070 865) provides Fe3dr. Zivana Innovations LLP handles Indian payment operations. This notice covers Fe3dr Customer, Fe3dr Vendor, Fe3dr Delivery, Fe3dr Admin and our websites. Contact support@fe3dr.com for help or grievance@fe3dr.com for privacy concerns.",
+  "sections": [
+    {
+      "heading": "Accounts and sign-in",
+      "paragraphs": [
+        "We use your name, contact details, account ID, account role and authentication records to sign you in, protect your account and provide support. When you use Apple or Google, we receive the sign-in identifier and profile details you choose to provide. AWS Cognito helps authenticate accounts. If you enable biometric unlock, your device checks your identity. We do not receive your face or fingerprint template.",
+        "We use notification tokens to deliver order, account and service alerts. You can manage notifications in your device settings."
+      ]
+    },
+    {
+      "heading": "Orders, kitchens and deliveries",
+      "paragraphs": [
+        "Customers provide delivery addresses, preferences, cart and order details, messages, reviews, payment information and sometimes photos or attachments. We use these to recommend nearby kitchens, process purchases, arrange delivery and handle disputes. Notes and preferences may reveal dietary restrictions or allergies. Share only what is necessary.",
+        "Vendors provide kitchen addresses, menus, kitchen photos or videos, licence and identity documents, tax information, payout details, receipts and order records. We use these to verify eligibility, operate the marketplace, process payouts, provide accounting tools and investigate safety or fraud concerns.",
+        "Delivery partners provide contact, identity, vehicle, licence, payout and delivery information. We use these to verify drivers, assign deliveries, follow order progress and settle earnings.",
+        "Fe3dr Admin uses staff account identifiers, roles and operational records to manage access, review documents, resolve issues and maintain an audit history. Authorized staff may access relevant account details and uploaded material to perform those tasks."
+      ]
+    },
+    {
+      "heading": "Location and device permissions",
+      "paragraphs": [
+        "With permission, we use approximate or precise location to find nearby kitchens, set a delivery or kitchen address, calculate distance and help with navigation. Coordinates can be sent to Fe3dr and mapping providers. You can enter an address manually where offered.",
+        "Fe3dr Delivery can collect location in the background during active deliveries, including when the app is closed or not in use, to update delivery progress and show customers where their driver is. You can change location access in device settings. Disabling access can limit live tracking.",
+        "We use your camera or media picker for files you choose to submit. You can restrict access in device settings. This does not remove files you have already submitted."
+      ]
+    },
+    {
+      "heading": "Uploads and automated processing",
+      "paragraphs": [
+        "Fe3dr processes supported images and PDFs with optical character recognition (OCR) before storage or forwarding. This includes photos without obvious text, receipts, verification documents, chat attachments and order evidence. The service can read personal details such as names, addresses, licence numbers and dates. Avoid uploading unrelated personal information.",
+        "We use extracted text to help fill fields and check documents. We may compare document images for reuse. Automated checks can make mistakes. Check the suggested details before submitting and contact support if a document is rejected incorrectly. The dedicated AWS OCR worker does not keep a shared results cache. Original files and confirmed details can remain in Fe3dr records.",
+        "If you choose assisted features, selected photos or information you provide may be processed by our automated services and technology providers to suggest menu or onboarding details. Review suggestions before saving them."
+      ]
+    },
+    {
+      "heading": "Who can see your information",
+      "paragraphs": [
+        "Your public profile, kitchen listing, menu, reviews and photos intended for publication may be visible to others. Verification documents, payout details and private support evidence are restricted to people and providers who need them. We share relevant contact, order, address and delivery details with the chef, customer and delivery partners to complete an order.",
+        "Payment providers such as Cashfree and Stripe process payment and payout information. We receive transaction references, amounts, payment status and limited payment details. We do not store full card numbers.",
+        "We use providers for hosting, sign-in, maps, notifications, email, analytics and support, including AWS, Google, Apple and PostHog. We may disclose information to authorities when required by law or to protect safety and prevent fraud. We do not sell personal information."
+      ]
+    },
+    {
+      "heading": "Analytics and security",
+      "paragraphs": [
+        "We use device identifiers, network information, app version, performance and security logs to operate and protect Fe3dr. Where enabled, PostHog receives app interactions, screen or lifecycle events and identifiers that can link activity to your account. We use these to understand usage and improve the service. You can turn off optional analytics in apps with an analytics setting and manage optional website cookies through Cookie preferences.",
+        "Our production infrastructure includes AWS in Mumbai, India. Providers may process information in other countries, including Australia, the United States and countries in Europe. We use encrypted connections, access controls and restricted storage for private records."
+      ]
+    },
+    {
+      "heading": "Retention, account deletion and your choices",
+      "paragraphs": [
+        "We keep information while it is needed to provide your account, fulfill orders, resolve disputes, prevent fraud and meet tax and legal obligations. When you delete your account, access stops and a recovery window of 90 days begins. Earlier deletion requests keep the recovery deadline shown when submitted. During that period account information and history can remain recoverable. After that window, scheduled deletion removes or de-identifies eligible personal records.",
+        "Financial, invoice, safety and dispute records may be retained longer when required by law or to resolve an outstanding matter. Other people may have kept their own copies of shared material. Pausing an account does not delete it.",
+        "You can request access, correction, export or deletion and withdraw optional permissions. Visit https://fe3dr.com/account-deletion or email support@fe3dr.com from your registered address. We may need to verify your identity before acting. You can also ask us to delete specific data while keeping your account."
+      ]
+    },
+    {
+      "heading": "Questions and complaints",
+      "paragraphs": [
+        "For help, contact support@fe3dr.com. For a privacy complaint, email the grievance team at grievance@fe3dr.com. You may also contact the privacy authority in your jurisdiction. We will update this notice when our practices change."
+      ]
+    }
+  ]
+}

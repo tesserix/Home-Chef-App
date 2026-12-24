@@ -64,7 +64,7 @@ export default function AccountPausedScreen() {
             make clear nothing was lost. */}
         <Text className="mt-2 text-center text-base text-charcoal-soft">
           {deleted
-            ? 'You can come back any time — sign up again with the same email within 180 days and your history comes with you.'
+            ? 'To request recovery, sign up again with the same email within 90 days and your history comes with you.'
             : 'Everything is safe and waiting for you. Your orders, saved addresses and wallet balance are exactly as you left them, and ordering is switched off until you are ready.'}
         </Text>
 

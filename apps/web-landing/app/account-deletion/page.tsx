@@ -26,7 +26,7 @@ export const metadata: Metadata = {
 };
 
 const SUMMARY =
-  'You can delete your Fe3dr account from inside the app in under a minute — open Account, choose Delete account, and confirm with your email address. Your sign-in stops working immediately. We keep your data for 180 days so you can change your mind, then erase it permanently. If you no longer have the app installed, email us and we will do it for you.';
+  'You can delete your Fe3dr account from inside the app in under a minute — open Account, choose Delete account, and confirm with your email address. Your sign-in stops working immediately. We keep your data for 90 days so you can change your mind, then erase it permanently. If you no longer have the app installed, email us and we will do it for you.';
 
 const SECTIONS: LegalSection[] = [
   {
@@ -50,14 +50,14 @@ const SECTIONS: LegalSection[] = [
     heading: '3. What is deleted, and when',
     paragraphs: [
       'Immediately on deletion: your sign-in credential is destroyed, your profile stops being visible anywhere in the service, and — for chefs — your kitchen and menu are removed from the marketplace.',
-      'For the next 180 days we retain your account data so that you can come back. Nothing in it is visible or usable by anyone during this window.',
-      'After 180 days we erase your personal data permanently: your name, email address, phone number, delivery addresses, profile photo, documents, and messages.',
+      'For the next 90 days we retain your account data so that you can come back. Nothing in it is visible or usable by anyone during this window.',
+      'After 90 days we erase your personal data permanently: your name, email address, phone number, delivery addresses, profile photo, documents, and messages.',
     ],
   },
   {
     heading: '4. What we keep, and why',
     paragraphs: [
-      `${LEGAL_OPERATOR_FULL} is required by Indian tax law to retain a financial record of transactions for a statutory period. After the 180 days elapse we keep only that record: order totals, invoice references, and tax lines.`,
+      `${LEGAL_OPERATOR_FULL} is required by Indian tax law to retain a financial record of transactions for a statutory period. After the 90 days elapse we keep only that record: order totals, invoice references, and tax lines.`,
       'That record contains no name, email address, phone number, delivery address, or location data. It cannot be linked back to you.',
       'We may also retain specific records where the law separately requires it — for example a food-safety complaint under FSSAI traceability rules. If that applies to your account we tell you when you ask.',
     ],
@@ -65,9 +65,9 @@ const SECTIONS: LegalSection[] = [
   {
     heading: '5. Changing your mind',
     paragraphs: [
-      'If you sign up again using the same email address within 180 days, we recognise the account and offer to restore it. Choose Restore and your order history comes back as it was. Choose Start fresh and we erase the old account immediately and give you a brand-new one.',
+      'If you sign up again using the same email address within 90 days, we recognise the account and offer to restore it. Choose Restore and your order history comes back as it was. Choose Start fresh and we erase the old account immediately and give you a brand-new one.',
       'Restoring does not restore your standing. Chefs and delivery partners return with approval reset: your kitchen or driver profile stays invisible to customers until our team approves it again, and you must re-upload your identity documents (PAN, Aadhaar, FSSAI licence, and similar) so nothing expired or withdrawn is reinstated by accident. Menu photos, descriptions, and order history are kept.',
-      'After 180 days there is nothing to restore — signing up again simply creates a new account.',
+      'After 90 days there is nothing to restore — signing up again simply creates a new account.',
     ],
   },
   {
@@ -92,7 +92,7 @@ const SECTIONS: LegalSection[] = [
   {
     heading: '8. Get a copy of your data first',
     paragraphs: [
-      'Deletion is permanent once the 180 days pass, so download your data before you delete if you want to keep it. Each app offers "Download my data" on the same screen, which produces a machine-readable copy of your profile, orders, and related records.',
+      'Deletion is permanent once the 90 days pass, so download your data before you delete if you want to keep it. Each app offers "Download my data" on the same screen, which produces a machine-readable copy of your profile, orders, and related records.',
       'This is your right of access under the DPDP Act, 2023.',
     ],
   },

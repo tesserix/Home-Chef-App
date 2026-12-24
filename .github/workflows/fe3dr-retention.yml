@@ -1,0 +1,46 @@
+name: Fe3dr retention API release
+on:
+  pull_request:
+    paths:
+      - .github/workflows/fe3dr-retention.yml
+      - infra/aws/production/ocr-release/**
+      - infra/aws/production/retention/**
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: vendor-review-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify-retention:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: bash infra/aws/production/retention/prepare.sh
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
+      - working-directory: apps/api
+        run: |
+          go test -race ./services ./handlers -run 'RequestDeletion|Restore|Purge' -count=1
+          go test ./...
+          go vet ./...
+      - run: bash -n infra/aws/production/retention/publish.sh
+  publish-retention:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: verify-retention
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: bash infra/aws/production/retention/prepare.sh
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
+        with:
+          role-to-assume: arn:aws:iam::838547582458:role/fe3dr-vendor-release-ci
+          aws-region: ap-south-1
+          allowed-account-ids: '838547582458'
+      - uses: aws-actions/amazon-ecr-login@v2
+      - run: bash infra/aws/production/retention/publish.sh

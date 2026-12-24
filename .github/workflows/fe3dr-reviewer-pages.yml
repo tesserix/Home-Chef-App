@@ -1,0 +1,69 @@
+name: Fe3dr public reviewer pages
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/fe3dr-reviewer-pages.yml'
+      - 'infra/aws/sst/sites/**'
+      - 'packages/mobile-shared/src/*.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-pages:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: node --test infra/aws/sst/sites/edge.test.mjs infra/aws/sst/sites/legal/pages.test.mjs
+  build-site:
+    needs: public-pages
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@v6
+      - env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          printf '//npm.pkg.github.com/:_authToken=%s\n' "$NODE_AUTH_TOKEN" >> ~/.npmrc
+          pnpm install --filter @homechef/web... --frozen-lockfile
+          rm -f ~/.npmrc
+      - run: |
+          export VITE_POSTHOG_KEY=$(sed -n 's/^  posthog=(VITE_POSTHOG_KEY=\([^)]*\))$/\1/p' infra/aws/sst/sites/publish.sh)
+          test -n "$VITE_POSTHOG_KEY"
+          VITE_MOCK_MODE=false VITE_BFF_URL='' VITE_API_URL=/api/v1 pnpm --dir apps/web build
+          node infra/aws/sst/sites/legal/pages.mjs apps/web/dist
+          bash -n infra/aws/sst/sites/legal/publish.sh
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        with:
+          name: customer-site
+          path: |
+            apps/web/dist/assets
+            apps/web/dist/*.html
+          retention-days: 1
+  publish:
+    needs: build-site
+    runs-on: ubuntu-24.04
+    environment: fe3dr-reviewer-pages
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: customer-site
+          path: site
+      - env:
+          AWS_REGION: ap-south-1
+          AWS_ACCESS_KEY_ID: ${{ secrets.PAGES_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.PAGES_SECRET_KEY }}
+          AWS_SESSION_TOKEN: ${{ secrets.PAGES_SESSION }}
+        run: bash infra/aws/sst/sites/legal/publish.sh
