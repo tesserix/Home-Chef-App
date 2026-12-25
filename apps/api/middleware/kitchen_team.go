@@ -52,8 +52,8 @@ func KitchenScope() gin.HandlerFunc {
 			return
 		}
 		var row struct {
-			UserID uuid.UUID
-			Role string
+			UserID     uuid.UUID
+			Role       string
 			IsVerified bool
 		}
 		err = database.DB.WithContext(c.Request.Context()).Table("chef_profiles AS p").
@@ -67,14 +67,16 @@ func KitchenScope() gin.HandlerFunc {
 		path := c.FullPath()
 		summary := row.Role == "chef" && path == "/api/v1/chef/profile" && c.Request.Method == http.MethodGet
 		if err != nil || (!summary && !kitchenAllowed(row.Role, path)) {
-			c.AbortWithStatusJSON(403, gin.H{"error":"Kitchen access unavailable. Check Team & Access."})
+			c.AbortWithStatusJSON(403, gin.H{"error": "Kitchen access unavailable. Check Team & Access."})
 			return
 		}
 		if row.UserID != actor {
 			if path == "/api/v1/chef/onboarding/status" {
 				status := "pending_review"
-				if row.IsVerified { status = "verified" }
-				c.AbortWithStatusJSON(200, gin.H{"status":status, "completed":true, "chefId":id, "kitchenRole":row.Role})
+				if row.IsVerified {
+					status = "verified"
+				}
+				c.AbortWithStatusJSON(200, gin.H{"status": status, "completed": true, "chefId": id, "kitchenRole": row.Role})
 				return
 			}
 			if !row.IsVerified || strings.Contains(path, "/chef/me/") || strings.Contains(path, "/chef/onboarding") {

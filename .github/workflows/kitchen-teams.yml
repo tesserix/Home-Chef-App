@@ -28,8 +28,7 @@ jobs:
       - name: Check formatting of kitchen team sources
         run: |
           gofmt -w apps/api/{handlers,middleware,models}/kitchen_team*.go
-          git diff --no-color -- apps/api/{handlers,middleware,models}/kitchen_team*.go
-          git diff --quiet || echo "::warning::Kitchen team sources need gofmt"
+          git diff --exit-code -- apps/api/{handlers,middleware,models}/kitchen_team*.go
       - working-directory: apps/api
         env:
           KITCHEN_TEST_DSN: postgres://postgres@127.0.0.1:5432/kitchen?sslmode=disable

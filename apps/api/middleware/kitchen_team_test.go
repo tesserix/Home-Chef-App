@@ -16,10 +16,10 @@ func TestKitchenTeamLeastPrivilege(t *testing.T) {
 }
 
 func TestKitchenTeamNotificationIsolation(t *testing.T) {
-	if !kitchenAllowed("chef","/api/v1/chef/team/activity") {
+	if !kitchenAllowed("chef", "/api/v1/chef/team/activity") {
 		t.Fatal("team members need scoped order alerts")
 	}
-	if kitchenAllowed("chef","/api/v1/chef/notification-preferences") {
+	if kitchenAllowed("chef", "/api/v1/chef/notification-preferences") {
 		t.Fatal("kitchen settings require an owner")
 	}
 }
