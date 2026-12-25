@@ -24,7 +24,7 @@ import { api } from '../../lib/api';
 import { describeDocumentType } from '../../hooks/useExpiringDocuments';
 import { ocrDocument } from '../../lib/ocr';
 import { useKitchenMarketState } from '../../hooks/useKitchenMarket';
-import type { Market } from '../../lib/market';
+import { getMarket, type Market } from '../../lib/market';
 import { FssaiOfferCard } from '../../components/vendor/FssaiOfferCard';
 
 // Mirrors apps/api/models/document.go ChefDocumentResponse — the
@@ -150,7 +150,7 @@ function useUploadDocument() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['chef', 'documents'] });
-      qc.invalidateQueries({ queryKey: ['chef', 'documents', 'expiring'] });
+      qc.invalidateQueries({ queryKey: ['chef', 'onboarding', 'status'] });
     },
   });
 }
@@ -187,13 +187,21 @@ function expiryHint(doc: ChefDocument): { text: string; isUrgent: boolean } | nu
 export default function DocumentsRenewScreen() {
   const { showAlert } = useAlert();
   const docsQuery = useChefDocuments();
-  const marketState = useKitchenMarketState();
+  const reviewQuery = useQuery({
+    queryKey: ['chef', 'onboarding', 'status'],
+    queryFn: () => api.get<{ status: string; country?: string }>('/chef/onboarding/status'),
+    enabled: false,
+  });
+  const status = reviewQuery.data?.data;
+  const reviewing = status?.status === 'pending_review' || status?.status === 'submitted';
+  const marketState = useKitchenMarketState(!reviewing);
   const { data: docs, isLoading } = docsQuery;
-  const market = marketState.market;
-  const isError = docsQuery.isError || marketState.isError;
+  const market = reviewing && status.country ? getMarket(status.country) : marketState.market;
+  const isError = docsQuery.isError || (reviewing ? !status.country : marketState.isError);
   const refetch = () => {
     void docsQuery.refetch();
-    marketState.refetch();
+    if (reviewing) void reviewQuery.refetch();
+    else marketState.refetch();
   };
   const upload = useUploadDocument();
   const { show: showToast } = useToast();
@@ -378,7 +386,7 @@ export default function DocumentsRenewScreen() {
     <SafeAreaView style={styles.root} edges={['top', 'left', 'right']}>
       <View style={styles.commandBar}>
         <Pressable
-          onPress={() => router.back()}
+          onPress={() => router.canGoBack() ? router.back() : router.replace('/(tabs)')}
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel="Back"
@@ -411,7 +419,7 @@ export default function DocumentsRenewScreen() {
         <KeyboardAwareScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
           <Text style={styles.helperText}>
             {onFile.length === 0
-              ? 'Upload the paperwork onboarding asked for. Admins verify each file — your kitchen stays open while they review.'
+              ? 'Add the required documents below. Each upload goes to the review team automatically.'
               : 'Add anything still missing, or re-upload an expiring document. The new file goes back to admins for verification.'}
           </Text>
 
@@ -466,9 +474,11 @@ export default function DocumentsRenewScreen() {
           {/* A chef with no FSSAI licence cannot upload one. This is where they
               hit that wall, so it is where the offer belongs. The card hides
               itself once a licence is on file. */}
-          <View style={styles.offerSlot}>
-            <FssaiOfferCard />
-          </View>
+          {!reviewing && market?.code === 'IN' && (
+            <View style={styles.offerSlot}>
+              <FssaiOfferCard />
+            </View>
+          )}
 
           {onFile.length > 0 ? (
             <Text style={styles.sectionLabel}>ON FILE</Text>

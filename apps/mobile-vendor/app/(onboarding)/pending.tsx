@@ -20,9 +20,10 @@ import { useQuery } from '@tanstack/react-query';
 import { theme } from '@homechef/mobile-shared/theme';
 import { api } from '../../lib/api';
 import { useAuthStore } from '../../store/auth-store';
-import type { ReviewWindow } from '../../../../packages/chef-assist/onboarding';
+import type { ApplicationReview } from '../../../../packages/chef-assist/review-profile';
+import { describeDocumentType } from '../../hooks/useExpiringDocuments';
 
-interface OnboardingStatusResponse {
+interface OnboardingStatusResponse extends ApplicationReview {
   status:
     | 'not_started'
     | 'in_progress'
@@ -30,11 +31,11 @@ interface OnboardingStatusResponse {
     | 'submitted'
     | 'verified'
     | 'rejected';
-  review?: ReviewWindow | null;
+
   completed: boolean;
   step: number;
   chefId: string | null;
-  profile: { rejectionReason?: string; submittedAt?: string } | null;
+  profile: (NonNullable<ApplicationReview['profile']> & { rejectionReason?: string; submittedAt?: string }) | null;
 }
 
 function formatSubmitted(iso: string | undefined): string | null {
@@ -86,7 +87,9 @@ export default function PendingScreen() {
     refetchIntervalInBackground: false,
   });
 
-  const review = data?.data?.review;
+  const application = data?.data;
+  const review = application?.review;
+  const missing = application?.requiredDocsMissing ?? [];
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState('');
   const [sentStage, setSentStage] = useState<number>();
@@ -224,9 +227,32 @@ export default function PendingScreen() {
               <Text style={styles.statusLabel}>{t('onboarding.underReview')}</Text>
             </View>
             <Text style={styles.headline}>{t('onboarding.reviewingHeadline')}</Text>
-            <Text style={styles.body}>
-              {t('onboarding.reviewingBody')}
-            </Text>
+            {application?.profile && application.country ? (
+              <View style={styles.checklist}>
+                <Text style={styles.kitchenName}>{application.profile.businessName}</Text>
+                <Text style={styles.actionText}>
+                  {application.docsComplete
+                    ? (hindi ? 'सभी दस्तावेज़ मिल गए हैं। समीक्षा जारी है।' : 'All required documents received. Approval is still pending.')
+                    : (hindi ? 'समीक्षा पूरी करने के लिए ये दस्तावेज़ अपलोड या बदलें।' : 'Upload or replace these documents before we can approve your kitchen.')}
+                </Text>
+                {missing.map(type => <UnlockItem key={type} text={describeDocumentType(type)} />)}
+                {!application.docsComplete && application.docsDeadlineAt && (
+                  <Text style={styles.actionText}>
+                    {hindi ? 'अंतिम तारीख ' : 'Upload by '}{new Date(application.docsDeadlineAt).toLocaleDateString()}
+                  </Text>
+                )}
+                <Pressable accessibilityRole="button" style={styles.primaryBtn} onPress={() => router.push('/documents/renew')}>
+                  <Text style={styles.primaryBtnLabel}>{hindi ? 'दस्तावेज़ प्रबंधित करें' : 'Manage documents'}</Text>
+                </Pressable>
+                {status === 'pending_review' && (
+                  <Pressable accessibilityRole="button" style={styles.editBtn} onPress={() => router.push('/application-profile')}>
+                    <Text style={styles.editLabel}>{hindi ? 'रसोई की जानकारी बदलें' : 'Edit kitchen profile'}</Text>
+                  </Pressable>
+                )}
+              </View>
+            ) : (
+              <Text style={styles.body}>{t('onboarding.reviewingBody')}</Text>
+            )}
 
             {/* Application timeline — three steps, current step in ink.
                 Gives a sense of forward motion without faking progress. */}
@@ -533,6 +559,12 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing[6],
     maxWidth: 380,
   },
+
+  checklist: { gap: 8, marginBottom: 24 },
+  kitchenName: { fontSize: 20, fontFamily: 'Inter-SemiBold', color: theme.colors.ink.DEFAULT },
+  actionText: { fontSize: 16, lineHeight: 22, color: theme.colors.ink.soft },
+  editBtn: { minHeight: 48, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: theme.colors.mist.DEFAULT, borderRadius: theme.radius.md },
+  editLabel: { fontSize: 16, fontFamily: 'Inter-SemiBold', color: theme.colors.ink.DEFAULT },
 
   // Application timeline (3 steps)
   timeline: {

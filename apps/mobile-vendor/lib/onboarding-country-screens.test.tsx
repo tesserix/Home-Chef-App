@@ -83,3 +83,21 @@ it('does not collect bank details before Indian kitchen approval', async () => {
   await act(async () => { screen.root.findByType('OnboardingScaffold' as never).props.onPrimary(); });
   expect(router.push).toHaveBeenCalledWith('/(onboarding)/review');
 });
+
+it('uses the submitted AU application for uploads when the dashboard is forbidden', async () => {
+  jest.mocked(useQuery).mockImplementation((options: any) => {
+    if (options.queryKey.includes('status')) {
+      return { data: { data: { status: 'pending_review', country: 'AU' } } } as never;
+    }
+    if (options.queryKey.includes('market')) {
+      expect(options.enabled).toBe(false);
+      return { isError: true } as never;
+    }
+    return { data: [], isLoading: false, isError: false } as never;
+  });
+  await act(async () => { screen = create(<DocumentsRenewScreen />); });
+  for (const type of ['ID proof', 'Address proof', 'Food business registration']) {
+    expect(screen.root.findAllByProps({ accessibilityLabel: 'Upload ' + type })).toHaveLength(1);
+  }
+  expect(screen.root.findAllByType('FssaiOfferCard' as never)).toHaveLength(0);
+});

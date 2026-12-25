@@ -3,8 +3,9 @@ import { api } from '../lib/api';
 import { formatMoney } from '../lib/format';
 import { getMarket, type Market } from '../lib/market';
 
-function useKitchenMarketQuery() {
+function useKitchenMarketQuery(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ['chef', 'market'],
     queryFn: () =>
       api.get<{ country?: string }>('/chef/profile').then((r) => r.data),
@@ -21,12 +22,12 @@ export function useKitchenMarket(): Market | undefined {
 
 // For screens whose checklist depends on the market and must not read a failed
 // lookup as "nothing required".
-export function useKitchenMarketState(): {
+export function useKitchenMarketState(enabled = true): {
   market: Market | undefined;
   isError: boolean;
   refetch: () => void;
 } {
-  const { data, isError, refetch } = useKitchenMarketQuery();
+  const { data, isError, refetch } = useKitchenMarketQuery(enabled);
   return { market: data ? getMarket(data.country) : undefined, isError, refetch: () => void refetch() };
 }
 

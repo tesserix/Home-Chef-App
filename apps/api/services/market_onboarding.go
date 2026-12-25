@@ -3,6 +3,7 @@ package services
 import (
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/homechef/api/internal/markets"
 	"github.com/homechef/api/models"
@@ -60,7 +61,11 @@ func IsFoodRegistrationDoc(docType models.DocumentType) bool {
 // uploaded, in checklist order.
 func MissingChefDocs(country string, docs []models.ChefDocument) []string {
 	present := map[models.DocumentType]bool{}
+	today := time.Now().UTC().Truncate(24 * time.Hour)
 	for _, d := range docs {
+		if d.Status == models.DocStatusRejected || (d.ExpiryDate != nil && d.ExpiryDate.Before(today)) {
+			continue
+		}
 		present[d.Type] = true
 	}
 	missing := []string{}

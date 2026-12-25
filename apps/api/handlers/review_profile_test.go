@@ -45,7 +45,7 @@ func TestReviewProfile(t *testing.T) {
 	apprRequiredDocs(t, db, chef)
 	require.NoError(t, db.Exec("UPDATE chef_documents SET status = 'rejected' WHERE type = 'id_proof'").Error)
 	require.Contains(t, call(owner, http.MethodGet, "").Body.String(), `"requiredDocsMissing":["id_proof"]`)
-	body := `{"businessName":"Sun Kitchen","description":"Home cooking","addressLine1":"1 Road","city":"Pune","state":"Maharashtra","postalCode":"411001","isVerified":true}`
+	body := `{"businessName":"Sun Kitchen","description":"Home cooking with seasonal vegetables and freshly baked bread","addressLine1":"1 Road","city":"Pune","state":"Maharashtra","postalCode":"411001","isVerified":true}`
 	require.NotEqual(t, 200, call(uuid.New(), http.MethodPut, body).Code)
 	require.Equal(t, 400, call(owner, http.MethodPut, strings.Replace(body, "411001", "123", 1)).Code)
 	result := call(owner, http.MethodPut, body)

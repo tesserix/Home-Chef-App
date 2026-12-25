@@ -508,16 +508,17 @@ func (h *UploadHandler) GetOnboardingStatus(c *gin.Context) {
 		step = 3 // Operations done
 	}
 
-	// Check if documents are uploaded
-	var docCount int64
-	database.DB.Model(&models.ChefDocument{}).Where("chef_id = ?", chef.ID).Count(&docCount)
-	if docCount > 0 {
-		step = 4 // Documents done
+	country, supported := services.NormalizeKitchenCountry(chef.PayoutCountry)
+	var docs []models.ChefDocument
+	if err := database.DB.Select("type", "status", "expiry_date").Where("chef_id = ?", chef.ID).Find(&docs).Error; err != nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Could not load the document checklist."})
+		return
 	}
-
-	// Docs-deadline guardrail: surface the 30-day clock so the app can show a
-	// countdown banner and the wizard knows whether the required set is in.
-	docsComplete := services.ChefDocsComplete(database.DB, chef.ID)
+	if len(docs) > 0 {
+		step = 4
+	}
+	missing := services.MissingChefDocs(country, docs)
+	docsComplete := supported && len(missing) == 0
 	var docsDeadlineAt *time.Time
 	docsDaysLeft := 0
 	if !chef.IsVerified && !docsComplete && chef.OnboardedAt != nil {
@@ -582,7 +583,9 @@ func (h *UploadHandler) GetOnboardingStatus(c *gin.Context) {
 		"review":         services.KitchenWindow(latestApproval, time.Now()),
 		"approvalStatus": approvalStatus,
 		"adminNotes":     approvalNotes,
-		"docsComplete":   docsComplete,
+		"country":             country,
+		"requiredDocsMissing": missing,
+		"docsComplete":        docsComplete,
 		"docsDeadlineAt": docsDeadlineAt,
 		"docsDaysLeft":   docsDaysLeft,
 		"profile": gin.H{
