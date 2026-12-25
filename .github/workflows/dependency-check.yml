@@ -1,0 +1,67 @@
+name: Dependency verification
+on:
+  push:
+    branches: [fix/dependabot-security]
+permissions:
+  contents: read
+  packages: read
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+          registry-url: https://npm.pkg.github.com
+          scope: '@tesserix'
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - name: Resolve
+        run: |
+          pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts
+          git diff -- pnpm-lock.yaml
+          echo END_DIFF
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - run: pnpm install --filter '@homechef/mobile-*...' --frozen-lockfile
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - run: |
+          node --input-type=module <<'JS'
+          import select from 'css-select'
+          import {Element} from 'domhandler'
+          import assert from 'node:assert/strict'
+          const path = new Element('path',{class:'icon'})
+          const svg = new Element('svg',{},[path])
+          path.parent = svg
+          assert.deepEqual(select('svg > path.icon',svg),[path])
+          JS
+      - run: |
+          for app in apps/mobile-{vendor,admin,delivery,customer}; do
+            pnpm --dir "$app" exec tsc --noEmit
+            pnpm --dir "$app" exec jest --ci --runInBand --passWithNoTests
+          done
+  chef:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker build --progress=plain -t chef apps/chef-agent
+        env:
+          TOKEN: ${{ github.token }}
+      - run: |
+          docker run --rm --entrypoint /opt/adk-venv/bin/python chef -c 'from PIL import features; assert all(features.check(k) for k in ("jpg","webp","zlib"))'
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: |
+          ! grep -q 'domutils@3\.' pnpm-lock.yaml || exit 1
+          ! grep -q 'pillow==13.0.0' apps/chef-agent/pyproject.toml || exit 1
