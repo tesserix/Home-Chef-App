@@ -483,7 +483,7 @@ func (h *MealSubscriptionHandler) ownedSub(c *gin.Context, userID uuid.UUID) (mo
 }
 
 func (h *MealSubscriptionHandler) chefIDFor(c *gin.Context) (uuid.UUID, bool) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	var chef models.ChefProfile
 	if err := database.DB.Select("id").Where("user_id = ?", userID).First(&chef).Error; err != nil {
 		return uuid.Nil, false

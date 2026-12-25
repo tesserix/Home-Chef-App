@@ -1488,7 +1488,7 @@ func loadScopedPlan(idParam, ownerCol string, ownerID uuid.UUID) (models.MealPla
 }
 
 func authedChef(c *gin.Context) (models.ChefProfile, bool) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {
 		return models.ChefProfile{}, false

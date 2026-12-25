@@ -118,3 +118,15 @@ test('iOS TestFlight matrix can include all four roles on GitHub',()=>{
  assert.match(workflow,/inputs.profile == 'production' && inputs.platform != 'ios'/);
  assert.match(workflow,/inputs.ios_fallback && inputs.platform == 'ios' && inputs.profile == 'production' && 'macos-26'/);
 });
+
+test('vendor production test APK pins the business login and cannot submit', () => {
+  const profiles = JSON.parse(readFileSync(new URL('../../../apps/mobile-vendor/eas.json', import.meta.url))).build;
+  const apk = profiles['prod-sim'];
+  for (const key of ['EXPO_PUBLIC_API_URL','EXPO_PUBLIC_BFF_URL','EXPO_PUBLIC_AUTH_POOL','EXPO_PUBLIC_COGNITO_CLIENT_ID','EXPO_PUBLIC_COGNITO_DOMAIN']) {
+    assert.equal(apk.env[key], profiles.production.env[key]);
+  }
+  assert.equal(apk.android.buildType, 'apk');
+  assert.equal(apk.distribution, 'internal');
+  const workflow = readFileSync(new URL('../../../.github/workflows/homechef-mobile-build.yml', import.meta.url),'utf8');
+  assert.match(workflow, /\[\[ "\$APP" == vendor && "\$PLATFORM" == android && "\$BUILDER" == github-android && "\$SUBMIT" == false \]\]/);
+});

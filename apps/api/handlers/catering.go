@@ -352,7 +352,7 @@ func (h *CateringHandler) AcceptQuote(c *gin.Context) {
 // GetAvailableRequests returns open catering requests in the chef's area.
 // GET /chef/catering/requests
 func (h *CateringHandler) GetAvailableRequests(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {
@@ -441,7 +441,7 @@ func (h *CateringHandler) GetAvailableRequests(c *gin.Context) {
 // SubmitQuote submits a quote for a catering request.
 // POST /chef/catering/requests/:id/quote
 func (h *CateringHandler) SubmitQuote(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {
@@ -555,7 +555,7 @@ func (h *CateringHandler) SubmitQuote(c *gin.Context) {
 // GetChefQuotes returns all quotes submitted by the authenticated chef.
 // GET /chef/catering/quotes
 func (h *CateringHandler) GetChefQuotes(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {
@@ -873,7 +873,7 @@ func (h *CateringHandler) VerifyDeposit(c *gin.Context) {
 // GetChefBookings returns the confirmed/completed catering bookings whose accepted
 // quote belongs to the authenticated chef. GET /chef/catering/bookings
 func (h *CateringHandler) GetChefBookings(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Chef profile not found"})
@@ -910,7 +910,7 @@ func (h *CateringHandler) GetChefBookings(c *gin.Context) {
 // CompleteBooking marks a confirmed catering booking completed (chef-side, after
 // the event). POST /chef/catering/requests/:id/complete
 func (h *CateringHandler) CompleteBooking(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Chef profile not found"})

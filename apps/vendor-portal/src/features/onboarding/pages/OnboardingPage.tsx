@@ -1,3 +1,4 @@
+import { KitchenTeam } from '@/shared/components/KitchenTeam';
 import { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -231,6 +232,7 @@ export default function OnboardingPage() {
       </header>
 
       <div className="mx-auto max-w-4xl px-4 py-8">
+          <KitchenTeam />
         {/* Rejection/Info Request Banner */}
         {onboardingStatus === 'rejected' && (
           <div className="mb-6 rounded-xl border border-destructive/30 bg-destructive/5 p-4">

@@ -44,7 +44,7 @@ type availabilityResponse struct {
 
 // PauseReceiving temporarily closes the kitchen for {15,30,60} minutes.
 func (h *ChefAvailabilityHandler) PauseReceiving(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	chef, err := loadChefForUser(userID)
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Chef profile not found"})
@@ -82,7 +82,7 @@ func (h *ChefAvailabilityHandler) PauseReceiving(c *gin.Context) {
 
 // ResumeReceiving reopens the kitchen immediately, clearing any pause timer.
 func (h *ChefAvailabilityHandler) ResumeReceiving(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	chef, err := loadChefForUser(userID)
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Chef profile not found"})

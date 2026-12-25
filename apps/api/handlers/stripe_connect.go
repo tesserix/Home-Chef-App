@@ -43,7 +43,7 @@ func vendorPortalBaseURL() string {
 // POST /chef/stripe/connect
 // Body: { "country": "US" }   // ISO-3166 alpha-2, optional (defaults to chef's PayoutCountry)
 func (h *StripeConnectHandler) CreateStripeConnectAccount(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 
 	var req struct {
 		Country string `json:"country"`
@@ -131,7 +131,7 @@ func (h *StripeConnectHandler) CreateStripeConnectAccount(c *gin.Context) {
 //
 // GET /chef/stripe/status
 func (h *StripeConnectHandler) GetStripeConnectStatus(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {
@@ -199,7 +199,7 @@ func (h *StripeConnectHandler) GetStripeConnectStatus(c *gin.Context) {
 //
 // POST /chef/stripe/onboarding-link
 func (h *StripeConnectHandler) RefreshStripeOnboardingLink(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {
@@ -434,7 +434,7 @@ func (h *StripeConnectHandler) RefreshDriverOnboardingLink(c *gin.Context) {
 // PUT /chef/payment-provider
 // Body: { "provider": "stripe" | "cashfree" }
 func (h *StripeConnectHandler) SetPaymentProvider(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 
 	var req struct {
 		Provider string `json:"provider" binding:"required"`

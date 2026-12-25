@@ -34,7 +34,7 @@ func grams(s string) int {
 
 func (h *MenuHandler) CompareMenu(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
-	uid, ok := middleware.GetUserID(c)
+	uid, ok := middleware.KitchenUserID(c)
 	if !ok {
 		c.Status(401)
 		return

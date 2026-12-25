@@ -53,7 +53,7 @@ func payoutGateBlocks(c *gin.Context, chef *models.ChefProfile, accepting bool) 
 // The vendor app calls this to decide between nagging and blocking, so it
 // returns readiness even when the gate is off or in its grace window.
 func (h *ChefHandler) GetPayoutReadiness(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {

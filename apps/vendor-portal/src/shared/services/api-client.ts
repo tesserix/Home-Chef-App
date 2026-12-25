@@ -1,3 +1,4 @@
+import { scoped } from './kitchen-scope';
 import { getDeviceToken, emitMFARequired, parseMFARequired } from './mfa';
 import type { ApiError } from '@/shared/types';
 
@@ -44,7 +45,7 @@ class ApiClient {
     options: RequestOptions = {}
   ): Promise<T> {
     const { params, ...fetchOptions } = options;
-    const url = this.buildUrl(endpoint, params);
+    const url = this.buildUrl(scoped(endpoint), params);
 
     const { csrfToken, accessToken } = await this.getAuthState();
 

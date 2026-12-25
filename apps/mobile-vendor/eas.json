@@ -18,6 +18,7 @@
       }
     },
     "prod-sim": {
+      "channel": "vendor-production-test",
       "developmentClient": false,
       "distribution": "internal",
       "environment": "production",

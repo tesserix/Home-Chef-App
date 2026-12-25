@@ -33,7 +33,7 @@ func NewChefTaxHandler() *ChefTaxHandler {
 
 // GetTDSCertificate streams the annual TDS summary PDF for the requested FY.
 func (h *ChefTaxHandler) GetTDSCertificate(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	chef, err := loadChefForUser(userID)
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Chef profile not found"})
@@ -71,7 +71,7 @@ func (h *ChefTaxHandler) GetTDSCertificate(c *gin.Context) {
 
 // GetFYStatement returns the FY income & expense summary as JSON (analytics).
 func (h *ChefTaxHandler) GetFYStatement(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	chef, err := loadChefForUser(userID)
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Chef profile not found"})
@@ -95,7 +95,7 @@ func (h *ChefTaxHandler) GetFYStatement(c *gin.Context) {
 
 // GetFYStatementPDF streams the downloadable FY statement.
 func (h *ChefTaxHandler) GetFYStatementPDF(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	chef, err := loadChefForUser(userID)
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Chef profile not found"})

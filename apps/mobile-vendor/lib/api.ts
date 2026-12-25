@@ -1,3 +1,5 @@
+import { useKitchen } from '../store/kitchen';
+import { kitchenPath } from './kitchen-scope';
 import { router } from 'expo-router';
 import { getDeviceToken, emitMFARequired } from '@homechef/mobile-shared/mfa';
 import { createApiClient, type AccountBlockedStatus } from '@homechef/mobile-shared/api';
@@ -46,4 +48,11 @@ export const api = createApiClient({
       : '/upgrade-required';
     router.replace(href as never);
   },
+});
+
+api.interceptors.request.use(config => {
+  if (config.url && !/[?&]kitchenId=/.test(config.url)) {
+    config.url = kitchenPath(config.url, useKitchen.getState().selected?.id ?? '');
+  }
+  return config;
 });

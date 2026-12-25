@@ -56,7 +56,7 @@ type statementResponse struct {
 
 // GetWeeklyStatements lists the chef's issued weekly statements, newest first.
 func (h *ChefStatementsHandler) GetWeeklyStatements(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	chef, err := loadChefForUser(userID)
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Chef profile not found"})
@@ -108,7 +108,7 @@ func (h *ChefStatementsHandler) GetWeeklyStatements(c *gin.Context) {
 
 // GetWeeklyStatementPDF streams the PDF for one of the chef's statements.
 func (h *ChefStatementsHandler) GetWeeklyStatementPDF(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	chef, err := loadChefForUser(userID)
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Chef profile not found"})

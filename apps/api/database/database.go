@@ -173,6 +173,9 @@ func Migrate() error {
 
 		// Chef
 		&models.ChefProfile{},
+		&models.KitchenMember{},
+		&models.KitchenInvite{},
+		&models.KitchenEvent{},
 		&models.ChefSchedule{},
 		&models.ChefDocument{},
 		&models.ChefNotificationPreferences{},

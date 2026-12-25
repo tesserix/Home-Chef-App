@@ -25,7 +25,7 @@ func NewChefRewardsHandler() *ChefRewardsHandler { return &ChefRewardsHandler{} 
 // chefFromContext loads the caller's chef profile (routes are RequireChef-gated,
 // so a missing profile is a real error, not a role problem).
 func chefFromContext(c *gin.Context) (*models.ChefProfile, bool) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Chef profile not found"})

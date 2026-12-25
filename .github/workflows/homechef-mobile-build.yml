@@ -16,7 +16,7 @@ on:
       profile:
         description: EAS build profile
         type: choice
-        options: [preview, preview-simulator, production, development]
+        options: [preview, preview-simulator, production, development, prod-sim]
         default: preview
       submit:
         description: Submit the completed build to the configured store
@@ -66,11 +66,16 @@ jobs:
           xcode-version: "27.2"
       - name: Validate GitHub builder scope
         env:
+          APP: ${{ inputs.app }}
           PLATFORM: ${{ matrix.platform }}
           PROFILE: ${{ inputs.profile }}
           SUBMIT: ${{ inputs.submit }}
           BUILDER: ${{ inputs.builder }}
         run: |
+          if [[ "$PROFILE" == prod-sim ]]; then
+            [[ "$APP" == vendor && "$PLATFORM" == android && "$BUILDER" == github-android && "$SUBMIT" == false ]]
+            exit 0
+          fi
           if [[ "$PROFILE" == production ]]; then
             [[ "$GITHUB_REF" == refs/heads/main ]] || exit 1
             if [[ "$PLATFORM" == ios ]]; then
@@ -220,7 +225,7 @@ jobs:
         working-directory: apps/mobile-${{ matrix.app }}
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-          HOMECHEF_PREVIEW_BUILD: ${{ (inputs.profile == 'preview' || inputs.profile == 'preview-simulator') && '1' || '0' }}
+          HOMECHEF_PREVIEW_BUILD: ${{ (inputs.profile == 'preview' || inputs.profile == 'preview-simulator' || inputs.profile == 'prod-sim') && '1' || '0' }}
           PLATFORM: ${{ matrix.platform }}
           PROFILE: ${{ inputs.profile }}
           BUILDER: ${{ inputs.builder }}
@@ -242,8 +247,19 @@ jobs:
               fastlane --version
               output="$GITHUB_WORKSPACE/artifacts/mobile-${{ matrix.app }}-simulator.tar.gz"
             fi
+            if [[ "$PROFILE" == prod-sim ]]; then
+              output="$GITHUB_WORKSPACE/artifacts/fe3dr-vendor-production-test.apk"
+            fi
             args+=(--local --output "$output")
             eas "${args[@]}"
+            if [[ "$PROFILE" == prod-sim ]]; then
+              verifier=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+              "$verifier" verify "$output"
+              unzip -p "$output" assets/index.android.bundle > "$RUNNER_TEMP/vendor.bundle"
+              grep -aFq 'https://fe3dr.com/bff/api/v1' "$RUNNER_TEMP/vendor.bundle"
+              grep -aFq '/chef/team' "$RUNNER_TEMP/vendor.bundle"
+              sha256sum "$output"
+            fi
             test -s "$output"
           else
             eas "${args[@]}" --json > "$RUNNER_TEMP/eas-builds.json"

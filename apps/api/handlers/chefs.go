@@ -746,11 +746,21 @@ func (h *ChefHandler) GetChefReviews(c *gin.Context) {
 
 // GetChefProfile returns the full chef profile for the authenticated chef
 func (h *ChefHandler) GetChefProfile(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Chef profile not found"})
+		return
+	}
+
+	if c.GetString("kitchenRole") == "chef" {
+		resp := chef.ToResponse()
+		c.JSON(http.StatusOK, gin.H{
+			"id": chef.ID, "businessName": chef.BusinessName,
+			"country": resp.Country, "currency": resp.Currency,
+			"vertical": resp.Vertical, "sellsBakery": resp.SellsBakery,
+		})
 		return
 	}
 
@@ -957,7 +967,7 @@ func chefVisibleOrders(chefID uuid.UUID) *gorm.DB {
 
 // GetChefDashboard returns the chef's dashboard data
 func (h *ChefHandler) GetChefDashboard(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {
@@ -1211,7 +1221,7 @@ type DayHoursUpdate struct {
 
 // UpdateChefProfile updates the chef's profile
 func (h *ChefHandler) UpdateChefProfile(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {
@@ -1377,7 +1387,7 @@ func (h *ChefHandler) UpdateChefProfile(c *gin.Context) {
 
 // GetChefOrders returns orders for the chef
 func (h *ChefHandler) GetChefOrders(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {
@@ -1447,7 +1457,9 @@ func (h *ChefHandler) GetChefOrders(c *gin.Context) {
 		responses[i].DeliveryFailureReported = underReview[order.ID]
 		responses[i].OffersSelfDelivery = offersSelfDelivery
 		responses[i].RiderDispatchAvailable = riderDispatchAvailable
-		responses[i].ChefPayout = payouts[order.ID]
+		if c.GetString("kitchenRole") != "chef" {
+			responses[i].ChefPayout = payouts[order.ID]
+		}
 	}
 
 	// Mobile (`useVendorPendingOrders`, `useVendorOrderHistory`) consumes the
@@ -1583,7 +1595,7 @@ func chefMayReportDeliveryFailure(status models.OrderStatus, ft models.Fulfillme
 // is not paid until an admin confirms fault (customer-fault → paid; platform/chef-fault →
 // refunded). The refund/release outcome is executed by the admin-confirm resolver.
 func (h *ChefHandler) ReportChefDeliveryFailure(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	orderID := c.Param("orderId")
 
 	var chef models.ChefProfile
@@ -1622,7 +1634,7 @@ func (h *ChefHandler) ReportChefDeliveryFailure(c *gin.Context) {
 
 // UpdateOrderStatus updates an order's status
 func (h *ChefHandler) UpdateOrderStatus(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	orderID := c.Param("orderId")
 
 	var chef models.ChefProfile
@@ -1932,7 +1944,7 @@ func (h *ChefHandler) UpdateOrderStatus(c *gin.Context) {
 // the URL for that kind.
 // POST /chef/orders/:orderId/photos
 func (h *ChefHandler) UploadOrderPhoto(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	orderID := c.Param("orderId")
 
 	var chef models.ChefProfile
@@ -2003,7 +2015,7 @@ func (h *ChefHandler) UploadOrderPhoto(c *gin.Context) {
 
 // GetChefCapacitySettings — GET /chef/capacity-settings (#48). Cutoffs + auto-sold-out.
 func (h *ChefHandler) GetChefCapacitySettings(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Chef profile not found"})
@@ -2030,7 +2042,7 @@ type updateCapacitySettingsRequest struct {
 
 // UpdateChefCapacitySettings — PUT /chef/capacity-settings (#48, upsert).
 func (h *ChefHandler) UpdateChefCapacitySettings(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Chef profile not found"})
@@ -2191,7 +2203,7 @@ func (h *ChefHandler) GetChefFulfillmentTimes(c *gin.Context) {
 // when the order doesn't exist or belongs to a different chef.
 // GET /chef/orders/:orderId
 func (h *ChefHandler) GetOrderDetail(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	orderIDStr := c.Param("orderId")
 
 	var chef models.ChefProfile
@@ -2216,7 +2228,9 @@ func (h *ChefHandler) GetOrderDetail(c *gin.Context) {
 	resp := orderPhotos(c, order.ToChefResponse(), order)
 	// What the chef is paid for it (D-21) — the persisted row once delivered,
 	// the same formula estimated from the live order before that.
-	resp.ChefPayout = services.ChefPayoutFor(database.DB, &order)
+	if c.GetString("kitchenRole") != "chef" {
+		resp.ChefPayout = services.ChefPayoutFor(database.DB, &order)
+	}
 
 	// Enrich items with isVeg from the live MenuItem and surfacespecialInstructions
 	for i, item := range order.Items {
@@ -2294,7 +2308,7 @@ func (h *ChefHandler) GetOrderDetail(c *gin.Context) {
 // for any future histogram view.
 // GET /chef/reviews/summary
 func (h *ChefHandler) GetChefReviewsSummary(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {
@@ -2343,7 +2357,7 @@ func (h *ChefHandler) GetChefReviewsSummary(c *gin.Context) {
 
 // GetChefReviewsForDashboard returns all reviews for the authenticated chef
 func (h *ChefHandler) GetChefReviewsForDashboard(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {
@@ -2387,7 +2401,7 @@ func (h *ChefHandler) GetChefReviewsForDashboard(c *gin.Context) {
 
 // ReplyToReview allows a chef to respond to a review
 func (h *ChefHandler) ReplyToReview(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	reviewID := c.Param("reviewId")
 
 	var chef models.ChefProfile
@@ -2427,7 +2441,7 @@ func (h *ChefHandler) ReplyToReview(c *gin.Context) {
 
 // GetChefSettings returns the chef's settings (creates defaults if not found)
 func (h *ChefHandler) GetChefSettings(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {
@@ -2470,7 +2484,7 @@ func (h *ChefHandler) GetChefSettings(c *gin.Context) {
 
 // UpdateChefSettings updates the chef's settings
 func (h *ChefHandler) UpdateChefSettings(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {
@@ -2545,7 +2559,7 @@ func (h *ChefHandler) UpdateChefSettings(c *gin.Context) {
 
 // GetPayoutDetails returns the chef's payout configuration with masked bank details
 func (h *ChefHandler) GetPayoutDetails(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 
 	var chef models.ChefProfile
 	if err := database.DB.Preload("User").Where("user_id = ?", userID).First(&chef).Error; err != nil {
@@ -2605,7 +2619,7 @@ func (h *ChefHandler) SavePayoutDetails(c *gin.Context) {
 	if secretMutationPaused(c) {
 		return
 	}
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 
 	var req struct {
 		PayoutMethod      string `json:"payoutMethod" binding:"required"`
@@ -2808,7 +2822,7 @@ func (h *ChefHandler) SavePayoutDetails(c *gin.Context) {
 
 // GetChefAnalytics returns analytics data for the authenticated chef
 func (h *ChefHandler) GetChefAnalytics(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {

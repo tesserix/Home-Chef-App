@@ -1,3 +1,4 @@
+import { scoped } from '@/shared/services/kitchen-scope';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -155,7 +156,7 @@ export default function KitchenSetupPage() {
       const formData = new FormData();
       formData.append('file', file);
 
-      const res = await fetch(`${BFF_URL}/api/v1/chef/kitchen-photos`, {
+      const res = await fetch(`${BFF_URL}/api/v1${scoped(`/chef/kitchen-photos`)}`, {
         method: 'POST',
         credentials: 'include',
         body: formData,
@@ -179,7 +180,7 @@ export default function KitchenSetupPage() {
 
   const deletePhotoMutation = useMutation({
     mutationFn: async (url: string) => {
-      const res = await fetch(`${BFF_URL}/api/v1/chef/kitchen-photos`, {
+      const res = await fetch(`${BFF_URL}/api/v1${scoped(`/chef/kitchen-photos`)}`, {
         method: 'DELETE',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },

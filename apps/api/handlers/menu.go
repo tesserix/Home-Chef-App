@@ -43,7 +43,7 @@ func NewMenuHandler() *MenuHandler {
 // reads both arrays from the same call to render the menu list and the
 // category picker without a second round-trip.
 func (h *MenuHandler) GetChefMenuItems(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 
 	emptyResponse := gin.H{
 		"items":      []models.MenuItem{},
@@ -110,7 +110,7 @@ type setCapacityRequest struct {
 
 // SetMenuItemCapacity — PUT /chef/menu/items/:itemId/capacity (#48). Owner-scoped.
 func (h *MenuHandler) SetMenuItemCapacity(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Chef profile not found"})
@@ -148,7 +148,7 @@ func (h *MenuHandler) SetMenuItemCapacity(c *gin.Context) {
 // GetMenuItem returns a single menu item by ID (must belong to authenticated chef).
 // GET /chef/menu/items/:itemId
 func (h *MenuHandler) GetMenuItem(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	itemID := c.Param("itemId")
 
 	var chef models.ChefProfile
@@ -188,7 +188,7 @@ func (h *MenuHandler) GetMenuItem(c *gin.Context) {
 // CreateMenuItem creates a new menu item for the authenticated chef.
 // POST /chef/menu/items
 func (h *MenuHandler) CreateMenuItem(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 
 	chef, err := getOrCreateChefProfile(userID)
 	if err != nil {
@@ -290,7 +290,7 @@ func (h *MenuHandler) CreateMenuItem(c *gin.Context) {
 // UpdateMenuItem updates an existing menu item.
 // PUT /chef/menu/items/:itemId
 func (h *MenuHandler) UpdateMenuItem(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	itemID := c.Param("itemId")
 
 	var chef models.ChefProfile
@@ -500,7 +500,7 @@ func (h *MenuHandler) UpdateMenuItem(c *gin.Context) {
 // The chef must own the item.
 // PUT /chef/menu/items/:itemId/availability — body: {"isAvailable": bool}
 func (h *MenuHandler) ToggleMenuItemAvailability(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	itemID := c.Param("itemId")
 
 	var chef models.ChefProfile
@@ -550,7 +550,7 @@ func (h *MenuHandler) ToggleMenuItemAvailability(c *gin.Context) {
 // DeleteMenuItem soft-deletes a menu item.
 // DELETE /chef/menu/items/:itemId
 func (h *MenuHandler) DeleteMenuItem(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	itemID := c.Param("itemId")
 
 	var chef models.ChefProfile
@@ -573,7 +573,7 @@ func (h *MenuHandler) DeleteMenuItem(c *gin.Context) {
 // GetCategories returns all categories for the authenticated chef.
 // GET /chef/menu/categories
 func (h *MenuHandler) GetCategories(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {
@@ -591,7 +591,7 @@ func (h *MenuHandler) GetCategories(c *gin.Context) {
 // CreateCategory creates a new menu category.
 // POST /chef/menu/categories
 func (h *MenuHandler) CreateCategory(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 
 	chef, err := getOrCreateChefProfile(userID)
 	if err != nil {
@@ -632,7 +632,7 @@ func (h *MenuHandler) CreateCategory(c *gin.Context) {
 // UpdateCategory updates an existing category.
 // PUT /chef/menu/categories/:categoryId
 func (h *MenuHandler) UpdateCategory(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	categoryID := c.Param("categoryId")
 
 	var chef models.ChefProfile
@@ -684,7 +684,7 @@ func (h *MenuHandler) UpdateCategory(c *gin.Context) {
 // DeleteCategory soft-deletes a category and nullifies categoryId on its items.
 // DELETE /chef/menu/categories/:categoryId
 func (h *MenuHandler) DeleteCategory(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	categoryID := c.Param("categoryId")
 
 	var chef models.ChefProfile
@@ -711,7 +711,7 @@ func (h *MenuHandler) DeleteCategory(c *gin.Context) {
 // POST /chef/menu/items/:itemId/images — multipart/form-data with field: file
 // Max 5 images per item.
 func (h *MenuHandler) UploadMenuItemImage(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	itemID := c.Param("itemId")
 
 	var chef models.ChefProfile
@@ -802,7 +802,7 @@ func (h *MenuHandler) UploadMenuItemImage(c *gin.Context) {
 // DeleteMenuItemImage deletes a menu item image from storage and the database.
 // DELETE /chef/menu/items/:itemId/images/:imageId
 func (h *MenuHandler) DeleteMenuItemImage(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	itemID := c.Param("itemId")
 	imageID := c.Param("imageId")
 

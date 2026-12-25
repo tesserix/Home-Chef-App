@@ -51,7 +51,7 @@ type refundEntry struct {
 
 // GetRefunds lists the chef's refunded orders, newest first.
 func (h *ChefRefundsHandler) GetRefunds(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	chef, err := loadChefForUser(userID)
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Chef profile not found"})

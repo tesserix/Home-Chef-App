@@ -31,7 +31,7 @@ func NewFssaiHandler() *FssaiHandler { return &FssaiHandler{} }
 
 // chefFor resolves the authenticated chef, answering 404 when there is none.
 func (h *FssaiHandler) chefFor(c *gin.Context) (*models.ChefProfile, bool) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Chef profile not found"})

@@ -52,7 +52,7 @@ func validVariant(v string) bool {
 
 // GetMyWeeklyMenu returns the authed chef's weekly menu (incl. draft).
 func (h *ChefHandler) GetMyWeeklyMenu(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Chef not found"})
@@ -83,7 +83,7 @@ func (h *ChefHandler) GetMyWeeklyMenu(c *gin.Context) {
 // state. Replace-all keeps the editor simple and the stored set in sync with what
 // the chef submits.
 func (h *ChefHandler) PutWeeklyMenu(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Chef not found"})

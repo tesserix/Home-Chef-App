@@ -253,3 +253,13 @@ func (s *EmailService) SendStaffInvitation(to, inviterName, role, acceptURL stri
 	subject, html := StaffInvitationHTML(inviterName, role, acceptURL)
 	return s.send(to, subject, html)
 }
+
+// SendRequired reports misconfiguration when completing a workflow depends on delivery.
+func (s *EmailService) SendRequired(to, subject, htmlBody string) error {
+	if s.mailer == nil {
+		return fmt.Errorf("transactional email provider unavailable")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	return s.mailer.Send(ctx, to, subject, htmlBody)
+}

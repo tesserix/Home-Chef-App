@@ -129,7 +129,7 @@ func (h *TipHandler) VerifyTip(c *gin.Context) {
 // a chef income they cannot account for. On a third-party delivery the rider is
 // someone else and rider_user_id will not match, so nothing leaks.
 func (h *TipHandler) GetChefTips(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	var tips []models.Tip
 	database.DB.
 		Where("status = ?", models.TipPaid).

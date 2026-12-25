@@ -1,3 +1,4 @@
+import { currentKitchen } from '@/shared/services/kitchen-scope';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -93,6 +94,7 @@ const typeStyles: Record<string, string> = {
 
 export default function NotificationsPage() {
   const queryClient = useQueryClient();
+  const kitchen = currentKitchen();
 
   // Fetch approval requests directly for this chef's kitchen
   // This works regardless of which user account the notifications were sent to
@@ -111,6 +113,7 @@ export default function NotificationsPage() {
   // GetNotifications) too — same auto-unwrap, same fix.
   const { data, isLoading: notifsLoading } = useQuery({
     queryKey: ['notifications'],
+    enabled: !kitchen || kitchen.primary,
     queryFn: () => apiClient.get<Notification[]>('/notifications', { limit: 50 }),
   });
 

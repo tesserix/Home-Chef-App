@@ -840,7 +840,7 @@ func (h *ApprovalHandler) GetDocumentDownload(c *gin.Context) {
 // GetChefApprovalRequests returns approval requests for the authenticated chef's kitchen
 // GET /chef/admin-requests — accessible to chefs (not admin-only)
 func (h *ApprovalHandler) GetChefApprovalRequests(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 
 	// Find chef profile for this user
 	var chef models.ChefProfile
@@ -882,7 +882,8 @@ func (h *ApprovalHandler) GetChefApprovalRequests(c *gin.Context) {
 // RespondToApprovalRequest allows a chef to respond to an admin request
 // PUT /chef/admin-requests/:id/respond — accessible to chefs
 func (h *ApprovalHandler) RespondToApprovalRequest(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
+	actorID, _ := middleware.GetUserID(c)
 	requestID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request ID"})
@@ -921,7 +922,7 @@ func (h *ApprovalHandler) RespondToApprovalRequest(c *gin.Context) {
 		ApprovalID:  approval.ID,
 		FromStatus:  oldStatus,
 		ToStatus:    string(models.ApprovalPending),
-		ChangedByID: userID,
+		ChangedByID: actorID,
 		Notes:       req.Response,
 	}
 	database.DB.Create(&history)
@@ -969,7 +970,7 @@ func (h *ApprovalHandler) RespondToApprovalRequest(c *gin.Context) {
 // NextReminderAt) so the rule is stated once and the clients render it rather
 // than re-derive it.
 func (h *ApprovalHandler) RemindApprovalRequest(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	requestID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request ID"})

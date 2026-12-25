@@ -1,3 +1,4 @@
+import { scoped, currentKitchen, chooseKitchen } from '@/shared/services/kitchen-scope';
 import {
   createContext,
   useContext,
@@ -93,10 +94,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const checkOnboarding = async () => {
       try {
-        const res = await fetch(`${BFF_URL}/api/v1/chef/onboarding/status`, {
+        const res = await fetch(`${BFF_URL}/api/v1${scoped(`/chef/onboarding/status`)}`, {
           credentials: 'include',
         });
         if (!res.ok) {
+          if (res.status === 403 && currentKitchen()) { chooseKitchen(); return; }
           setNeedsOnboarding(true);
           if (!location.pathname.startsWith('/onboarding')) {
             navigate('/onboarding', { replace: true });

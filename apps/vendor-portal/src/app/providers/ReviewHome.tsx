@@ -1,3 +1,4 @@
+import { KitchenTeam } from '@/shared/components/KitchenTeam';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/shared/services/api-client';
@@ -36,6 +37,7 @@ export function ReviewHome({ logout }: { logout: () => Promise<void> }) {
   return (
     <main className="mx-auto max-w-xl space-y-6 px-6 py-12">
       <header className="flex items-center justify-between">
+          <KitchenTeam />
         <strong>Fe3dr Vendor</strong>
         <button onClick={() => void logout()}>Sign out</button>
       </header>

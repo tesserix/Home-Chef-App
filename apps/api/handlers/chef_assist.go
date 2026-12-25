@@ -152,7 +152,7 @@ func (h *MenuHandler) ReviewPhoto(c *gin.Context) {
 // PriceGuide also serves pre-approval chefs who cannot use dashboard routes.
 func (h *MenuHandler) PriceGuide(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
-	uid, ok := middleware.GetUserID(c)
+	uid, ok := middleware.KitchenUserID(c)
 	if !ok {
 		c.Status(401)
 		return

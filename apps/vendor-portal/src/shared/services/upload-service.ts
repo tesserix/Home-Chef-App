@@ -1,3 +1,4 @@
+import { scoped } from '@/shared/services/kitchen-scope';
 import { apiClient } from './api-client';
 
 // File uploads go through the BFF proxy which handles session auth
@@ -46,7 +47,7 @@ export async function uploadDocument(
   formData.append('file', file);
   formData.append('type', type);
 
-  const res = await fetch(`${BFF_URL}/api/v1/chef/documents`, {
+  const res = await fetch(`${BFF_URL}/api/v1${scoped(`/chef/documents`)}`, {
     method: 'POST',
     body: formData,
     credentials: 'include',
@@ -86,7 +87,7 @@ export async function deleteMenuItemImage(
   const { useAuthStore } = await import('@/app/store/auth-store');
   const csrfToken = useAuthStore.getState().csrfToken;
 
-  const res = await fetch(`${BFF_URL}/api/v1/chef/menu/items/${itemId}/images/${imageId}`, {
+  const res = await fetch(`${BFF_URL}/api/v1${scoped(`/chef/menu/items/${itemId}/images/${imageId}`)}`, {
     method: 'DELETE',
     credentials: 'include',
     headers: {
@@ -122,7 +123,7 @@ export async function uploadOrderPhoto(
   formData.append('file', file);
   formData.append('kind', kind);
 
-  const res = await fetch(`${BFF_URL}/api/v1/chef/orders/${orderId}/photos`, {
+  const res = await fetch(`${BFF_URL}/api/v1${scoped(`/chef/orders/${orderId}/photos`)}`, {
     method: 'POST',
     body: formData,
     credentials: 'include',
@@ -143,7 +144,7 @@ export async function uploadBannerImage(file: File): Promise<string> {
   const formData = new FormData();
   formData.append('file', file);
 
-  const res = await fetch(`${BFF_URL}/api/v1/chef/banner-image`, {
+  const res = await fetch(`${BFF_URL}/api/v1${scoped(`/chef/banner-image`)}`, {
     method: 'POST',
     body: formData,
     credentials: 'include',
@@ -165,7 +166,7 @@ export async function uploadProfileImage(file: File): Promise<string> {
   const formData = new FormData();
   formData.append('file', file);
 
-  const res = await fetch(`${BFF_URL}/api/v1/chef/profile-image`, {
+  const res = await fetch(`${BFF_URL}/api/v1${scoped(`/chef/profile-image`)}`, {
     method: 'POST',
     body: formData,
     credentials: 'include',
