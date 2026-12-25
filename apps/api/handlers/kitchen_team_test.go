@@ -77,6 +77,13 @@ func TestKitchenTeamLifecycle(t *testing.T) {
 		if actor != chef || key != owner { t.Fatal("actor and kitchen must stay distinct") }
 		c.Status(204)
 	}
+	engine.GET("/api/v1/chef/team/activity", middleware.KitchenScope(), middleware.RequireChef(), h.Activity)
+	if err := db.Exec("ALTER TABLE chef_profiles ADD COLUMN mode text DEFAULT 'live'; CREATE TABLE orders(id uuid,chef_id uuid,mode text,status text,payment_status text,deleted_at timestamptz); CREATE TABLE meal_plan_days(order_id uuid)").Error; err!=nil { t.Fatal(err) }
+	if err := db.Exec("INSERT INTO orders VALUES (gen_random_uuid(),?,'live','pending','completed',NULL),(gen_random_uuid(),?,'live','pending','pending',NULL),(gen_random_uuid(),?,'live','pending','completed',NULL)",kitchen,kitchen,uuid.New()).Error; err!=nil { t.Fatal(err) }
+	alerts := httptest.NewRecorder()
+	engine.ServeHTTP(alerts,httptest.NewRequest("GET","/api/v1/chef/team/activity?kitchenId="+kitchen.String(),nil))
+	var activity struct { Pending int; Role string }
+	if alerts.Code!=200 || json.Unmarshal(alerts.Body.Bytes(),&activity)!=nil || activity.Pending!=1 || activity.Role!="chef" { t.Fatalf("wrong kitchen alerts %s",alerts.Body.String()) }
 	engine.GET("/api/v1/chef/profile", middleware.KitchenScope(), middleware.RequireChef(), (&ChefHandler{}).GetChefProfile)
 	engine.PUT("/api/v1/chef/profile", middleware.KitchenScope(), middleware.RequireChef(), check)
 	engine.GET("/api/v1/chef/orders", middleware.KitchenScope(), middleware.RequireChef(), check)
