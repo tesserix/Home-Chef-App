@@ -1,0 +1,18 @@
+name: Kitchen release checks
+on:
+  push:
+    branches: [feat/kitchen-teams]
+  pull_request:
+    paths: ['infra/aws/production/kitchen-release/**', '.github/workflows/kitchen-release.yml']
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: node --test infra/aws/production/mobile.test.mjs
+      - run: bash infra/aws/production/kitchen-release/task.test.sh
+        if: always()
+      - run: bash infra/aws/production/kitchen-release/prepare.sh
+        if: always()
