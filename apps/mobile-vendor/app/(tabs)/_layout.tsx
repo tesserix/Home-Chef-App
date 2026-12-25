@@ -1,3 +1,4 @@
+import { useKitchen } from '../../store/kitchen';
 import { Tabs } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
@@ -30,7 +31,8 @@ function ApprovedTabs() {
   // One user-scoped stream for the whole tab stack: a new order, a customer approving a
   // plan, a refund landing in the queue all arrive pushed. Mounted here rather than per
   // screen so it survives tab switches and only ever opens one connection.
-  useLiveUpdates();
+  const kitchen = useKitchen(s => s.selected);
+  useLiveUpdates(!kitchen || kitchen.primary);
 
   return (
     <Tabs

@@ -28,7 +28,9 @@ jobs:
       - working-directory: apps/api
         env:
           KITCHEN_TEST_DSN: postgres://postgres@127.0.0.1:5432/kitchen?sslmode=disable
-        run: go test -race ./middleware ./handlers ./routes -run KitchenTeam -count=1
+        run: |
+          go test -race ./middleware ./handlers ./routes -run KitchenTeam -count=1
+          go test ./models ./database ./middleware ./handlers ./routes
   clients:
     runs-on: ubuntu-latest
     permissions:
@@ -51,3 +53,8 @@ jobs:
       - run: pnpm --dir apps/mobile-vendor exec jest --ci --runInBand kitchen-scope
       - run: pnpm --dir apps/vendor-portal exec tsc --noEmit
       - run: pnpm --dir apps/mobile-vendor exec tsc --noEmit
+      - run: pnpm --dir apps/vendor-portal exec vitest run
+      - run: pnpm --dir apps/mobile-vendor exec jest --ci --runInBand
+        if: ${{ !cancelled() }}
+      - run: pnpm --dir apps/vendor-portal lint
+        if: ${{ !cancelled() }}

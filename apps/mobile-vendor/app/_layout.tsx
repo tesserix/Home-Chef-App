@@ -1,3 +1,6 @@
+import { KitchenTeam } from '../components/KitchenTeam';
+import { useKitchen } from '../store/kitchen';
+import { canOpen } from '../lib/kitchen-scope';
 import '../global.css';
 import '../lib/i18n'; // side-effect: initialise i18next before first render
 
@@ -146,6 +149,7 @@ function wizardPathForStep(step: number): string {
 }
 
 function AppNavigator() {
+  const kitchen = useKitchen(s => s.selected);
   // Load Geist + Inter at boot. Until these resolve every Text falls back
   // to the platform System font, so we delay rendering until ready.
   // Naming convention: weight is encoded in the family key so consumers
@@ -344,6 +348,7 @@ function AppNavigator() {
             string
           >;
           const actionId = response.actionIdentifier;
+          if (useKitchen.getState().selected && !useKitchen.getState().selected?.primary) return;
 
           if (
             (actionId === 'ACCEPT_ORDER' || actionId === 'REJECT_ORDER') &&
@@ -467,6 +472,7 @@ function AppNavigator() {
     if (authKey === 'unauth') return '/(auth)/login';
     if (!onboardingStatus) return null;
     const { status, step } = onboardingStatus.data;
+    if (status === 'verified' && kitchen?.role === 'chef') return '/(tabs)/orders';
     if (status === 'verified') return '/(tabs)';
     if (status === 'pending_review' || status === 'submitted') {
       // The tab root renders review status until verification.
@@ -565,7 +571,7 @@ function AppNavigator() {
     if (!expectedPath) return;
     const target = normalize(expectedPath);
     const here = normalize(pathname || '');
-    const matched = underReview ? here === '/' : target === '/'
+    const matched = target === '/orders' ? canOpen('chef', here) : underReview ? here === '/' : target === '/'
       ? !here.startsWith('/login') &&
         !here.startsWith('/personal-info') &&
         !here.startsWith('/pending')
@@ -633,6 +639,7 @@ function AppNavigator() {
   return (
     <View style={{ flex: 1 }}>
       <OfflineBanner />
+      {isAuthenticated && !isLoading && !upgradeRequired && <KitchenTeam />}
       <Stack screenOptions={{ headerShown: false }} />
       {isRouting && (
         <View
@@ -669,6 +676,7 @@ function AppNavigator() {
 }
 
 function RootLayout() {
+  const scope = useKitchen(s => s.selected?.id);
   return (
     <ErrorBoundary>
       <AuthProvider
@@ -686,7 +694,7 @@ function RootLayout() {
                     accentColor={theme.colors.brand[500]}
                     onSignOut={() => { void useAuthStore.getState().logout(); }}
                   >
-                    <AppNavigator />
+                    <AppNavigator key={scope ?? 'primary'} />
                   </MFAGateProvider>
                 </DialogProvider>
               </UndoSnackbarProvider>

@@ -1,3 +1,4 @@
+import { useKitchen } from '../../store/kitchen';
 import type { BottomTabBarProps } from 'expo-router/tabs';
 // Dock — floating bottom navigation for the vendor app (replaces the flush
 // custom tab bar). A detached rounded bar hovering above the home indicator:
@@ -51,6 +52,7 @@ const TAB_LABELS: Record<string, string> = {
 
 export function Dock({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
+  const chef = useKitchen(s => s.selected?.role === 'chef');
 
   return (
     <View
@@ -59,6 +61,7 @@ export function Dock({ state, descriptors, emitter, navigateToTab }: BottomTabBa
     >
       <View style={styles.bar} accessibilityRole="tablist">
         {state.routes.map((route, index) => {
+          if (chef && !['orders','menu'].includes(route.name)) return null;
           const { options } = descriptors[route.key] ?? { options: {} };
           const label = options?.title ?? route.name;
           const pillLabel = TAB_LABELS[route.name] ?? label;
