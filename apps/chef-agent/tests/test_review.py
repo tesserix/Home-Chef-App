@@ -7,7 +7,19 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from chef_agent.main import create_app
+from chef_agent.main import create_app, prepare
+
+
+@pytest.mark.parametrize("format_name", ["JPEG", "PNG", "WEBP"])
+def test_prepare_supported_formats(format_name):
+    source = io.BytesIO()
+    Image.new("RGB", (960, 480), "#332211").save(source, format_name)
+    image, preview = prepare(source.getvalue())
+    assert image.size == (960, 480)
+    with Image.open(io.BytesIO(preview)) as thumb:
+        thumb.load()
+        assert thumb.format == "JPEG"
+        assert thumb.size == (640, 320)
 
 
 @pytest.fixture

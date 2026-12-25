@@ -14,7 +14,7 @@ RUN uv sync --frozen --no-dev --inexact --no-install-package tesserix-adk \
  && /opt/adk-venv/bin/python -c "from importlib.metadata import version; assert version('tesserix-adk') == '0.54.1'"
 FROM base
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    libjpeg62-turbo libwebp7 libwebpmux3 libwebpdemux2 zlib1 \
+    libjpeg62-turbo libwebp7 libwebpmux3 libwebpdemux2 zlib1g \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=build /opt/adk-venv /opt/adk-venv
 # Neither package manager is needed at runtime. Drop pip's vendored build tooling.

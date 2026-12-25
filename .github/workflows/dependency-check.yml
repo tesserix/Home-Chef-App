@@ -18,13 +18,6 @@ jobs:
           registry-url: https://npm.pkg.github.com
           scope: '@tesserix'
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
-      - name: Resolve
-        run: |
-          pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts
-          git diff -- pnpm-lock.yaml
-          echo END_DIFF
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
       - run: pnpm install --filter '@homechef/mobile-*...' --frozen-lockfile
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
@@ -43,6 +36,7 @@ jobs:
             pnpm --dir "$app" exec tsc --noEmit
             pnpm --dir "$app" exec jest --ci --runInBand --passWithNoTests
           done
+      - run: pnpm --dir apps/mobile-vendor exec expo export --platform ios --output-dir "$RUNNER_TEMP/export"
   chef:
     runs-on: ubuntu-latest
     steps:
@@ -54,7 +48,7 @@ jobs:
         run: |
           cid=$(docker create ghcr.io/astral-sh/uv:0.12.5@sha256:e85be844203885286c60ffad8a858d48afb6c5a5c237ca0e67f12e74b8f174b1 /uv)
           docker cp "$cid:/uv" "$RUNNER_TEMP/uv"
-          "$RUNNER_TEMP/uv" lock --python 3.14
+          "$RUNNER_TEMP/uv" lock --check --python 3.14
           git diff -- uv.lock
           echo END_DIFF
       - run: |
