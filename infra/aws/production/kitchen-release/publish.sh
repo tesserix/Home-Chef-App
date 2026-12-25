@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Image publication only. Terraform owns the function, its permissions and
-# the task definition. Never activate upload enforcement ahead of the worker.
 set -euo pipefail
 [[ $GITHUB_REF == refs/heads/main && $RUNNER_ENVIRONMENT == github-hosted ]]
 [[ $AWS_REGION == ap-south-1 && $(aws sts get-caller-identity --query Account --output text) == 838547582458 ]]

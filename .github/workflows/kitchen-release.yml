@@ -28,6 +28,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: |
+          bash -n infra/aws/production/kitchen-release/deploy.sh
+          bash -n infra/aws/production/kitchen-release/publish.sh
       - run: node --test infra/aws/production/mobile.test.mjs
       - run: bash infra/aws/production/kitchen-release/task.test.sh
         if: always()
