@@ -9,6 +9,7 @@ import * as Notifications from 'expo-notifications';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AxiosResponse } from 'axios';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { AuthProvider, ensureFreshInstallReset } from '@homechef/mobile-shared/auth';
 import { MFAGateProvider } from '@homechef/mobile-shared/mfa';
@@ -269,6 +270,7 @@ export default function RootLayout() {
       pool={process.env.EXPO_PUBLIC_AUTH_POOL ?? 'delivery'}
     >
       <GestureHandlerRootView style={{ flex: 1 }}>
+<KeyboardProvider>
         <QueryClientProvider client={queryClient}>
           <BottomSheetModalProvider>
             <DialogProvider accentColor={theme.colors.brand[500]}>
@@ -282,6 +284,7 @@ export default function RootLayout() {
             </DialogProvider>
           </BottomSheetModalProvider>
         </QueryClientProvider>
+</KeyboardProvider>
       </GestureHandlerRootView>
     </AuthProvider>
   );

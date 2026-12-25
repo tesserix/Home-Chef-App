@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   RefreshControl,
@@ -12,7 +11,9 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { KeyboardStickyView } from 'react-native-keyboard-controller';
+import { KeyboardAwareScrollView } from '@homechef/mobile-shared/ui';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
@@ -322,6 +323,7 @@ function EditableField({
 // ---- Screen -------------------------------------------------------------
 
 export default function ProfileScreen() {
+  const insets = useSafeAreaInsets();
   const { showAlert } = useAlert();
   const { data, isLoading, isError, refetch, isRefetching } = useChefProfile();
   const currency = useKitchenMarket()?.currency;
@@ -662,11 +664,7 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'left', 'right']}>
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        keyboardVerticalOffset={0}
-      >
+      <View style={{ flex: 1 }}>
         {/* Command bar: back left, title center, no right action (the
             sticky Save footer below replaces the Edit/Cancel toggle).
             Back uses handleBack so dirty edits prompt before navigation. */}
@@ -712,9 +710,10 @@ export default function ProfileScreen() {
           </Pressable>
         </View>
 
-        <ScrollView
+        <KeyboardAwareScrollView
           ref={scrollRef}
           style={styles.scroll}
+          bottomOffset={FOOTER_CLEARANCE}
           contentContainerStyle={styles.scrollContent}
           refreshControl={
             <RefreshControl
@@ -1160,12 +1159,12 @@ export default function ProfileScreen() {
             )}
             </ScrollView>
           </View>
-        </ScrollView>
+        </KeyboardAwareScrollView>
 
         {/* Always-visible save footer. Disabled state when nothing
             changed yet — the chef can see the button is there waiting,
             no hunting for an Edit toggle. */}
-        <View style={styles.stickyFooter}>
+        <KeyboardStickyView style={styles.stickyFooter} offset={{ opened: insets.bottom }}>
           <SafeAreaView edges={['bottom']} style={styles.stickyFooterInner}>
             <Pressable
               onPress={handleSave}
@@ -1204,8 +1203,8 @@ export default function ProfileScreen() {
               )}
             </Pressable>
           </SafeAreaView>
-        </View>
-      </KeyboardAvoidingView>
+        </KeyboardStickyView>
+      </View>
 
       <ImageCropper
         uri={cropUri}
@@ -1218,6 +1217,9 @@ export default function ProfileScreen() {
 }
 
 // ---- Styles -------------------------------------------------------------
+
+// Height of the pinned Save bar above the keyboard, plus breathing room.
+const FOOTER_CLEARANCE = 88;
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.colors.bone },

@@ -1,25 +1,45 @@
-import { forwardRef } from 'react';
-import { ScrollView, type ScrollViewProps } from 'react-native';
+import { forwardRef, useState, type ReactNode } from 'react';
+import { View, type ScrollView, type ScrollViewProps } from 'react-native';
+import {
+  KeyboardAwareScrollView as ControllerScrollView,
+  KeyboardStickyView,
+  type KeyboardAwareScrollViewRef,
+} from 'react-native-keyboard-controller';
 
-/**
- * ScrollView preconfigured so the on-screen keyboard never hides the focused
- * field: it insets the scroll by the keyboard height and scrolls the focused
- * input into view (iOS), keeps taps working while the keyboard is open, and lets
- * the user swipe the keyboard down. Use this for ANY scrollable form instead of a
- * bare ScrollView with repeated keyboard props. All defaults are overridable via
- * props.
- */
-export const KeyboardAwareScrollView = forwardRef<React.ComponentRef<typeof ScrollView>, ScrollViewProps>(
-  function KeyboardAwareScrollView(props, ref) {
-    return (
-      <ScrollView
-        ref={ref}
+const FIELD_GAP = 24;
+
+type Props = ScrollViewProps & {
+  /** Pinned below the scroll, and rides on top of the keyboard. */
+  footer?: ReactNode;
+  /** Safe-area padding inside the footer, which the keyboard may cover. */
+  footerInset?: number;
+  /** Gap between the focused field and the keyboard. */
+  bottomOffset?: number;
+};
+
+/** Use for ANY scrollable form: keeps the focused field visible above the keyboard. */
+export const KeyboardAwareScrollView = forwardRef<React.ComponentRef<typeof ScrollView>, Props>(
+  function KeyboardAwareScrollView({ footer, footerInset = 0, ...props }, ref) {
+    const [footerHeight, setFooterHeight] = useState(0);
+    const covered = footer ? Math.max(footerHeight - footerInset, 0) : 0;
+    const scroll = (
+      <ControllerScrollView
+        ref={ref as React.Ref<KeyboardAwareScrollViewRef>}
+        bottomOffset={covered + FIELD_GAP}
+        extraKeyboardSpace={-footerInset}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
-        automaticallyAdjustKeyboardInsets
-        contentInsetAdjustmentBehavior="automatic"
         {...props}
       />
+    );
+    if (!footer) return scroll;
+    return (
+      <>
+        {scroll}
+        <KeyboardStickyView offset={{ opened: footerInset }}>
+          <View onLayout={(e) => setFooterHeight(e.nativeEvent.layout.height)}>{footer}</View>
+        </KeyboardStickyView>
+      </>
     );
   },
 );

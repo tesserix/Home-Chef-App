@@ -29,6 +29,8 @@ module.exports = {
     'node_modules/(?!(?:jest-)?react-native|@react-native|@react-native-community|@react-native-async-storage|expo|expo-.*|@expo|@expo-google-fonts|react-navigation|@react-navigation|nativewind|react-native-css-interop|react-native-svg|react-native-worklets|react-native-reanimated|@tesserix)',
   ],
   moduleNameMapper: {
+    '^react-native-keyboard-controller$':
+      '<rootDir>/../../packages/mobile-shared/src/__mocks__/react-native-keyboard-controller.js',
  '^react$': require.resolve('react'),
  '^react-native-css-interop/jsx-(dev-)?runtime$': 'react/jsx-runtime',
  },

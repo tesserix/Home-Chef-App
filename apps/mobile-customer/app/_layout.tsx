@@ -4,6 +4,7 @@ import '../global.css';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, type AppStateStatus, Platform, View, Text, Pressable, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { Stack, router, useSegments } from 'expo-router';
 import { OfflineBanner } from '@homechef/mobile-shared';
 import * as Notifications from 'expo-notifications';
@@ -312,6 +313,7 @@ export default function RootLayout() {
     // plain React Native Modal (see packages/mobile-shared/src/ui/SheetBase.tsx),
     // not gorhom's BottomSheetModal.
     <GestureHandlerRootView style={{ flex: 1 }}>
+<KeyboardProvider>
       <AuthProvider
         bffUrl={process.env.EXPO_PUBLIC_BFF_URL ?? ''}
         pool={process.env.EXPO_PUBLIC_AUTH_POOL ?? 'customer'}
@@ -372,6 +374,7 @@ export default function RootLayout() {
           </ToastProvider>
         </QueryClientProvider>
       </AuthProvider>
+</KeyboardProvider>
     </GestureHandlerRootView>
   );
 }

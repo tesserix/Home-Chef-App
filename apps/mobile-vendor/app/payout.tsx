@@ -14,16 +14,16 @@ import { BankStatement } from '../components/vendor/BankStatement';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { KeyboardStickyView } from 'react-native-keyboard-controller';
+import { KeyboardAwareScrollView } from '@homechef/mobile-shared/ui';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft } from 'lucide-react-native';
@@ -137,6 +137,7 @@ function Field({
 // ---- Screen ---------------------------------------------------------------
 
 export default function PayoutScreen() {
+  const insets = useSafeAreaInsets();
   const { showAlert } = useAlert();
   const { data, isLoading, isError, refetch } = usePayoutDetails();
   const saveMutation = useSavePayout();
@@ -282,9 +283,9 @@ export default function PayoutScreen() {
     return (
       <SafeAreaView style={styles.root} edges={['top', 'left', 'right']}>
         <CommandBar onBack={handleBack} />
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+        <KeyboardAwareScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
           <StripeConnectCard country={market.code} currency={market.currency} />
-        </ScrollView>
+        </KeyboardAwareScrollView>
       </SafeAreaView>
     );
   }
@@ -293,15 +294,12 @@ export default function PayoutScreen() {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'left', 'right']}>
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        keyboardVerticalOffset={0}
-      >
+      <View style={{ flex: 1 }}>
         <CommandBar onBack={handleBack} />
 
-        <ScrollView
+        <KeyboardAwareScrollView
           style={styles.scroll}
+          bottomOffset={FOOTER_CLEARANCE}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
@@ -389,10 +387,10 @@ export default function PayoutScreen() {
               encrypted at rest and never shown back in full once saved.
             </Text>
           </View>
-        </ScrollView>
+        </KeyboardAwareScrollView>
 
         {/* Sticky Save footer */}
-        <View style={styles.stickyFooter}>
+        <KeyboardStickyView style={styles.stickyFooter} offset={{ opened: insets.bottom }}>
           <SafeAreaView edges={['bottom']} style={styles.stickyFooterInner}>
             <Pressable
               onPress={handleSave}
@@ -424,8 +422,8 @@ export default function PayoutScreen() {
               )}
             </Pressable>
           </SafeAreaView>
-        </View>
-      </KeyboardAvoidingView>
+        </KeyboardStickyView>
+      </View>
     </SafeAreaView>
   );
 }
@@ -464,6 +462,9 @@ function CommandBar({ onBack }: CommandBarProps) {
 }
 
 // ---- Styles --------------------------------------------------------------
+
+// Height of the pinned Save bar above the keyboard, plus breathing room.
+const FOOTER_CLEARANCE = 88;
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.colors.bone },

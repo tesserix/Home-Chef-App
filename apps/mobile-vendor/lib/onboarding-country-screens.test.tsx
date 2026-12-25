@@ -5,7 +5,7 @@ jest.mock('react-native', () => ({ Platform: { OS: 'ios' }, Modal: 'Modal', Acti
 jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: 'SafeAreaView' }));
 jest.mock('../components/vendor/FssaiOfferCard', () => ({ FssaiOfferCard: 'FssaiOfferCard' }));
 jest.mock('lucide-react-native', () => new Proxy({}, { get: (_, name) => String(name) }));
-jest.mock('@homechef/mobile-shared/ui', () => ({ OnboardingScaffold: 'OnboardingScaffold', Input: 'Input', Skeleton: 'Skeleton', EmptyState: 'EmptyState', useAlert: () => ({ showAlert: jest.fn() }), useToast: () => ({ show: jest.fn() }) }));
+jest.mock('@homechef/mobile-shared/ui', () => ({ OnboardingScaffold: 'OnboardingScaffold', KeyboardAwareScrollView: 'ScrollView', Input: 'Input', Skeleton: 'Skeleton', EmptyState: 'EmptyState', useAlert: () => ({ showAlert: jest.fn() }), useToast: () => ({ show: jest.fn() }) }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('@tanstack/react-query', () => ({ useMutation: () => ({ isPending: false }), useQuery: jest.fn(), useQueryClient: () => ({ invalidateQueries: jest.fn() }) }));
 jest.mock('expo-image-picker', () => ({}));

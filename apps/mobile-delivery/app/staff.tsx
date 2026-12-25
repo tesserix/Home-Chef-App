@@ -9,6 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Lock, UserPlus, X } from 'lucide-react-native';
@@ -129,7 +130,7 @@ function InviteModal({
 
   return (
     <Modal visible={visible} animationType="slide" transparent presentationStyle="overFullScreen">
-      <View className="flex-1 justify-end bg-ink/50">
+      <KeyboardAvoidingView behavior="padding" className="flex-1 justify-end bg-ink/50">
         <View className="bg-bone rounded-t-3xl px-6 pt-6 pb-8">
           <View className="flex-row items-center justify-between mb-6">
             <Text className="text-xl font-semibold text-ink">Invite Staff Member</Text>
@@ -196,7 +197,7 @@ function InviteModal({
             )}
           </TouchableOpacity>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

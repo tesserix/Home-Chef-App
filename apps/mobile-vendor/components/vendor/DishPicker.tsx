@@ -16,12 +16,13 @@ import { useMemo, useState } from 'react';
 import {
   Modal,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { KeyboardAwareScrollView } from '@homechef/mobile-shared/ui';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Check, ChevronDown, Pencil, X } from 'lucide-react-native';
 import { theme } from '@homechef/mobile-shared/theme';
@@ -134,6 +135,7 @@ export function DishPicker({
       </Pressable>
 
       <Modal visible={open} animationType="slide" transparent onRequestClose={() => setOpen(false)}>
+<KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <Pressable style={styles.backdrop} onPress={() => setOpen(false)} />
         <SafeAreaView edges={['bottom']} style={styles.sheet}>
           <View style={styles.sheetHead}>
@@ -148,7 +150,7 @@ export function DishPicker({
             </Pressable>
           </View>
 
-          <ScrollView>
+          <KeyboardAwareScrollView>
             {options.length === 0 ? (
               <Text style={styles.empty}>
                 Nothing on your menu yet — type the dish instead.
@@ -203,8 +205,9 @@ export function DishPicker({
               <Pencil size={16} color={theme.colors.ink.DEFAULT} />
               <Text style={styles.typeRowText}>Type a dish that isn&apos;t on my menu</Text>
             </Pressable>
-          </ScrollView>
+          </KeyboardAwareScrollView>
         </SafeAreaView>
+</KeyboardAvoidingView>
       </Modal>
     </View>
   );

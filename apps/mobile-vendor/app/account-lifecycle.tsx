@@ -13,13 +13,13 @@ import { useAlert } from '@homechef/mobile-shared/ui';
 import {
   ActivityIndicator,
   Pressable,
-  ScrollView,
   Share,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { KeyboardAwareScrollView } from '@homechef/mobile-shared/ui';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
@@ -155,7 +155,7 @@ export default function AccountLifecycleScreen() {
         <View style={{ width: 24 }} />
       </View>
 
-      <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+      <KeyboardAwareScrollView contentContainerStyle={{ paddingBottom: 40 }}>
         {/* Right to Access */}
         <Text style={styles.sectionLabel}>YOUR DATA</Text>
         <View style={styles.card}>
@@ -255,7 +255,7 @@ export default function AccountLifecycleScreen() {
             )}
           </Pressable>
         </View>
-      </ScrollView>
+      </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }

@@ -22,6 +22,10 @@ export default defineConfig({
         './src/__mocks__/react-native-safe-area-context.ts',
         import.meta.url,
       ).pathname,
+      'react-native-keyboard-controller': new URL(
+        './src/__mocks__/react-native-keyboard-controller.js',
+        import.meta.url,
+      ).pathname,
       'react-native-svg': new URL('./src/__mocks__/react-native-svg.ts', import.meta.url).pathname,
       'expo-constants': new URL('./src/__mocks__/expo-constants.ts', import.meta.url).pathname,
       'expo-device': new URL('./src/__mocks__/expo-device.ts', import.meta.url).pathname,

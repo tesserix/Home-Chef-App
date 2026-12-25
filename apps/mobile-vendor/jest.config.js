@@ -24,6 +24,8 @@ module.exports = {
   ],
   moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json', 'node'],
   moduleNameMapper: {
+    '^react-native-keyboard-controller$':
+      '<rootDir>/../../packages/mobile-shared/src/__mocks__/react-native-keyboard-controller.js',
     '^react$': require.resolve('react'),
     // `nativewind/babel` sets jsxImportSource, so every .tsx pulls the interop
     // runtime, which resolves its web build under node and dies reaching

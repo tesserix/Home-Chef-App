@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAwareScrollView } from '@homechef/mobile-shared/ui';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
@@ -110,7 +111,7 @@ export function KitchenTeam() {
           <Pressable accessibilityRole="button" style={styles.button} onPress={close}><Text style={styles.label}>Done</Text></Pressable>
         </View>
         <Text accessibilityLiveRegion="polite" style={{paddingHorizontal:20}}>{isFetching ? 'Checking access…' : notice}</Text>
-        <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+        <KeyboardAwareScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
           {isError ? button('Could not load kitchens. Retry',()=>void refetch()) : data && <>
             <Text style={styles.title}>My kitchens</Text>
             {data.kitchens.map(k => <View key={k.id}>{button(k.name+' · '+roleLabel(k)+(k.id===active?.id?' · Current':'')+(k.verified?'':' · Not verified'),()=>choose(k),k.id===active?.id)}</View>)}
@@ -133,7 +134,7 @@ export function KitchenTeam() {
             {active && button('Leave kitchen',()=>confirm('Leave '+active.name+'?',{action:'leave'}))}
           </>}
           {button('Sign out',()=>{close(); void useAuthStore.getState().logout();})}
-        </ScrollView>
+        </KeyboardAwareScrollView>
       </SafeAreaView>
     </Modal>
   </>;

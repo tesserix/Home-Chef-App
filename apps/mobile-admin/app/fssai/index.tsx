@@ -1,15 +1,14 @@
 import { useState } from 'react';
 import {
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { KeyboardAwareScrollView } from '@homechef/mobile-shared/ui';
 import { Screen, Button, useAlert } from '@homechef/mobile-shared/ui';
 import { theme } from '@homechef/mobile-shared/theme';
 import {
@@ -98,7 +97,7 @@ export default function FSSAIScreen() {
       ) : q.isError || !q.data ? (
         <ErrorState message={errorMessage(q.error)} onRetry={() => q.refetch()} />
       ) : (
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+        <KeyboardAwareScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
           {q.data.missingExpiryCount > 0 ? (
             <Card style={{ marginBottom: 4 }}>
               <Text style={{ fontFamily: 'Inter', fontSize: 13, color: c.ink.soft }}>
@@ -147,12 +146,12 @@ export default function FSSAIScreen() {
               </Card>
             ))
           )}
-        </ScrollView>
+        </KeyboardAwareScrollView>
       )}
 
       <Modal visible={!!target} transparent animationType="fade" onRequestClose={closeModal}>
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior="padding"
           style={styles.backdrop}
         >
           <Pressable style={StyleSheet.absoluteFill} onPress={closeModal} />

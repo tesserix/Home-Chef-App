@@ -6,7 +6,7 @@
 // is exactly what both readers render.
 
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { BookOpen, ChevronLeft, Plus, Share2, Trash2 } from 'lucide-react-native';
@@ -273,7 +273,7 @@ export default function ChefBookScreen() {
           </View>
         </KeyboardAwareScrollView>
       ) : (
-        <ScrollView contentContainerStyle={styles.body}>
+        <KeyboardAwareScrollView contentContainerStyle={styles.body}>
           <Text style={styles.intro}>
             Write about your food — recipes, methods, the story behind a dish. Customers read these
             on the web and in the app.
@@ -335,7 +335,7 @@ export default function ChefBookScreen() {
               ))}
             </View>
           )}
-        </ScrollView>
+        </KeyboardAwareScrollView>
       )}
     </SafeAreaView>
   );

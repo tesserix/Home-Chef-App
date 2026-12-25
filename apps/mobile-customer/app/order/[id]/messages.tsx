@@ -5,7 +5,6 @@
 import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
@@ -13,6 +12,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams } from 'expo-router';
 import { Send, ShieldCheck } from 'lucide-react-native';
@@ -62,8 +62,8 @@ export default function MessagesScreen() {
       <ScreenHeader title="Messages" />
       <KeyboardAvoidingView
         className="flex-1"
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
+        behavior="padding"
+        automaticOffset
       >
         {/* Mediation notice */}
         <View className="flex-row items-center gap-2 border-b border-hairline bg-surface-soft px-4 py-2.5">

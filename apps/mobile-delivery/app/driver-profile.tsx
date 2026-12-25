@@ -2,12 +2,12 @@ import { useState } from 'react';
 import {
   ActivityIndicator,
   RefreshControl,
-  ScrollView,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { KeyboardAwareScrollView } from '@homechef/mobile-shared/ui';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { Image } from 'expo-image';
@@ -157,7 +157,7 @@ export default function DriverProfileScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-paper">
-      <ScrollView
+      <KeyboardAwareScrollView
         className="flex-1"
         refreshControl={
           <RefreshControl refreshing={isRefetching} onRefresh={() => { void refetch(); }} tintColor="#C2410C" />
@@ -313,7 +313,7 @@ export default function DriverProfileScreen() {
             </TouchableOpacity>
           </View>
         )}
-      </ScrollView>
+      </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }

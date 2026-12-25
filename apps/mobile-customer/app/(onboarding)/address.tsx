@@ -5,12 +5,13 @@ import {
   Text,
   TextInput,
   Pressable,
-  KeyboardAvoidingView,
   Platform,
   ScrollView,
   ActivityIndicator,
   Keyboard,
 } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { KeyboardAwareScrollView } from '@homechef/mobile-shared/ui';
 import type { FieldErrors } from 'react-hook-form';
 import type { MutableRefObject, RefObject } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -199,9 +200,9 @@ export default function AddressScreen() {
     <SafeAreaView className="flex-1 bg-canvas" edges={['top', 'left', 'right']}>
       <KeyboardAvoidingView
         className="flex-1"
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior="padding"
       >
-        <ScrollView
+        <KeyboardAwareScrollView
           ref={scrollRef}
           className="flex-1"
           contentContainerStyle={{ padding: 24, paddingTop: 40 }}
@@ -564,7 +565,7 @@ export default function AddressScreen() {
               </View>
             )}
           </Pressable>
-        </ScrollView>
+        </KeyboardAwareScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

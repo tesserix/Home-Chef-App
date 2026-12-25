@@ -8,6 +8,7 @@ jest.mock('react-native', () => ({
   Text:'Text', View:'View', Pressable:'Pressable', Modal:'Modal', ScrollView:'ScrollView',
   TextInput:'TextInput', StyleSheet:{create:(styles:unknown)=>styles},
 }));
+jest.mock('@homechef/mobile-shared/ui', () => ({KeyboardAwareScrollView:'ScrollView'}));
 jest.mock('react-native-safe-area-context', () => ({SafeAreaView:'SafeAreaView'}));
 jest.mock('expo-router', () => ({router:{replace:jest.fn()}}));
 jest.mock('../store/kitchen', () => ({useKitchen:()=>undefined}));
