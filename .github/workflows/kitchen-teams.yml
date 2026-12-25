@@ -1,0 +1,31 @@
+name: Kitchen teams
+on:
+  push:
+    branches: [feat/kitchen-teams]
+  pull_request:
+    paths: ['apps/api/**kitchen_team*', '.github/workflows/kitchen-teams.yml']
+permissions:
+  contents: read
+jobs:
+  kitchen:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: kitchen
+        ports: ['127.0.0.1:5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
+      - working-directory: apps/api
+        env:
+          KITCHEN_TEST_DSN: postgres://postgres@127.0.0.1:5432/kitchen?sslmode=disable
+        run: go test -race ./middleware ./handlers ./routes -run KitchenTeam -count=1
