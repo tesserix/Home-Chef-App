@@ -3,7 +3,6 @@ import { useChef } from "../hooks/useChefs";
 import React, { useState } from "react";
 import {
   FlatList,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   Text,
@@ -24,7 +23,7 @@ import { customerColors, customerTheme } from "@homechef/mobile-shared/theme";
 import { useCartStore } from "../store/cart-store";
 import type { CartItem } from "../types/customer";
 import { useRequireAccount } from "../hooks/useRequireAccount";
-import { useDialog } from "@homechef/mobile-shared/ui";
+import { KeyboardAwareScrollView, useDialog } from "@homechef/mobile-shared/ui";
 
 // Android ripple tints — translucent colours derived from existing tokens
 // (never a new literal colour), matching the ChefCard/MenuItemCard convention.
@@ -308,13 +307,10 @@ export default function CartScreen() {
           </Text>
         </View>
       ) : (
-        <KeyboardAvoidingView
-          className="flex-1"
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-          keyboardVerticalOffset={Platform.OS === "ios" ? 8 : 0}
-        >
+        <View className="flex-1">
           <FlatList
             data={items}
+            renderScrollComponent={(props) => <KeyboardAwareScrollView {...props} />}
             keyExtractor={(item) => item.lineId}
             renderItem={({ item }) => (
               <CartItemRow currency={currency} item={item} />
@@ -373,7 +369,7 @@ export default function CartScreen() {
               )}
             </Pressable>
           </View>
-        </KeyboardAvoidingView>
+        </View>
       )}
       {dialog.element}
     </SafeAreaView>

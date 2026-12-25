@@ -3,7 +3,8 @@
 // optionally bundle other dishes into a combo at a fixed price.
 
 import { useState } from 'react';
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Modal, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { KeyboardAwareScrollView } from '@homechef/mobile-shared/ui';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Plus, Trash2, X } from 'lucide-react-native';
 import { theme } from '@homechef/mobile-shared/theme';
@@ -267,7 +268,7 @@ export function ModifierComboEditor({ groups, setGroups, isCombo, setIsCombo, co
               )}
             </Pressable>
           </View>
-          <ScrollView contentContainerStyle={{ padding: theme.spacing[4] }}>
+          <KeyboardAwareScrollView contentContainerStyle={{ padding: theme.spacing[4] }}>
             {menuItems.length === 0 ? (
               <Text style={styles.hint}>Add more dishes to your menu first, then bundle them here.</Text>
             ) : (
@@ -298,7 +299,7 @@ export function ModifierComboEditor({ groups, setGroups, isCombo, setIsCombo, co
                 );
               })
             )}
-          </ScrollView>
+          </KeyboardAwareScrollView>
         </SafeAreaView>
       </Modal>
     </>

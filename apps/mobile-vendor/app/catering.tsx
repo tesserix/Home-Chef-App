@@ -6,7 +6,6 @@ import {
   Modal,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Switch,
   Text,
@@ -519,7 +518,7 @@ function VendorCateringScreen() {
           onCtaPress={retryActiveTab}
         />
       ) : (
-        <ScrollView contentContainerStyle={styles.scroll}>
+        <KeyboardAwareScrollView contentContainerStyle={styles.scroll}>
           {tab === 'open' &&
             (openList.length === 0 ? (
               <EmptyState
@@ -555,7 +554,7 @@ function VendorCateringScreen() {
                 />
               ))
             ))}
-        </ScrollView>
+        </KeyboardAwareScrollView>
       )}
 
       {quoteTarget ? (

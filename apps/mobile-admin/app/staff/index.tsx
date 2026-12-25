@@ -3,15 +3,14 @@ import type { Draft } from '../../../../packages/chef-assist/onboarding';
 import { api } from '../../lib/api';
 import { useState } from 'react';
 import {
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { Plus } from 'lucide-react-native';
 import { FlatList, RefreshControl } from 'react-native';
 import { Screen, useAlert } from '@homechef/mobile-shared/ui';
@@ -151,7 +150,7 @@ export default function StaffScreen() {
       )}
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={reset}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.backdrop}>
+        <KeyboardAvoidingView behavior="padding" style={styles.backdrop}>
           <Pressable style={StyleSheet.absoluteFill} onPress={reset} />
           <View style={styles.sheet}>
             <Text style={styles.title}>Invite staff</Text>

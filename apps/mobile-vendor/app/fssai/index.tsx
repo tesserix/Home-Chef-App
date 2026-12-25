@@ -11,12 +11,12 @@ import {
   ActivityIndicator,
   Alert,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { KeyboardAwareScrollView } from '@homechef/mobile-shared/ui';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
@@ -287,7 +287,7 @@ export default function FssaiScreen() {
 
   return (
     <Shell>
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+      <KeyboardAwareScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         {request && isFssaiPaid(request.status) ? (
           <Tracker
             request={request}
@@ -319,7 +319,7 @@ export default function FssaiScreen() {
             lastRequest={request && isFssaiClosed(request.status) ? request : null}
           />
         )}
-      </ScrollView>
+      </KeyboardAwareScrollView>
     </Shell>
   );
 }

@@ -6,12 +6,12 @@ import {
   ActivityIndicator,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { KeyboardAwareScrollView } from '@homechef/mobile-shared/ui';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { ChevronLeft, Lightbulb, MessageSquare } from 'lucide-react-native';
@@ -78,7 +78,7 @@ export default function FeedbackScreen() {
         <Text style={styles.commandTitle}>{t('feedback.title')}</Text>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+      <KeyboardAwareScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
         <Text style={styles.subtitle}>{t('feedback.subtitle')}</Text>
 
         <Text style={styles.sectionLabel}>{t('feedback.kindLabel').toUpperCase()}</Text>
@@ -142,7 +142,7 @@ export default function FeedbackScreen() {
         </Pressable>
 
         <Text style={styles.privacy}>{t('feedback.privacyNote')}</Text>
-      </ScrollView>
+      </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }

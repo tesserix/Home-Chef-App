@@ -8,7 +8,7 @@ jest.mock('react-native', () => ({ Platform: {OS: 'ios'}, StyleSheet: {create: (
 jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: 'SafeAreaView' }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn() }));
-jest.mock('@homechef/mobile-shared/ui', () => ({ useAlert: () => ({ showAlert: jest.fn() }) }));
+jest.mock('@homechef/mobile-shared/ui', () => ({ KeyboardAwareScrollView: 'ScrollView', useAlert: () => ({ showAlert: jest.fn() }) }));
 jest.mock('./api', () => ({ api: { post: jest.fn() } }));
 jest.mock('../store/onboarding-store', () => ({ useDriverOnboardingStore: jest.fn() }));
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;

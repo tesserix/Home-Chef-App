@@ -13,7 +13,6 @@ import {
   Switch,
   ActivityIndicator,
   Animated,
-  KeyboardAvoidingView,
   Linking,
   Platform,
   Pressable,
@@ -23,7 +22,9 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { KeyboardStickyView } from 'react-native-keyboard-controller';
+import { KeyboardAwareScrollView } from '@homechef/mobile-shared/ui';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
@@ -449,6 +450,7 @@ export function MenuItemForm({
   // all live in the DETAILS card; categoryId's error surfaces in the CATEGORY
   // card. Section y-offsets are captured via onLayout as each card is a direct
   // ScrollView child, so the layout y is already content-relative.
+  const insets = useSafeAreaInsets();
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const nameInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const descriptionInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -830,11 +832,7 @@ export function MenuItemForm({
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'left', 'right']}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        keyboardVerticalOffset={0}
-      >
+      <View style={styles.flex}>
         {/* Command bar */}
         <View style={styles.commandBar}>
           <Pressable
@@ -907,9 +905,10 @@ export function MenuItemForm({
           )}
         </View>
 
-        <ScrollView
+        <KeyboardAwareScrollView
           ref={scrollRef}
           style={styles.scroll}
+          bottomOffset={FOOTER_CLEARANCE}
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
@@ -1325,9 +1324,14 @@ export function MenuItemForm({
 
           {/* Bottom padding to clear sticky footer */}
           <View style={{ height: 100 }} />
-        </ScrollView>
+        </KeyboardAwareScrollView>
 
         {/* Sticky Save footer */}
+        <KeyboardStickyView
+          style={styles.footerAnchor}
+          offset={{ opened: insets.bottom }}
+          pointerEvents="box-none"
+        >
         <Animated.View
           style={[styles.stickyFooter, { transform: [{ translateY: footerTranslate }] }]}
           pointerEvents={isDirty ? 'auto' : 'none'}
@@ -1359,12 +1363,16 @@ export function MenuItemForm({
             </Pressable>
           </SafeAreaView>
         </Animated.View>
-      </KeyboardAvoidingView>
+        </KeyboardStickyView>
+      </View>
     </SafeAreaView>
   );
 }
 
 // ---- Styles -----------------------------------------------------------------
+
+// Height of the pinned Save bar above the keyboard, plus breathing room.
+const FOOTER_CLEARANCE = 88;
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.colors.bone },
@@ -1608,11 +1616,8 @@ const styles = StyleSheet.create({
 
   // Sticky footer — white bar lifted off the canvas with a top shadow
   // (UI-V2-SPEC §6-style elevation, no hairline).
+  footerAnchor: { position: 'absolute', bottom: 0, left: 0, right: 0 },
   stickyFooter: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
     backgroundColor: theme.colors.paper,
     shadowColor: theme.colors.ink.DEFAULT,
     shadowOffset: { width: 0, height: -2 },

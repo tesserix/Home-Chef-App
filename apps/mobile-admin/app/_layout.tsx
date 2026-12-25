@@ -6,6 +6,7 @@ import { Stack, router, usePathname, useSegments } from 'expo-router';
 import { OfflineBanner } from '@homechef/mobile-shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { AuthProvider, ensureFreshInstallReset } from '@homechef/mobile-shared/auth';
 import { MFAGateProvider } from '@homechef/mobile-shared/mfa';
@@ -168,6 +169,7 @@ function RootLayout() {
         pool={process.env.EXPO_PUBLIC_AUTH_POOL ?? 'internal'}
       >
         <GestureHandlerRootView style={{ flex: 1 }}>
+<KeyboardProvider>
           <QueryClientProvider client={queryClient}>
             <BottomSheetModalProvider>
               <ToastProvider>
@@ -185,6 +187,7 @@ function RootLayout() {
               </ToastProvider>
             </BottomSheetModalProvider>
           </QueryClientProvider>
+</KeyboardProvider>
         </GestureHandlerRootView>
       </AuthProvider>
     </ErrorBoundary>

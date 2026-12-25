@@ -15,7 +15,10 @@
 
 module.exports = {
   testEnvironment: 'node',
-  moduleNameMapper: { '^react$': require.resolve('react') },
+  moduleNameMapper: {
+    '^react-native-keyboard-controller$':
+      '<rootDir>/../../packages/mobile-shared/src/__mocks__/react-native-keyboard-controller.js',
+    '^react$': require.resolve('react') },
   // babel-preset-expo (via the app's babel.config.js) handles TS, JSX and the
   // Flow syntax react-native ships. The metro caller is what tells the preset it
   // is compiling for a native target rather than web.

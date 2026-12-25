@@ -31,9 +31,7 @@ import {
 import {
   Animated,
   Easing,
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -42,6 +40,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '../theme/tokens';
 import { useReducedMotion } from './useReducedMotion';
@@ -215,7 +214,7 @@ export const SheetBase = forwardRef<SheetHandle, SheetBaseProps>(function SheetB
           />
         </Animated.View>
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior="padding"
           style={styles.kbFlex}
           pointerEvents="box-none"
         >

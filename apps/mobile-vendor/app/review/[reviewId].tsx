@@ -1,16 +1,15 @@
 import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { KeyboardAwareScrollView } from '@homechef/mobile-shared/ui';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft } from 'lucide-react-native';
@@ -57,6 +56,7 @@ function relativeDate(iso: string): string {
 // ----- Screen ---------------------------------------------------------------
 
 export default function ReviewDetailScreen() {
+  const insets = useSafeAreaInsets();
   const { reviewId } = useLocalSearchParams<{ reviewId: string }>();
   const { data: reviewsData } = useReviews();
   const replyMutation = useReplyToReview(reviewId ?? '');
@@ -102,11 +102,7 @@ export default function ReviewDetailScreen() {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'left', 'right']}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        keyboardVerticalOffset={0}
-      >
+      <View style={styles.flex}>
         {/* Zone A — Command bar */}
         <View style={styles.commandBar}>
           <Pressable
@@ -136,7 +132,41 @@ export default function ReviewDetailScreen() {
           </Text>
         </View>
 
-        <ScrollView
+        <KeyboardAwareScrollView
+          footer={
+            alreadyReplied ? undefined : (
+              <SafeAreaView edges={['bottom']} style={styles.stickyFooter}>
+                <Pressable
+                  onPress={handleSend}
+                  disabled={sendDisabled}
+                  accessibilityRole="button"
+                  accessibilityLabel="Send reply"
+                  android_ripple={
+                    sendDisabled
+                      ? undefined
+                      : { color: `${theme.colors.paper}30`, borderless: false }
+                  }
+                >
+                  {({ pressed }) => (
+                    <View
+                      style={[
+                        styles.sendBtn,
+                        sendDisabled && styles.sendBtnDisabled,
+                        pressed && !sendDisabled && Platform.OS === 'ios' && { opacity: 0.88 },
+                      ]}
+                    >
+                      {replyMutation.isPending ? (
+                        <ActivityIndicator color={theme.colors.paper} />
+                      ) : (
+                        <Text style={styles.sendBtnLabel}>Send reply</Text>
+                      )}
+                    </View>
+                  )}
+                </Pressable>
+              </SafeAreaView>
+            )
+          }
+          footerInset={insets.bottom}
           style={styles.scroll}
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
@@ -222,41 +252,8 @@ export default function ReviewDetailScreen() {
               ) : null}
             </>
           )}
-        </ScrollView>
-
-        {/* Sticky Send footer — hidden when review is already replied */}
-        {!alreadyReplied && (
-          <SafeAreaView edges={['bottom']} style={styles.stickyFooter}>
-            <Pressable
-              onPress={handleSend}
-              disabled={sendDisabled}
-              accessibilityRole="button"
-              accessibilityLabel="Send reply"
-              android_ripple={
-                sendDisabled
-                  ? undefined
-                  : { color: `${theme.colors.paper}30`, borderless: false }
-              }
-            >
-              {({ pressed }) => (
-                <View
-                  style={[
-                    styles.sendBtn,
-                    sendDisabled && styles.sendBtnDisabled,
-                    pressed && !sendDisabled && Platform.OS === 'ios' && { opacity: 0.88 },
-                  ]}
-                >
-                  {replyMutation.isPending ? (
-                    <ActivityIndicator color={theme.colors.paper} />
-                  ) : (
-                    <Text style={styles.sendBtnLabel}>Send reply</Text>
-                  )}
-                </View>
-              )}
-            </Pressable>
-          </SafeAreaView>
-        )}
-      </KeyboardAvoidingView>
+        </KeyboardAwareScrollView>
+      </View>
     </SafeAreaView>
   );
 }

@@ -6,15 +6,15 @@ import { useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   FlatList,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { KeyboardAwareScrollView } from '../ui/KeyboardAwareScrollView';
 
 import { SupportChatHistory } from "./SupportChatHistory";
 import type { DisplayMessage, UseSupportChat } from "./useSupportChat";
@@ -196,8 +196,8 @@ function ThreadView({
   return (
     <KeyboardAvoidingView
       style={[styles.flex, { backgroundColor: palette.background }]}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-      keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
+      behavior="padding"
+      automaticOffset
     >
       <StatusBar chat={chat} palette={palette} />
       {queued && offerTicket ? (
@@ -415,9 +415,9 @@ function IntakeForm({
   return (
     <KeyboardAvoidingView
       style={[styles.flex, { backgroundColor: palette.background }]}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior="padding"
     >
-      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <KeyboardAwareScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         {history}
         <View style={styles.intake}>
             <Text style={[styles.introTitle, { color: palette.text }]}>{introTitle}</Text>
@@ -500,7 +500,7 @@ function IntakeForm({
               <Text style={[styles.submitText, { color: palette.onPrimary }]}>{submitting ? "Starting…" : "Start chat"}</Text>
             </Pressable>
         </View>
-      </ScrollView>
+      </KeyboardAwareScrollView>
     </KeyboardAvoidingView>
   );
 }

@@ -6,7 +6,6 @@ import {
   Animated,
   Easing,
   Keyboard,
-  KeyboardAvoidingView,
   type LayoutChangeEvent,
   Platform,
   Pressable,
@@ -15,6 +14,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { KeyboardAwareScrollView } from '../ui/KeyboardAwareScrollView';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -342,10 +342,7 @@ export function RegisterScreen({
   return (
     <SafeAreaView style={styles.root} edges={['top', 'left', 'right']}>
       {backdrop === 'kitchen' ? <KitchenBackdrop /> : null}
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.kav}
-      >
+      <View style={styles.kav}>
         {/* Top bar: back / brand · step counter · cancel */}
         <View style={styles.topBar}>
           <View style={styles.topBarSide}>
@@ -405,7 +402,22 @@ export function RegisterScreen({
           </View>
         </View>
 
-        <ScrollView
+        <KeyboardAwareScrollView
+          footer={
+            <View style={styles.ctaWrap}>
+              {step === 1 ? (
+                <Button label="Continue" onPress={handleContinue} accentColor={accent} />
+              ) : (
+                <Button
+                  label={isSubmitting ? 'Creating account…' : 'Create account'}
+                  onPress={() => handleSubmit(onSubmit)()}
+                  loading={isSubmitting}
+                  disabled={isSubmitting}
+                  accentColor={accent}
+                />
+              )}
+            </View>
+          }
           ref={scrollRef}
           style={styles.scroll}
           contentContainerStyle={styles.scrollContent}
@@ -631,23 +643,8 @@ export function RegisterScreen({
               </>
             )}
           </Animated.View>
-        </ScrollView>
-
-        {/* Sticky CTA — always visible, lifts above the keyboard on iOS. */}
-        <View style={styles.ctaWrap}>
-          {step === 1 ? (
-            <Button label="Continue" onPress={handleContinue} accentColor={accent} />
-          ) : (
-            <Button
-              label={isSubmitting ? 'Creating account…' : 'Create account'}
-              onPress={() => handleSubmit(onSubmit)()}
-              loading={isSubmitting}
-              disabled={isSubmitting}
-              accentColor={accent}
-            />
-          )}
-        </View>
-      </KeyboardAvoidingView>
+        </KeyboardAwareScrollView>
+      </View>
     </SafeAreaView>
   );
 }

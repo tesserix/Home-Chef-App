@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAwareScrollView } from '@homechef/mobile-shared/ui';
 import { Button, Screen, useAlert } from '@homechef/mobile-shared/ui';
 import { theme } from '@homechef/mobile-shared/theme';
 import { Badge, Empty, LoadingList, ScreenHeader } from '../components/kit';
@@ -28,11 +29,11 @@ export default function CancellationsScreen() {
       ) : items.length === 0 ? (
         <Empty title="Nothing to review" body="Disputes and vendor timeouts will show up here." />
       ) : (
-        <ScrollView contentContainerStyle={styles.scroll}>
+        <KeyboardAwareScrollView contentContainerStyle={styles.scroll}>
           {items.map((r) => (
             <ArbitrationCard key={r.id} req={r} />
           ))}
-        </ScrollView>
+        </KeyboardAwareScrollView>
       )}
     </Screen>
   );

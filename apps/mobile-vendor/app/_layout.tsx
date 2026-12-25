@@ -24,6 +24,7 @@ import {
 } from '@tanstack/react-query';
 import { useQuery } from '@tanstack/react-query';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { AuthProvider, ensureFreshInstallReset } from '@homechef/mobile-shared/auth';
 import { MFAGateProvider } from '@homechef/mobile-shared/mfa';
 import { api as apiClient } from '../lib/api';
@@ -686,6 +687,7 @@ function RootLayout() {
         pool={process.env.EXPO_PUBLIC_AUTH_POOL ?? 'business'}
       >
         <GestureHandlerRootView style={{ flex: 1 }}>
+<KeyboardProvider>
           <QueryClientProvider client={queryClient}>
             <ToastProvider>
               <UndoSnackbarProvider>
@@ -702,6 +704,7 @@ function RootLayout() {
               </UndoSnackbarProvider>
             </ToastProvider>
           </QueryClientProvider>
+</KeyboardProvider>
         </GestureHandlerRootView>
       </AuthProvider>
     </ErrorBoundary>

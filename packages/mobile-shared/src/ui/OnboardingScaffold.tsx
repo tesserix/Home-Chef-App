@@ -2,7 +2,6 @@ import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import {
   Animated,
   Easing,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
@@ -13,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { theme } from '../theme/tokens';
 import { Button } from './Button';
+import { KeyboardAwareScrollView } from './KeyboardAwareScrollView';
 import { useReducedMotion } from './useReducedMotion';
 
 interface OnboardingScaffoldProps {
@@ -121,15 +121,7 @@ export function OnboardingScaffold({
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'left', 'right']}>
-      {/* iOS uses 'padding' to lift the sticky CTA above the keyboard. On
-          Android, 'height' fights the padding-applying SafeAreaView above —
-          the two re-measure each other on mount and loop ("Maximum update
-          depth exceeded"). Android's window already resizes for the keyboard
-          (adjustResize), so we leave behavior undefined (passthrough). */}
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.kav}
-      >
+      <View style={styles.kav}>
         {/* Top bar */}
         <View style={styles.topBar}>
           {onBack ? (
@@ -198,7 +190,17 @@ export function OnboardingScaffold({
           </View>
         </View>
 
-        <ScrollView
+        <KeyboardAwareScrollView
+          footer={
+            <View style={styles.ctaWrap}>
+              <Button
+                label={primaryLabel}
+                onPress={onPrimary}
+                loading={primaryLoading}
+                disabled={primaryDisabled || primaryLoading}
+              />
+            </View>
+          }
           ref={scrollRef}
           style={styles.scroll}
           contentContainerStyle={styles.scrollContent}
@@ -218,18 +220,8 @@ export function OnboardingScaffold({
             </View>
           ) : null}
           <View style={styles.form}>{children}</View>
-        </ScrollView>
-
-        {/* Sticky CTA */}
-        <View style={styles.ctaWrap}>
-          <Button
-            label={primaryLabel}
-            onPress={onPrimary}
-            loading={primaryLoading}
-            disabled={primaryDisabled || primaryLoading}
-          />
-        </View>
-      </KeyboardAvoidingView>
+        </KeyboardAwareScrollView>
+      </View>
     </SafeAreaView>
   );
 }

@@ -12,7 +12,6 @@ import {
   ActivityIndicator,
   FlatList,
   Keyboard,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
@@ -21,6 +20,7 @@ import {
   View,
   findNodeHandle,
 } from "react-native";
+import { KeyboardAwareScrollView } from '@homechef/mobile-shared/ui';
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
@@ -760,10 +760,7 @@ export default function CheckoutScreen() {
   // ─── Render ───────────────────────────────────────────────────────────────
 
   return (
-    <KeyboardAvoidingView
-      className="flex-1 bg-canvas"
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-    >
+    <View className="flex-1 bg-canvas">
       {/* Header */}
       <View
         className="flex-row items-center bg-canvas border-b border-hairline px-4 pb-4 gap-3"
@@ -820,7 +817,7 @@ export default function CheckoutScreen() {
         </Pressable>
       </View>
 
-      <ScrollView
+      <KeyboardAwareScrollView
         ref={scrollRef}
         contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}
         keyboardShouldPersistTaps="handled"
@@ -2229,7 +2226,7 @@ export default function CheckoutScreen() {
             </Pressable>
           </View>
         )}
-      </ScrollView>
+      </KeyboardAwareScrollView>
 
       {/* ── Place Order button — sticky bottom, coral filled, radius 8, 52pt,
           tabular total. Distinct disabled state: reduced-opacity coral fill +
@@ -2288,6 +2285,6 @@ export default function CheckoutScreen() {
         </Pressable>
       </View>
       {dialog.element}
-    </KeyboardAvoidingView>
+    </View>
   );
 }

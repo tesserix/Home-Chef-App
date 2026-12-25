@@ -5,9 +5,9 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  ScrollView,
   ActivityIndicator,
 } from 'react-native';
+import { KeyboardAwareScrollView } from '@homechef/mobile-shared/ui';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -147,7 +147,7 @@ export default function PersonalScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-bone" edges={['bottom']}>
-      <ScrollView className="flex-1 px-6" keyboardShouldPersistTaps="handled">
+      <KeyboardAwareScrollView className="flex-1 px-6" keyboardShouldPersistTaps="handled">
         {/* Progress bar */}
         <View className="mt-4 mb-6 h-1 bg-mist rounded-full">
           <View className="h-1 bg-herb rounded-full" style={{ width: '16.67%' }} />
@@ -336,7 +336,7 @@ export default function PersonalScreen() {
             )}
           />
         </View>
-      </ScrollView>
+      </KeyboardAwareScrollView>
 
       {/* Next Button */}
       <View className="px-6 py-4 border-t border-mist">

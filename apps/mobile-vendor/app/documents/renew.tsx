@@ -4,12 +4,13 @@ import {
   Modal,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { KeyboardAwareScrollView } from '@homechef/mobile-shared/ui';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -407,7 +408,7 @@ export default function DocumentsRenewScreen() {
           onCtaPress={() => refetch()}
         />
       ) : (
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+        <KeyboardAwareScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
           <Text style={styles.helperText}>
             {onFile.length === 0
               ? 'Upload the paperwork onboarding asked for. Admins verify each file — your kitchen stays open while they review.'
@@ -530,7 +531,7 @@ export default function DocumentsRenewScreen() {
               );
             })}
           </View>
-        </ScrollView>
+        </KeyboardAwareScrollView>
       )}
 
       <Modal
@@ -539,7 +540,7 @@ export default function DocumentsRenewScreen() {
         animationType="fade"
         onRequestClose={() => setExpiryPrompt(null)}
       >
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView behavior="padding" style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>New expiry date</Text>
             <Text style={styles.modalBody}>
@@ -598,7 +599,7 @@ export default function DocumentsRenewScreen() {
               </Pressable>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </SafeAreaView>
   );

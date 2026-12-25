@@ -10,12 +10,12 @@ import {
   Modal,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { KeyboardAwareScrollView } from '@homechef/mobile-shared/ui';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Plus, X } from 'lucide-react-native';
 import { theme } from '@homechef/mobile-shared/theme';
@@ -153,7 +153,7 @@ export function ComboComposer({ menuItems, value, onChange }: Props) {
               )}
             </Pressable>
           </View>
-          <ScrollView contentContainerStyle={{ padding: theme.spacing[4] }}>
+          <KeyboardAwareScrollView contentContainerStyle={{ padding: theme.spacing[4] }}>
             {available.length === 0 ? (
               <Text style={styles.hint}>
                 No more menu items to add. Create dishes in your menu, or add a custom item above.
@@ -181,7 +181,7 @@ export function ComboComposer({ menuItems, value, onChange }: Props) {
                 </Pressable>
               ))
             )}
-          </ScrollView>
+          </KeyboardAwareScrollView>
         </SafeAreaView>
       </Modal>
     </View>

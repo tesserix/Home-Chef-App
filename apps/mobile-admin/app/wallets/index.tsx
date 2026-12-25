@@ -1,15 +1,14 @@
 import { useState } from 'react';
 import {
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { KeyboardAwareScrollView } from '@homechef/mobile-shared/ui';
 import { useLocalSearchParams } from 'expo-router';
 import { Screen, Button, useAlert } from '@homechef/mobile-shared/ui';
 import { theme } from '@homechef/mobile-shared/theme';
@@ -94,7 +93,7 @@ export default function WalletsScreen() {
       ) : q.isError || !q.data ? (
         <ErrorState message={errorMessage(q.error)} onRetry={() => q.refetch()} />
       ) : (
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+        <KeyboardAwareScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
           <Card>
             <Text style={{ fontFamily: 'Inter', fontSize: 13, color: c.ink.muted }}>Balance</Text>
             <Text style={{ fontFamily: 'Geist-Bold', fontSize: 32, color: c.ink.DEFAULT, marginTop: 2 }}>
@@ -137,11 +136,11 @@ export default function WalletsScreen() {
               ))}
             </Card>
           )}
-        </ScrollView>
+        </KeyboardAwareScrollView>
       )}
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={reset}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.backdrop}>
+        <KeyboardAvoidingView behavior="padding" style={styles.backdrop}>
           <Pressable style={StyleSheet.absoluteFill} onPress={reset} />
           <View style={styles.sheet}>
             <Text style={styles.title}>Adjust wallet</Text>

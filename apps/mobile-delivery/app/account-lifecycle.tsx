@@ -10,13 +10,13 @@
 import { useState } from 'react';
 import {
   ActivityIndicator,
-  ScrollView,
   Share,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { KeyboardAwareScrollView } from '@homechef/mobile-shared/ui';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
@@ -134,7 +134,7 @@ export default function AccountLifecycleScreen() {
         <Text className="ml-2 font-display text-2xl font-semibold text-ink">Account</Text>
       </View>
 
-      <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+      <KeyboardAwareScrollView contentContainerStyle={{ paddingBottom: 40 }}>
         {/* Right to Access */}
         <Text className="text-xs font-semibold text-ink-muted uppercase tracking-wider px-4 mb-1 mt-4">
           Your data
@@ -241,7 +241,7 @@ export default function AccountLifecycleScreen() {
             )}
           </TouchableOpacity>
         </View>
-      </ScrollView>
+      </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }

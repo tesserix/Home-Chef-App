@@ -9,12 +9,13 @@ import { useMemo, useState } from 'react';
 import {
   Modal,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { KeyboardAwareScrollView } from '@homechef/mobile-shared/ui';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Check, ChevronDown, Search, X } from 'lucide-react-native';
 import { theme } from '@homechef/mobile-shared/theme';
@@ -77,6 +78,7 @@ export function SelectField({
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
       <Modal visible={open} animationType="slide" transparent onRequestClose={close}>
+<KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <Pressable style={styles.backdrop} onPress={close} />
         <SafeAreaView edges={['bottom']} style={styles.sheet}>
           <View style={styles.sheetHead}>
@@ -98,7 +100,7 @@ export function SelectField({
             />
           </View>
 
-          <ScrollView keyboardShouldPersistTaps="handled">
+          <KeyboardAwareScrollView keyboardShouldPersistTaps="handled">
             {shown.length === 0 ? (
               <Text style={styles.empty}>No match for “{query.trim()}”.</Text>
             ) : (
@@ -123,8 +125,9 @@ export function SelectField({
                 );
               })
             )}
-          </ScrollView>
+          </KeyboardAwareScrollView>
         </SafeAreaView>
+</KeyboardAvoidingView>
       </Modal>
     </View>
   );

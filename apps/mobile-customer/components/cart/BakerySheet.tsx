@@ -7,7 +7,8 @@
 // charged. A rejection from those rules is shown as the reason the CTA is off.
 
 import { useMemo, useState } from 'react';
-import { Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Modal, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { KeyboardAwareScrollView } from '@homechef/mobile-shared/ui';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Check, Minus, Plus, X } from 'lucide-react-native';
 import { customerColors } from '@homechef/mobile-shared/theme';
@@ -103,7 +104,7 @@ export function BakerySheet({ item, visible, onClose, onConfirm }: BakerySheetPr
           </Pressable>
         </View>
 
-        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
+        <KeyboardAwareScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
           {/* Size — the price driver, so it comes first. */}
           {sizes.length > 0 ? (
             <View className="mb-5">
@@ -306,7 +307,7 @@ export function BakerySheet({ item, visible, onClose, onConfirm }: BakerySheetPr
               </Pressable>
             </View>
           </View>
-        </ScrollView>
+        </KeyboardAwareScrollView>
 
         <View className="px-4 pb-2 pt-2 border-t border-hairline">
           <Pressable
