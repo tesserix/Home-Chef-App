@@ -31,7 +31,7 @@ func TestKitchenTeamLifecycle(t *testing.T) {
 	if err := db.Exec("CREATE SCHEMA " + schema).Error; err != nil { t.Fatal(err) }
 	defer db.Exec("DROP SCHEMA " + schema + " CASCADE")
 	if err := db.Exec("SET search_path TO " + schema).Error; err != nil { t.Fatal(err) }
-	if err := db.Exec("CREATE TABLE users(id uuid primary key, email text, auth_pool text, is_active boolean default true, deleted_at timestamptz); CREATE TABLE chef_profiles(id uuid primary key, user_id uuid unique, business_name text, is_verified boolean, payout_country text, address_line1 text)").Error; err != nil { t.Fatal(err) }
+	if err := db.Exec("CREATE TABLE users(id uuid primary key, email text, auth_pool text, role text default 'customer', is_active boolean default true, deleted_at timestamptz); CREATE TABLE chef_profiles(id uuid primary key, user_id uuid unique, business_name text, is_verified boolean, payout_country text, address_line1 text)").Error; err != nil { t.Fatal(err) }
 	if err := db.AutoMigrate(&models.KitchenMember{}, &models.KitchenInvite{}, &models.KitchenEvent{}); err != nil { t.Fatal(err) }
 	old := database.DB
 	database.DB = db
@@ -143,7 +143,15 @@ func TestKitchenTeamLifecycle(t *testing.T) {
 	call(owner,"leave","","",owner,200)
 	list(owner,0)
 	list(chef,1)
+	var userRole string
+	if err := db.Raw("SELECT role FROM users WHERE id=?",chef).Scan(&userRole).Error; err!=nil || userRole!="chef" { t.Fatalf("verified successor cannot log in as chef: %s",userRole) }
 	call(chef,"leave","","",chef,409)
 	var count int64
 	if err := db.Model(&models.KitchenEvent{}).Count(&count).Error; err != nil || count != 10 { t.Fatalf("events %d: %v", count, err) }
+}
+
+func TestKitchenTeamEmailUnavailable(t *testing.T) {
+	if err := SendKitchenInvitation("cook@example.invalid","Olive","chef","dummy"); err == nil {
+		t.Fatal("an unconfigured email service must not report an invitation delivered")
+	}
 }

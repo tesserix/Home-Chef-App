@@ -349,7 +349,6 @@ function RespondForm({ requestId }: { requestId: string }) {
   const [response, setResponse] = useState('');
   const [sending, setSending] = useState(false);
   const queryClient = useQueryClient();
-  const kitchen = currentKitchen();
 
   const handleSend = async () => {
     if (!response.trim()) {
