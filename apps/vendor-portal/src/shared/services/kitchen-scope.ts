@@ -1,30 +1,23 @@
-export function kitchenPath(path: string, id: string) {
-  if (!id || !path.startsWith('/chef/') || path.split('?')[0] === '/chef/team') return path;
-  return path + (path.includes('?') ? '&' : '?') + 'kitchenId=' + encodeURIComponent(id);
+import { useAuthStore } from '@/app/store/auth-store';
+import { kitchenPath, type Kitchen } from '../../../../../packages/chef-assist/kitchen-team';
+export * from '../../../../../packages/chef-assist/kitchen-team';
+
+function key() {
+  return 'vendor.kitchen.' + useAuthStore.getState().user?.id;
 }
 
-export function canOpen(role: string, path: string) {
-  return role === 'owner' || /^\/(orders|menu|capacity)(\/|$)/.test(path);
+export function currentKitchen(): Kitchen | undefined {
+  if (typeof window === 'undefined') return;
+  const stored = sessionStorage.getItem(key());
+  if (stored) return JSON.parse(stored) as Kitchen;
 }
 
-export interface Kitchen {
-  id: string;
-  name: string;
-  role: 'owner' | 'chef';
-  primary: boolean;
-  verified: boolean;
+export function chooseKitchen(k?: Kitchen) {
+  if (k) sessionStorage.setItem(key(), JSON.stringify(k));
+  else sessionStorage.removeItem(key());
+  window.location.replace(k?.role === 'chef' && k.verified ? '/orders' : '/dashboard');
 }
 
-export interface Person {
-  id: string;
-  email: string;
-  role: Kitchen['role'];
-  self: boolean;
-  expiresAt?: string;
-}
-
-export interface Team {
-  kitchens: Kitchen[];
-  members: Person[];
-  invites: Person[];
+export function scoped(path: string) {
+  return kitchenPath(path, currentKitchen()?.id ?? '');
 }

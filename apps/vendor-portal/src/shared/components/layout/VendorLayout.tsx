@@ -1,3 +1,6 @@
+import { Navigate } from 'react-router';
+import { canOpen, currentKitchen } from '@/shared/services/kitchen-scope';
+import { KitchenTeam } from '@/shared/components/KitchenTeam';
 import { Outlet, Link, useLocation } from 'react-router';
 import {
   LayoutDashboard,
@@ -86,6 +89,8 @@ export function VendorLayout() {
   const isActive = (href: string) =>
     location.pathname === href || location.pathname.startsWith(href + '/');
 
+  const role = currentKitchen()?.role ?? 'owner';
+  if (!canOpen(role, location.pathname)) return <Navigate to="/orders" replace />;
   const displayName = user?.name || [user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.email || 'Chef';
 
   return (
@@ -106,7 +111,7 @@ export function VendorLayout() {
 
           {/* Navigation */}
           <nav className="flex-1 space-y-1 p-4">
-            {navigation.map((item) => {
+            {navigation.filter(item => canOpen(role, item.href)).map((item) => {
               const Icon = item.icon;
               return (
                 <Link
@@ -163,7 +168,7 @@ export function VendorLayout() {
                 </button>
               </div>
               <nav className="flex-1 space-y-1 p-4">
-                {navigation.map((item) => {
+                {navigation.filter(item => canOpen(role, item.href)).map((item) => {
                   const Icon = item.icon;
                   return (
                     <Link
@@ -202,6 +207,7 @@ export function VendorLayout() {
             <Menu aria-hidden="true" className="h-5 w-5" />
           </button>
 
+          <KitchenTeam />
           {/* Notifications */}
           <Link
             to="/admin-requests"

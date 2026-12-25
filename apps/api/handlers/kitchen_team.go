@@ -51,6 +51,7 @@ func (KitchenTeam) List(c *gin.Context) {
 	actor, ok := middleware.GetUserID(c)
 	if !ok { c.AbortWithStatus(401); return }
 	db := database.DB.WithContext(c.Request.Context())
+
 	choices := []kitchenChoice{}
 	err := db.Table("chef_profiles p").
 		Select("p.id, p.business_name AS name, p.is_verified AS verified, p.user_id=? AS \"primary\", CASE WHEN p.user_id=? THEN 'owner' ELSE m.role END AS role", actor, actor).
@@ -100,6 +101,13 @@ func (h KitchenTeam) Change(c *gin.Context) {
 		return
 	}
 	db := database.DB.WithContext(c.Request.Context())
+
+	if req.Action == "start" {
+		profile, err := getOrCreateChefProfile(actor)
+		if err != nil { c.AbortWithStatus(503); return }
+		c.JSON(200, gin.H{"kitchenId":profile.ID})
+		return
+	}
 	var name, code string
 	err := db.Transaction(func(tx *gorm.DB) error {
 		if req.Action=="accept" {
