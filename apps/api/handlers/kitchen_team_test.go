@@ -9,6 +9,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/homechef/api/middleware"
 	"github.com/homechef/api/database"
 	"github.com/homechef/api/models"
 	"gorm.io/driver/postgres"
@@ -65,9 +66,36 @@ func TestKitchenTeamLifecycle(t *testing.T) {
 	call(chef,"accept","owner",code,chef,200)
 	call(chef,"accept","",code,chef,403)
 	call(chef,"invite","owner","",other,403)
+	engine := gin.New()
+	engine.Use(func(c *gin.Context) {
+		c.Set("userID", chef)
+		c.Set(middleware.CtxAuthPool, models.PoolBusiness)
+	})
+	check := func(c *gin.Context) {
+		actor, _ := middleware.GetUserID(c)
+		key, _ := middleware.KitchenUserID(c)
+		if actor != chef || key != owner { t.Fatal("actor and kitchen must stay distinct") }
+		c.Status(204)
+	}
+	engine.GET("/api/v1/chef/orders", middleware.KitchenScope(), middleware.RequireChef(), check)
+	engine.GET("/api/v1/chef/payout", middleware.KitchenScope(), middleware.RequireChef(), check)
+	request := func(route string, id uuid.UUID, expected int) {
+		t.Helper()
+		w := httptest.NewRecorder()
+		engine.ServeHTTP(w, httptest.NewRequest("GET", "/api/v1/chef/"+route+"?kitchenId="+id.String(), nil))
+		if w.Code != expected { t.Fatalf("%s: got %d, want %d", route, w.Code, expected) }
+	}
+	request("orders", kitchen, 204)
+	request("orders", uuid.New(), 403)
+	request("payout", kitchen, 403)
+	db.Exec("UPDATE chef_profiles SET is_verified=false")
+	request("orders", kitchen, 403)
+	db.Exec("UPDATE chef_profiles SET is_verified=true")
 	call(owner,"role","owner","",chef,200)
+	request("payout", kitchen, 204)
 	call(chef,"remove","","",other,404)
 	call(chef,"leave","","",chef,200)
+	request("orders", kitchen, 403)
 	call(chef,"invite","chef","",other,403)
 	call(owner,"invite","chef","",chef,200)
 	if err := db.Exec("UPDATE kitchen_invites SET expires_at=now()-interval '1 day'").Error; err != nil { t.Fatal(err) }
