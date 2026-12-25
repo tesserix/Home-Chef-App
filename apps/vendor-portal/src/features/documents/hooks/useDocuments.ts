@@ -42,8 +42,9 @@ export interface ExpiringDocument {
  * `expiry_date > now()`. So this is the "renew before it lapses" warning, not a
  * complete compliance picture; the full list above is what shows a lapsed doc.
  */
-export function useExpiringDocuments(withinDays = 30) {
+export function useExpiringDocuments(withinDays = 30, enabled = true) {
   return useQuery<ExpiringDocument[]>({
+    enabled,
     queryKey: ['chef', 'documents', 'expiring', withinDays],
     queryFn: () =>
       apiClient
@@ -78,6 +79,7 @@ export function useReplaceDocument() {
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['chef', 'documents'] });
+      void qc.invalidateQueries({ queryKey: ['vendor-review'] });
     },
   });
 }
@@ -115,6 +117,7 @@ export function useAddDocument() {
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['chef', 'documents'] });
+      void qc.invalidateQueries({ queryKey: ['vendor-review'] });
     },
   });
 }
@@ -122,6 +125,9 @@ export function useAddDocument() {
 /** Human label for a document type code. */
 export function documentLabel(type: string): string {
   const map: Record<string, string> = {
+    id_proof: 'ID proof',
+    address_proof: 'Address proof',
+    food_safety_cert: 'Food business registration',
     fssai_license: 'FSSAI licence',
     pan_card: 'PAN card',
     aadhaar: 'Aadhaar',

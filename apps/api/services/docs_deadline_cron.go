@@ -84,15 +84,9 @@ func ChefDocsComplete(db *gorm.DB, chefID uuid.UUID) bool {
 	if !ok {
 		return false
 	}
-	required := RequiredChefDocTypes(country)
-	var n int64
-	err := db.Model(&models.ChefDocument{}).
-		Where("chef_id = ? AND type IN ?", chefID, required).
-		Where("status <> ?", models.DocStatusRejected).
-		Where("expiry_date IS NULL OR expiry_date >= ?", time.Now().UTC().Truncate(24*time.Hour)).
-		Distinct("type").
-		Count(&n).Error
-	return err == nil && n >= int64(len(required))
+	var docs []models.ChefDocument
+	err := db.Select("type", "status", "expiry_date").Where("chef_id = ?", chefID).Find(&docs).Error
+	return err == nil && len(MissingChefDocs(country, docs)) == 0
 }
 
 func sweepDocsDeadlines(db *gorm.DB, now time.Time) (warned, withdrawn int) {

@@ -24,17 +24,27 @@ import { FssaiOfferCard } from '@/features/fssai/components/FssaiOfferCard';
 // lapse could be warned on their phone but had no way to see or replace
 // anything from the web — and a lapsed licence stops them trading.
 
-export function DocumentsPage() {
-  const { data: docs = [], isLoading } = useDocuments();
-  const { data: expiring = [] } = useExpiringDocuments();
+export function DocumentsPage({ reviewCountry }: { reviewCountry?: string } = {}) {
+  const { data: docs = [], isLoading, isError, refetch } = useDocuments();
+  const { data: expiring = [] } = useExpiringDocuments(30, !reviewCountry);
+  if (isError) {
+    return <p role="alert">Unable to load documents. <Button onClick={() => void refetch()}>Retry</Button></p>;
+  }
+  const required = reviewCountry === 'AU' || reviewCountry === 'NZ' ? [
+    { type: 'id_proof', why: 'Passport or driver’s licence.' },
+    { type: 'address_proof', why: 'Proof of your kitchen address.' },
+    { type: 'food_safety_cert', why: 'Food business registration from your local council.' },
+  ] : EXPECTED_DOCS;
 
   // Anything rejected or expiring is what the chef actually has to act on, so
   // it leads. The rest is reference.
   const expiringIds = new Set(expiring.map((e) => e.id));
-  const needsAction = docs.filter((d) => d.status === 'rejected' || expiringIds.has(d.id));
+  const today = new Date().toISOString().slice(0, 10);
+  const needsAction = docs.filter((d) => d.status === 'rejected' || expiringIds.has(d.id) ||
+    (d.expiryDate && d.expiryDate.slice(0, 10) < today));
   const rest = docs.filter((d) => !needsAction.includes(d));
   // What onboarding wanted but never got.
-  const missing = EXPECTED_DOCS.filter((e) => !docs.some((d) => d.type === e.type));
+  const missing = required.filter((e) => !docs.some((d) => d.type === e.type));
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -61,9 +71,7 @@ export function DocumentsPage() {
               {/* A chef with no FSSAI licence cannot upload one. This is the
                   screen where they find that out. The card hides itself once a
                   licence is on file. */}
-              <div className="mt-3">
-                <FssaiOfferCard />
-              </div>
+              {!reviewCountry && <div className="mt-3"><FssaiOfferCard /></div>}
             </section>
           )}
           {needsAction.length > 0 && (
@@ -105,7 +113,7 @@ function MissingDocumentCard({ type, why }: { type: string; why: string }) {
   const add = useAddDocument();
   const fileRef = useRef<HTMLInputElement>(null);
   const [expiry, setExpiry] = useState('');
-  const carriesExpiry = type === 'fssai_license';
+  const carriesExpiry = type === 'fssai_license' || type === 'food_safety_cert';
 
   function onPick(file?: File | null) {
     if (!file) return;
@@ -148,7 +156,7 @@ function MissingDocumentCard({ type, why }: { type: string; why: string }) {
           type="file"
           accept="image/*,application/pdf"
           className="hidden"
-          onChange={(e) => onPick(e.target.files?.[0])}
+          onChange={(e) => { onPick(e.target.files?.[0]); e.target.value = ''; }}
         />
         <Button size="sm" disabled={add.isPending} onClick={() => fileRef.current?.click()}>
           <Upload className="mr-1 h-4 w-4" aria-hidden="true" />
@@ -237,7 +245,7 @@ function DocumentCard({ doc, daysLeft }: { doc: ChefDocument; daysLeft?: number 
           type="file"
           accept="image/*,application/pdf"
           className="hidden"
-          onChange={(e) => onPick(e.target.files?.[0])}
+          onChange={(e) => { onPick(e.target.files?.[0]); e.target.value = ''; }}
         />
         <Button
           size="sm"

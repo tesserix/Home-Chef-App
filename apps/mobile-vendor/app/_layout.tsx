@@ -1,4 +1,5 @@
 import { KitchenTeam } from '../components/KitchenTeam';
+import { canOpenReviewPath } from '../lib/review-access';
 import { useKitchen } from '../store/kitchen';
 import { canOpen } from '../lib/kitchen-scope';
 import '../global.css';
@@ -574,7 +575,7 @@ function AppNavigator() {
     if (!expectedPath) return;
     const target = normalize(expectedPath);
     const here = normalize(pathname || '');
-    const matched = target === '/orders' ? canOpen('chef', here) : underReview ? here === '/' : target === '/'
+    const matched = target === '/orders' ? canOpen('chef', here) : underReview ? canOpenReviewPath(here, !!onboardingStatus?.data.profile && (!kitchen || kitchen.primary)) : target === '/'
       ? !here.startsWith('/login') &&
         !here.startsWith('/personal-info') &&
         !here.startsWith('/pending')
@@ -594,6 +595,8 @@ function AppNavigator() {
     pathname,
     expectedPath,
     underReview,
+    kitchen,
+    onboardingStatus?.data.profile,
     authKey,
     upgradeRequired,
     minVersion,

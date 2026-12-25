@@ -621,6 +621,7 @@ func SetupRouter() *gin.Engine {
 		{
 			chefOnboarding.POST("/onboarding/assist", handlers.OnboardingAssist("chef"))
 			chefOnboarding.GET("/onboarding/status", uploadHandler.GetOnboardingStatus)
+			chefOnboarding.PUT("/onboarding/profile", uploadHandler.UpdateReviewProfile)
 			chefOnboarding.POST("/onboarding/remind", middleware.RateLimitByUser(0.1, 3), handlers.RemindKitchenReview)
 			chefOnboarding.POST("/onboarding", uploadHandler.Onboarding)
 			chefOnboarding.POST("/documents", uploadHandler.UploadDocument)
