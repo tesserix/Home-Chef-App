@@ -16,3 +16,11 @@ jobs:
         if: always()
       - run: bash infra/aws/production/kitchen-release/prepare.sh
         if: always()
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
+      - working-directory: apps/api
+        run: |
+          go test ./...
+          go vet ./...
