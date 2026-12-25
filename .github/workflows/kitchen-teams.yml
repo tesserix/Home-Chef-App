@@ -30,7 +30,7 @@ jobs:
           KITCHEN_TEST_DSN: postgres://postgres@127.0.0.1:5432/kitchen?sslmode=disable
         run: |
           go test -race ./middleware ./handlers ./routes -run KitchenTeam -count=1
-          go test ./models ./database ./middleware ./handlers ./routes
+          go test -race ./models ./database ./middleware ./handlers ./routes
   clients:
     runs-on: ubuntu-latest
     permissions:

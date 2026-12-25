@@ -100,6 +100,32 @@ func TestKitchenTeamLifecycle(t *testing.T) {
 	call(owner,"invite","chef","",chef,200)
 	if err := db.Exec("UPDATE kitchen_invites SET expires_at=now()-interval '1 day'").Error; err != nil { t.Fatal(err) }
 	call(chef,"accept","",code,chef,403)
+	var pending models.KitchenInvite
+	if err := db.First(&pending).Error; err != nil { t.Fatal(err) }
+	expired := code
+	call(owner,"resend","","",pending.ID,200)
+	call(chef,"accept","",expired,chef,403)
+	call(owner,"revoke","","",pending.ID,200)
+	call(chef,"accept","",code,chef,403)
+	call(owner,"invite","owner","",chef,200)
+	call(chef,"accept","",code,chef,200)
+	list := func(user uuid.UUID, members int) {
+		t.Helper()
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Request = httptest.NewRequest("GET","/api/v1/chef/team?teamId="+kitchen.String(),nil)
+		c.Set("userID",user)
+		h.List(c)
+		var result struct { Members []teamPerson; Kitchens []kitchenChoice }
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(),&result) != nil || len(result.Members) != members { t.Fatalf("team list %d %s",w.Code,w.Body.String()) }
+		if members == 0 && len(result.Kitchens) != 0 { t.Fatal("foreign kitchen visible") }
+	}
+	list(other,0)
+	list(owner,2)
+	call(owner,"leave","","",owner,200)
+	list(owner,0)
+	list(chef,1)
+	call(chef,"leave","","",chef,409)
 	var count int64
-	if err := db.Model(&models.KitchenEvent{}).Count(&count).Error; err != nil || count != 5 { t.Fatalf("events %d: %v", count, err) }
+	if err := db.Model(&models.KitchenEvent{}).Count(&count).Error; err != nil || count != 10 { t.Fatalf("events %d: %v", count, err) }
 }
