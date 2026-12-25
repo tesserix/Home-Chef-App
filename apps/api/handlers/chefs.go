@@ -1457,7 +1457,9 @@ func (h *ChefHandler) GetChefOrders(c *gin.Context) {
 		responses[i].DeliveryFailureReported = underReview[order.ID]
 		responses[i].OffersSelfDelivery = offersSelfDelivery
 		responses[i].RiderDispatchAvailable = riderDispatchAvailable
-		if c.GetString("kitchenRole") != "chef" { responses[i].ChefPayout = payouts[order.ID] }
+		if c.GetString("kitchenRole") != "chef" {
+			responses[i].ChefPayout = payouts[order.ID]
+		}
 	}
 
 	// Mobile (`useVendorPendingOrders`, `useVendorOrderHistory`) consumes the
@@ -2226,7 +2228,9 @@ func (h *ChefHandler) GetOrderDetail(c *gin.Context) {
 	resp := orderPhotos(c, order.ToChefResponse(), order)
 	// What the chef is paid for it (D-21) — the persisted row once delivered,
 	// the same formula estimated from the live order before that.
-	if c.GetString("kitchenRole") != "chef" { resp.ChefPayout = services.ChefPayoutFor(database.DB, &order) }
+	if c.GetString("kitchenRole") != "chef" {
+		resp.ChefPayout = services.ChefPayoutFor(database.DB, &order)
+	}
 
 	// Enrich items with isVeg from the live MenuItem and surfacespecialInstructions
 	for i, item := range order.Items {

@@ -26,7 +26,7 @@ type KitchenTeam struct {
 func SendKitchenInvitation(email, name, role, code string) error {
 	label := "chef (orders and menu)"
 	if role == "owner" { label = "co-owner (full business access, including payouts)" }
-	return services.GetEmailService().Send(email, "Join a kitchen on Fe3dr", fmt.Sprintf(
+	return services.GetEmailService().SendRequired(email, "Join a kitchen on Fe3dr", fmt.Sprintf(
 		"<p>You have been invited to <strong>%s</strong> as a %s.</p><p>Sign in to the vendor app or <a href=\"%s\">vendor portal</a> with this email address. Open Team &amp; Access and enter this code within 48 hours.</p><p><strong>%s</strong></p><p>Keep this code private. If you did not expect an invitation, ignore this email.</p>",
 		html.EscapeString(name), label, html.EscapeString(vendorPortalBaseURL()), code))
 }
@@ -120,7 +120,7 @@ func (h KitchenTeam) Change(c *gin.Context) {
 		}
 		// Serialize all changes, including concurrent owner departures and invitation redemption.
 		var p models.ChefProfile
-		if err := tx.Select("id","user_id","business_name").Clauses(clause.Locking{Strength:"UPDATE"}).Where("id=?", req.KitchenID).Take(&p).Error; err != nil {
+		if err := tx.Select("id","user_id","business_name","is_verified").Clauses(clause.Locking{Strength:"UPDATE"}).Where("id=?", req.KitchenID).Take(&p).Error; err != nil {
 			if errors.Is(err,gorm.ErrRecordNotFound) { return teamDenied }
 			return err
 		}
@@ -189,7 +189,7 @@ func (h KitchenTeam) Change(c *gin.Context) {
 		c.JSON(503,gin.H{"error":"Team update unavailable. Refresh before retrying."})
 		return
 	}
-	if code!="" && h.Send(req.Email,name,req.Role,code)!=nil {
+	if code!="" && (h.Send==nil || h.Send(req.Email,name,req.Role,code)!=nil) {
 		c.JSON(502,gin.H{"error":"Invitation saved but email delivery failed. Use Resend."})
 		return
 	}
@@ -200,13 +200,21 @@ func changeKitchenMember(tx *gorm.DB,p models.ChefProfile,req teamCommand) error
 	if req.Target==p.UserID {
 		if req.Action=="role" && req.Role=="owner" { return nil }
 		var next models.KitchenMember
-		err := tx.Table("kitchen_members m").Select("m.*").Joins("JOIN users u ON u.id=m.user_id AND u.is_active AND u.deleted_at IS NULL").
+		err := tx.Table("kitchen_members m").Select("m.*").Joins("JOIN users u ON u.id=m.user_id AND u.auth_pool='business' AND u.is_active AND u.deleted_at IS NULL").
 			Where("m.kitchen_id=? AND m.role='owner' AND NOT EXISTS (SELECT 1 FROM chef_profiles WHERE user_id=m.user_id)",p.ID).
 			Order("m.created_at,m.user_id").Take(&next).Error
 		if errors.Is(err,gorm.ErrRecordNotFound) { return teamError{409,"First add an active co-owner without another primary kitchen."} }
 		if err != nil { return err }
 		if err := tx.Delete(&next).Error; err != nil { return err }
 		if err := tx.Table("chef_profiles").Where("id=?",p.ID).Update("user_id",next.UserID).Error; err != nil { return err }
+		if p.IsVerified {
+			// The successor must also pass the default (no kitchen selection) login gate.
+			result := tx.Table("users").
+				Where("id=? AND auth_pool=? AND role IN ? AND is_active AND deleted_at IS NULL",next.UserID,models.PoolBusiness,[]models.UserRole{models.RoleChef,models.RoleCustomer}).
+				Update("role",models.RoleChef)
+			if result.Error != nil { return result.Error }
+			if result.RowsAffected != 1 { return teamError{409,"Choose an active business owner before leaving."} }
+		}
 		if req.Action=="role" {
 			if err := tx.Create(&models.KitchenMember{KitchenID:p.ID,UserID:req.Target,Role:"chef"}).Error; err != nil { return err }
 		}

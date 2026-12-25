@@ -3,7 +3,7 @@ on:
   push:
     branches: [feat/kitchen-teams]
   pull_request:
-    paths: ['apps/api/**kitchen_team*', '.github/workflows/kitchen-teams.yml']
+    paths: ['apps/api/**/kitchen_team*.go', 'apps/api/middleware/rbac.go', 'apps/api/routes/routes.go', 'packages/chef-assist/kitchen-team.ts', 'apps/**/KitchenTeam.tsx', '.github/workflows/kitchen-teams.yml']
 permissions:
   contents: read
 jobs:
@@ -21,16 +21,22 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: apps/api/go.mod
           cache-dependency-path: apps/api/go.sum
+      - name: Check formatting of kitchen team sources
+        run: |
+          gofmt -w apps/api/{handlers,middleware,models}/kitchen_team*.go
+          git diff --no-color -- apps/api/{handlers,middleware,models}/kitchen_team*.go
+          git diff --quiet || echo "::warning::Kitchen team sources need gofmt"
       - working-directory: apps/api
         env:
           KITCHEN_TEST_DSN: postgres://postgres@127.0.0.1:5432/kitchen?sslmode=disable
         run: |
           go test -race ./middleware ./handlers ./routes -run KitchenTeam -count=1
           go test -race ./models ./database ./middleware ./handlers ./routes
+          go test -race ./services -run 'Email|Mailer' -count=1
   clients:
     runs-on: ubuntu-latest
     permissions:
@@ -40,17 +46,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: .node-version
           registry-url: https://npm.pkg.github.com
           scope: '@tesserix'
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
       - run: pnpm install --filter @homechef/vendor-portal... --filter @homechef/mobile-vendor... --frozen-lockfile
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-      - run: pnpm --dir apps/vendor-portal exec vitest run kitchen-scope
-      - run: pnpm --dir apps/mobile-vendor exec jest --ci --runInBand kitchen-scope
       - run: pnpm --dir apps/vendor-portal exec tsc --noEmit
       - run: pnpm --dir apps/mobile-vendor exec tsc --noEmit
       - run: pnpm --dir apps/vendor-portal exec vitest run
