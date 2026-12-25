@@ -1,3 +1,4 @@
+import { canOpen, currentKitchen } from '@/shared/services/kitchen-scope';
 import { Link, useLocation } from 'react-router';
 import {
   LayoutDashboard,
@@ -27,7 +28,7 @@ export function VendorBottomNav() {
       className="fixed bottom-0 left-0 right-0 z-50 border-t border-mist bg-bone safe-bottom md:hidden"
     >
       <div className="flex items-center">
-        {bottomNavItems.map((item) => {
+        {bottomNavItems.filter(item => canOpen(currentKitchen()?.role ?? 'owner', item.href)).map((item) => {
           const Icon = item.icon;
           const isActive =
             location.pathname === item.href ||

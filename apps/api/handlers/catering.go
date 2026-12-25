@@ -636,7 +636,7 @@ func cateringChefUserID(chefID uuid.UUID) uuid.UUID {
 // DeclineQuote rejects a single pending quote without accepting another.
 // POST /catering/quotes/:id/decline
 func (h *CateringHandler) DeclineQuote(c *gin.Context) {
-	userID, ok := middleware.KitchenUserID(c)
+	userID, ok := middleware.GetUserID(c)
 	if !ok {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Authentication required"})
 		return
@@ -674,7 +674,7 @@ func (h *CateringHandler) DeclineQuote(c *gin.Context) {
 // CancelRequest cancels a catering request that hasn't been paid/confirmed yet.
 // POST /catering/requests/:id/cancel
 func (h *CateringHandler) CancelRequest(c *gin.Context) {
-	userID, ok := middleware.KitchenUserID(c)
+	userID, ok := middleware.GetUserID(c)
 	if !ok {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Authentication required"})
 		return
@@ -718,7 +718,7 @@ func (h *CateringHandler) CancelRequest(c *gin.Context) {
 // customer can pay the advance that confirms the booking (#55).
 // POST /catering/requests/:id/deposit
 func (h *CateringHandler) CreateDeposit(c *gin.Context) {
-	userID, ok := middleware.KitchenUserID(c)
+	userID, ok := middleware.GetUserID(c)
 	if !ok {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Authentication required"})
 		return
@@ -798,7 +798,7 @@ func (h *CateringHandler) CreateDeposit(c *gin.Context) {
 // VerifyDeposit confirms a captured deposit payment and moves the booking to
 // confirmed. POST /catering/requests/:id/deposit/verify
 func (h *CateringHandler) VerifyDeposit(c *gin.Context) {
-	userID, ok := middleware.KitchenUserID(c)
+	userID, ok := middleware.GetUserID(c)
 	if !ok {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Authentication required"})
 		return

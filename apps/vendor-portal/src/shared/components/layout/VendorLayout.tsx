@@ -75,7 +75,8 @@ export function VendorLayout() {
   const isMobile = useIsMobile('lg');
   const isOnline = useOnlineStatus();
 
-  const { unreadCount, lastNotification } = useNotificationsWS();
+  const kitchen = currentKitchen();
+  const { unreadCount, lastNotification } = useNotificationsWS(!kitchen || kitchen.primary);
 
   // Show toast when a new real-time notification arrives
   useEffect(() => {
@@ -89,7 +90,7 @@ export function VendorLayout() {
   const isActive = (href: string) =>
     location.pathname === href || location.pathname.startsWith(href + '/');
 
-  const role = currentKitchen()?.role ?? 'owner';
+  const role = kitchen?.role ?? 'owner';
   if (!canOpen(role, location.pathname)) return <Navigate to="/orders" replace />;
   const displayName = user?.name || [user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.email || 'Chef';
 
@@ -209,14 +210,14 @@ export function VendorLayout() {
 
           <KitchenTeam />
           {/* Notifications */}
-          <Link
+          {role === 'owner' && <Link
             to="/admin-requests"
             aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
             className="relative ml-auto rounded-lg p-2 transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             <Bell aria-hidden="true" className="h-5 w-5 text-muted-foreground" />
             {unreadCount > 0 && <span aria-hidden="true" className="notification-dot" />}
-          </Link>
+          </Link>}
 
           {/* Account — top right, where every other product puts it. */}
           <div className="ml-2">

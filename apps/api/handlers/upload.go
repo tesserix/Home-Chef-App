@@ -87,6 +87,7 @@ func getOrCreateChefProfile(userID uuid.UUID) (*models.ChefProfile, error) {
 // POST /chef/documents — multipart/form-data with fields: file, type
 func (h *UploadHandler) UploadDocument(c *gin.Context) {
 	userID, _ := middleware.KitchenUserID(c)
+	actorID, _ := middleware.GetUserID(c)
 
 	chef, err := getOrCreateChefProfile(userID)
 	if err != nil {
@@ -238,7 +239,7 @@ func (h *UploadHandler) UploadDocument(c *gin.Context) {
 			Status:        models.ApprovalPending,
 			Priority:      "normal",
 			ChefID:        &chef.ID,
-			SubmittedByID: userID,
+			SubmittedByID: actorID,
 			EntityType:    "chef_document",
 			EntityID:      doc.ID,
 			Title:         fmt.Sprintf("Document Verification: %s", string(docType)),
@@ -1171,7 +1172,7 @@ func (h *UploadHandler) seedDefaultCategoriesTx(tx *gorm.DB, chefID uuid.UUID) e
 // GetDocuments returns the chef's uploaded documents
 // GET /chef/documents
 func (h *UploadHandler) GetDocuments(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {
@@ -1216,7 +1217,7 @@ func (h *UploadHandler) GetDocuments(c *gin.Context) {
 // so the mobile app is notified pro-actively instead of checking on every
 // app open.
 func (h *UploadHandler) GetExpiringDocuments(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 
 	withinDays := 30
 	if wd := c.Query("withinDays"); wd != "" {
@@ -1359,7 +1360,8 @@ type DayHoursReq struct {
 //
 // POST /chef/documents/:id/replace — multipart: file, optional expiryDate
 func (h *UploadHandler) ReplaceDocument(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
+	actorID, _ := middleware.GetUserID(c)
 	docID := c.Param("id")
 
 	chef, err := getOrCreateChefProfile(userID)
@@ -1492,7 +1494,7 @@ func (h *UploadHandler) ReplaceDocument(c *gin.Context) {
 		Status:        models.ApprovalPending,
 		Priority:      "normal",
 		ChefID:        &chef.ID,
-		SubmittedByID: userID,
+		SubmittedByID: actorID,
 		EntityType:    "chef_document",
 		EntityID:      doc.ID,
 		Title:         fmt.Sprintf("Document Re-Verification: %s", string(doc.Type)),

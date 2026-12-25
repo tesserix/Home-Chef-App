@@ -323,6 +323,8 @@ function AppNavigator() {
       // pipeline into a real-time order feed across every order type (#435).
       const notifSub = Notifications.addNotificationReceivedListener(
         async (notification) => {
+          const active = useKitchen.getState().selected;
+          if (active && !active.primary) return;
           const current = await Notifications.getBadgeCountAsync();
           await Notifications.setBadgeCountAsync(current + 1);
           const type = String(

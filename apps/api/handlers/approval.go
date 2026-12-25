@@ -883,6 +883,7 @@ func (h *ApprovalHandler) GetChefApprovalRequests(c *gin.Context) {
 // PUT /chef/admin-requests/:id/respond — accessible to chefs
 func (h *ApprovalHandler) RespondToApprovalRequest(c *gin.Context) {
 	userID, _ := middleware.KitchenUserID(c)
+	actorID, _ := middleware.GetUserID(c)
 	requestID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request ID"})
@@ -921,7 +922,7 @@ func (h *ApprovalHandler) RespondToApprovalRequest(c *gin.Context) {
 		ApprovalID:  approval.ID,
 		FromStatus:  oldStatus,
 		ToStatus:    string(models.ApprovalPending),
-		ChangedByID: userID,
+		ChangedByID: actorID,
 		Notes:       req.Response,
 	}
 	database.DB.Create(&history)

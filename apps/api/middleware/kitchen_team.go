@@ -21,7 +21,7 @@ func kitchenAllowed(role, route string) bool {
 	}
 	path := strings.TrimPrefix(route, "/api/v1/chef/")
 	switch path {
-	case "onboarding/status", "orders", "orders/:orderId", "orders/:orderId/status", "orders/:orderId/photos",
+	case "team/activity", "onboarding/status", "orders", "orders/:orderId", "orders/:orderId/status", "orders/:orderId/photos",
 		"capacity-settings", "daily-menu", "daily-menu/:date", "weekly-menu", "menu":
 		return true
 	}
@@ -65,7 +65,8 @@ func KitchenScope() gin.HandlerFunc {
 			return
 		}
 		path := c.FullPath()
-		if err != nil || !kitchenAllowed(row.Role, path) {
+		summary := row.Role == "chef" && path == "/api/v1/chef/profile" && c.Request.Method == http.MethodGet
+		if err != nil || (!summary && !kitchenAllowed(row.Role, path)) {
 			c.AbortWithStatusJSON(403, gin.H{"error":"Kitchen access unavailable. Check Team & Access."})
 			return
 		}
@@ -82,6 +83,7 @@ func KitchenScope() gin.HandlerFunc {
 			}
 			c.Set("kitchenProfileUser", row.UserID)
 		}
+		c.Set("selectedKitchenID", id.String())
 		c.Set("kitchenRole", row.Role)
 		c.Next()
 	}

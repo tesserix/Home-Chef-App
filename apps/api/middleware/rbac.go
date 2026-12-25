@@ -304,7 +304,6 @@ func RequireAdmin() gin.HandlerFunc {
 
 // RequireChef is a shorthand for RequireRole(RoleChef)
 func RequireChef() gin.HandlerFunc {
-
 	return func(c *gin.Context) {
 		if c.GetString("kitchenRole") != "" {
 			RequireVerifiedKitchen()(c)

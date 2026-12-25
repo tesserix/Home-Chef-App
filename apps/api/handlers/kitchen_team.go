@@ -226,3 +226,19 @@ func changeKitchenMember(tx *gorm.DB,p models.ChefProfile,req teamCommand) error
 	}
 	return nil
 }
+
+// Activity counts only orders visible in the selected kitchen's current mode.
+func (KitchenTeam) Activity(c *gin.Context) {
+	id, err := uuid.Parse(c.GetString("selectedKitchenID"))
+	if err != nil {
+		c.AbortWithStatus(400)
+		return
+	}
+	var pending int64
+	if err := chefVisibleOrders(id).WithContext(c.Request.Context()).
+		Where("status = ?", models.OrderStatusPending).Count(&pending).Error; err != nil {
+		c.AbortWithStatus(503)
+		return
+	}
+	c.JSON(200, gin.H{"pending": pending, "role": c.GetString("kitchenRole")})
+}

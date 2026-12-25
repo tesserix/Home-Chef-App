@@ -675,6 +675,7 @@ func SetupRouter() *gin.Engine {
 		chefDashboard := v1.Group("/chef")
 		chefDashboard.Use(bffAuth(bffKey, bffWindow), middleware.KitchenScope(), middleware.RequireChef())
 		{
+			chefDashboard.GET("/team/activity", team.Activity)
 			chefDashboard.GET("/dashboard", chefHandler.GetChefDashboard)
 			// FSSAI filing request (#1005): the chef asks us to obtain their
 			// registration — draft, documents, then payment, then the tracker.

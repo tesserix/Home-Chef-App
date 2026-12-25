@@ -61,3 +61,6 @@ export function teamError(error: unknown) {
 
 export const permissions = 'Chefs manage orders, menus and stock. Co-owners have full kitchen access, including payouts and team changes.';
 export const teamPath = '/chef/team';
+
+export type Activity = {pending: number; role: Kitchen['role']};
+export const activityPath = '/chef/team/activity';

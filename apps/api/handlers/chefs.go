@@ -754,6 +754,16 @@ func (h *ChefHandler) GetChefProfile(c *gin.Context) {
 		return
 	}
 
+	if c.GetString("kitchenRole") == "chef" {
+		resp := chef.ToResponse()
+		c.JSON(http.StatusOK, gin.H{
+			"id": chef.ID, "businessName": chef.BusinessName,
+			"country": resp.Country, "currency": resp.Currency,
+			"vertical": resp.Vertical, "sellsBakery": resp.SellsBakery,
+		})
+		return
+	}
+
 	// Load schedules and convert to operatingHours map
 	var schedules []models.ChefSchedule
 	database.DB.Where("chef_id = ?", chef.ID).Find(&schedules)

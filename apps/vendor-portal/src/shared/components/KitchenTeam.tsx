@@ -1,8 +1,8 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '../services/api-client';
 import {
-  activeKitchen, chooseKitchen, currentKitchen, permissions, personActions,
+  activeKitchen, activityPath, type Activity, chooseKitchen, currentKitchen, permissions, personActions,
   roleLabel, teamError, teamPath, type Kitchen, type Team, type TeamAction,
 } from '../services/kitchen-scope';
 
@@ -19,6 +19,18 @@ export function KitchenTeam() {
   const [role, setRole] = useState<Kitchen['role']>('chef');
   const selected = currentKitchen();
   const id = selected?.id ?? '';
+  const activity = useQuery({
+    queryKey: ['kitchen-activity', id],
+    enabled: Boolean(selected?.verified),
+    queryFn: () => apiClient.get<Activity>(activityPath),
+    retry: false,
+    refetchInterval: 20_000,
+  });
+  useEffect(() => {
+    if (!selected) return;
+    if ((activity.error as {httpStatus?:number} | null)?.httpStatus === 403) chooseKitchen();
+    else if (activity.data && activity.data.role !== selected.role) chooseKitchen({...selected, role:activity.data.role});
+  }, [activity.data, activity.error, selected]);
   const { data, isError, isFetching, refetch } = useQuery({
     queryKey: ['kitchen-team', id],
     enabled: open,
@@ -60,6 +72,7 @@ export function KitchenTeam() {
     <button type="button" className="max-w-[48vw] truncate rounded-lg px-3 py-2 text-sm font-medium text-primary hover:bg-secondary"
       onClick={() => { setOpen(true); dialog.current?.showModal(); }}>
       Team &amp; Access{selected && ' · ' + selected.name + ' · ' + roleLabel(selected)}
+      {activity.data?.pending ? ' · '+activity.data.pending+' pending' : ''}
     </button>
     <dialog ref={dialog} aria-label="Team and access" onClose={() => { setOpen(false); setCode(''); setNotice(''); }}
       className="m-auto max-h-[88vh] w-[min(94vw,34rem)] overflow-y-auto rounded-2xl bg-card p-6 text-foreground shadow-xl backdrop:bg-black/40">

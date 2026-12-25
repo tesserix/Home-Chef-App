@@ -425,7 +425,7 @@ func (h *MessagingHandler) uploadAttachment(c *gin.Context, role string) {
 	if svc == nil {
 		return
 	}
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	orderID, err := orderIDFromParam(c)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid order id"})

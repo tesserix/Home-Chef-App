@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -7,7 +7,7 @@ import { api } from '../lib/api';
 import { useKitchen } from '../store/kitchen';
 import { useAuthStore } from '../store/auth-store';
 import {
-  activeKitchen, permissions, personActions, roleLabel, teamError, teamPath,
+  activeKitchen, activityPath, type Activity, permissions, personActions, roleLabel, teamError, teamPath,
   type Kitchen, type Team, type TeamAction,
 } from '../lib/kitchen-scope';
 
@@ -21,6 +21,25 @@ export function KitchenTeam() {
   const [code,setCode] = useState('');
   const [role,setRole] = useState<Kitchen['role']>('chef');
   const [notice,setNotice] = useState('');
+  const activity = useQuery({
+    queryKey: ['kitchen-activity', id],
+    enabled: Boolean(selected?.verified),
+    queryFn: async () => (await api.get<Activity>(activityPath)).data,
+    retry: false,
+    refetchInterval: 20_000,
+  });
+  useEffect(() => {
+    if (!selected) return;
+    const status = (activity.error as {response?:{status:number}} | null)?.response?.status;
+    if (status === 403) {
+      client.clear();
+      useKitchen.setState({selected:undefined});
+      router.replace('/(tabs)');
+    } else if (activity.data && selected.role !== activity.data.role) {
+      useKitchen.setState({selected:{...selected, role:activity.data.role}});
+      void client.resetQueries();
+    }
+  }, [activity.data, activity.error, selected, client]);
   const {data,isFetching,isError,refetch} = useQuery({
     queryKey: ['kitchen-team',id],
     enabled: open,
@@ -82,7 +101,7 @@ export function KitchenTeam() {
   return <>
     <SafeAreaView edges={['top']} style={styles.bar}>
       <Pressable accessibilityRole="button" style={styles.button} onPress={() => setOpen(true)}>
-        <Text numberOfLines={1} style={styles.label}>Team &amp; Access{selected ? ' · '+selected.name+' · '+roleLabel(selected) : '  ›'}</Text>
+        <Text numberOfLines={1} style={styles.label}>Team &amp; Access{selected ? ' · '+selected.name+' · '+roleLabel(selected) : '  ›'}{activity.data?.pending ? ' · '+activity.data.pending+' pending' : ''}</Text>
       </Pressable>
     </SafeAreaView>
     <Modal animationType="slide" visible={open} onRequestClose={close} presentationStyle="pageSheet">

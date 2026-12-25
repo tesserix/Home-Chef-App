@@ -13,7 +13,7 @@ it('keeps invitations owner-only and offers a separate personal kitchen to a che
   const host = document.body.appendChild(document.createElement('div'));
   const root = createRoot(host);
   const query = new QueryClient({defaultOptions:{queries:{retry:false}}});
-  const kitchen = {id:'olive', name:'Olive', role:'chef', primary:false, verified:true};
+  const kitchen = {id:'olive', name:'Olive', role:'chef', primary:false, verified:false};
   sessionStorage.setItem('vendor.kitchen.undefined', JSON.stringify(kitchen));
   vi.mocked(apiClient.get).mockResolvedValue({kitchens:[kitchen], members:[], invites:[]});
   try {

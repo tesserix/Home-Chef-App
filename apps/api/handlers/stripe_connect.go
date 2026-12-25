@@ -249,7 +249,7 @@ func deliveryPortalBaseURL() string {
 //
 // POST /delivery/stripe/connect
 func (h *StripeConnectHandler) CreateDriverStripeAccount(c *gin.Context) {
-	userID, _ := middleware.KitchenUserID(c)
+	userID, _ := middleware.GetUserID(c)
 
 	var req struct {
 		Country string `json:"country"`
@@ -329,7 +329,7 @@ func (h *StripeConnectHandler) CreateDriverStripeAccount(c *gin.Context) {
 // GetDriverStripeStatus — driver counterpart of GetStripeConnectStatus.
 // GET /delivery/stripe/status
 func (h *StripeConnectHandler) GetDriverStripeStatus(c *gin.Context) {
-	userID, _ := middleware.KitchenUserID(c)
+	userID, _ := middleware.GetUserID(c)
 
 	var driver models.DeliveryPartner
 	if err := database.DB.Where("user_id = ?", userID).First(&driver).Error; err != nil {
@@ -396,7 +396,7 @@ func (h *StripeConnectHandler) GetDriverStripeStatus(c *gin.Context) {
 // RefreshDriverOnboardingLink — driver counterpart of chef version.
 // POST /delivery/stripe/onboarding-link
 func (h *StripeConnectHandler) RefreshDriverOnboardingLink(c *gin.Context) {
-	userID, _ := middleware.KitchenUserID(c)
+	userID, _ := middleware.GetUserID(c)
 
 	var driver models.DeliveryPartner
 	if err := database.DB.Where("user_id = ?", userID).First(&driver).Error; err != nil {
