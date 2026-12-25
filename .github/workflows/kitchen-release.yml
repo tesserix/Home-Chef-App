@@ -1,13 +1,30 @@
 name: Kitchen release checks
 on:
+  workflow_dispatch:
+    inputs:
+      release:
+        type: choice
+        options: [publish, activate]
+        required: true
   push:
     branches: [feat/kitchen-teams]
   pull_request:
     paths: ['infra/aws/production/kitchen-release/**', '.github/workflows/kitchen-release.yml']
+concurrency:
+  group: vendor-review-${{ github.ref }}
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
   contracts:
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: kitchen
+        ports: ['127.0.0.1:5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 12
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -21,6 +38,61 @@ jobs:
           go-version-file: apps/api/go.mod
           cache-dependency-path: apps/api/go.sum
       - working-directory: apps/api
+        env:
+          KITCHEN_TEST_DSN: postgres://postgres@127.0.0.1:5432/kitchen?sslmode=disable
         run: |
           go test ./...
           go vet ./...
+  portal:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+          registry-url: https://npm.pkg.github.com
+          scope: '@tesserix'
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - run: pnpm install --filter @homechef/vendor-portal... --frozen-lockfile
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - run: |
+          pnpm --dir apps/vendor-portal exec vitest run
+          pnpm --dir apps/vendor-portal run build
+          grep -rlF '/chef/team' apps/vendor-portal/dist/assets | head
+          grep -rqF '/chef/team' apps/vendor-portal/dist/assets
+      - uses: actions/upload-artifact@v4
+        if: inputs.release == 'activate'
+        with:
+          name: kitchen-vendor
+          path: apps/vendor-portal/dist
+          retention-days: 1
+  release:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: [contracts, portal]
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: bash infra/aws/production/kitchen-release/prepare.sh
+      - uses: actions/download-artifact@v4
+        if: inputs.release == 'activate'
+        with:
+          name: kitchen-vendor
+          path: ${{ runner.temp }}/vendor
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
+        with:
+          role-to-assume: arn:aws:iam::838547582458:role/fe3dr-vendor-release-ci
+          aws-region: ap-south-1
+          allowed-account-ids: '838547582458'
+      - uses: aws-actions/amazon-ecr-login@v2
+        if: inputs.release == 'publish'
+      - run: bash infra/aws/production/kitchen-release/publish.sh
+        if: inputs.release == 'publish'
+      - run: bash infra/aws/production/kitchen-release/deploy.sh
+        if: inputs.release == 'activate'
