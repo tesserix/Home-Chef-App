@@ -259,7 +259,7 @@ export default function PendingScreen() {
             </View>
 
             {review && (
-              <View style={styles.infoBlock}>
+              <View style={styles.reminderBlock}>
                 <Text style={styles.body}>{hindi
                   ? 'टीम को आवेदन के 8, 12, 18 और 28 घंटे बाद याद दिलाया जाता है।'
                   : 'We remind the team automatically at 8, 12, 18 and 28 hours. You can follow up once at each stage.'}</Text>
@@ -586,6 +586,10 @@ const styles = StyleSheet.create({
     paddingVertical: theme.spacing[3],
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: theme.colors.mist.DEFAULT,
+  },
+  // Stacked, not the key/value row: a row pushes the button off-screen.
+  reminderBlock: {
+    paddingTop: theme.spacing[4],
   },
   infoKey: {
     fontFamily: 'Inter',
