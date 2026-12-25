@@ -31,7 +31,7 @@ func TestKitchenTeamLifecycle(t *testing.T) {
 	if err := db.Exec("CREATE SCHEMA " + schema).Error; err != nil { t.Fatal(err) }
 	defer db.Exec("DROP SCHEMA " + schema + " CASCADE")
 	if err := db.Exec("SET search_path TO " + schema).Error; err != nil { t.Fatal(err) }
-	if err := db.Exec("CREATE TABLE users(id uuid primary key, email text, auth_pool text, is_active boolean default true, deleted_at timestamptz); CREATE TABLE chef_profiles(id uuid primary key, user_id uuid unique, business_name text, is_verified boolean)").Error; err != nil { t.Fatal(err) }
+	if err := db.Exec("CREATE TABLE users(id uuid primary key, email text, auth_pool text, is_active boolean default true, deleted_at timestamptz); CREATE TABLE chef_profiles(id uuid primary key, user_id uuid unique, business_name text, is_verified boolean, payout_country text, address_line1 text)").Error; err != nil { t.Fatal(err) }
 	if err := db.AutoMigrate(&models.KitchenMember{}, &models.KitchenInvite{}, &models.KitchenEvent{}); err != nil { t.Fatal(err) }
 	old := database.DB
 	database.DB = db
@@ -40,7 +40,7 @@ func TestKitchenTeamLifecycle(t *testing.T) {
 	for id, email := range map[uuid.UUID]string{owner:"owner@example.org", chef:"chef@example.org", other:"other@example.org"} {
 		if err := db.Exec("INSERT INTO users(id,email,auth_pool) VALUES (?,?,'business')", id, email).Error; err != nil { t.Fatal(err) }
 	}
-	if err := db.Exec("INSERT INTO chef_profiles VALUES (?,?,'Olive',true)", kitchen, owner).Error; err != nil { t.Fatal(err) }
+	if err := db.Exec("INSERT INTO chef_profiles VALUES (?,?,'Olive',true,'AU','Private')", kitchen, owner).Error; err != nil { t.Fatal(err) }
 	var code string
 	h := KitchenTeam{Send: func(email, name, role, secret string) error {
 		if email != "chef@example.org" || name != "Olive" { t.Fatal("wrong recipient or kitchen") }
@@ -77,6 +77,8 @@ func TestKitchenTeamLifecycle(t *testing.T) {
 		if actor != chef || key != owner { t.Fatal("actor and kitchen must stay distinct") }
 		c.Status(204)
 	}
+	engine.GET("/api/v1/chef/profile", middleware.KitchenScope(), middleware.RequireChef(), (&ChefHandler{}).GetChefProfile)
+	engine.PUT("/api/v1/chef/profile", middleware.KitchenScope(), middleware.RequireChef(), check)
 	engine.GET("/api/v1/chef/orders", middleware.KitchenScope(), middleware.RequireChef(), check)
 	engine.GET("/api/v1/chef/payout", middleware.KitchenScope(), middleware.RequireChef(), check)
 	request := func(route string, id uuid.UUID, expected int) {
@@ -85,6 +87,15 @@ func TestKitchenTeamLifecycle(t *testing.T) {
 		engine.ServeHTTP(w, httptest.NewRequest("GET", "/api/v1/chef/"+route+"?kitchenId="+id.String(), nil))
 		if w.Code != expected { t.Fatalf("%s: got %d, want %d", route, w.Code, expected) }
 	}
+	profile := httptest.NewRecorder()
+	engine.ServeHTTP(profile, httptest.NewRequest("GET","/api/v1/chef/profile?kitchenId="+kitchen.String(),nil))
+	var summary map[string]any
+	if profile.Code!=200 || json.Unmarshal(profile.Body.Bytes(),&summary)!=nil || summary["businessName"]!="Olive" || summary["country"]!="AU" || summary["userId"]!=nil || summary["addressLine1"]!=nil {
+		t.Fatalf("unsafe or unusable chef summary: %s",profile.Body.String())
+	}
+	write := httptest.NewRecorder()
+	engine.ServeHTTP(write, httptest.NewRequest("PUT","/api/v1/chef/profile?kitchenId="+kitchen.String(),nil))
+	if write.Code!=403 { t.Fatalf("chef changed profile: %d",write.Code) }
 	request("orders", kitchen, 204)
 	request("orders", uuid.New(), 403)
 	request("payout", kitchen, 403)
