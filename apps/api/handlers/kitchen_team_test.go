@@ -1,0 +1,77 @@
+package handlers
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/http/httptest"
+	"os"
+	"testing"
+
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+	"github.com/homechef/api/database"
+	"github.com/homechef/api/models"
+	"gorm.io/driver/postgres"
+	"gorm.io/gorm"
+)
+
+func TestKitchenTeamLifecycle(t *testing.T) {
+	dsn := os.Getenv("KITCHEN_TEST_DSN")
+	if dsn == "" {
+		t.Skip("requires isolated PostgreSQL")
+	}
+	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
+	if err != nil { t.Fatal(err) }
+	sqlDB, err := db.DB()
+	if err != nil { t.Fatal(err) }
+	defer sqlDB.Close()
+	sqlDB.SetMaxOpenConns(1)
+	schema := "team_" + uuid.New().String()[:8]
+	if err := db.Exec("CREATE SCHEMA " + schema).Error; err != nil { t.Fatal(err) }
+	defer db.Exec("DROP SCHEMA " + schema + " CASCADE")
+	if err := db.Exec("SET search_path TO " + schema).Error; err != nil { t.Fatal(err) }
+	if err := db.Exec("CREATE TABLE users(id uuid primary key, email text, auth_pool text, is_active boolean default true, deleted_at timestamptz); CREATE TABLE chef_profiles(id uuid primary key, user_id uuid unique, business_name text, is_verified boolean)").Error; err != nil { t.Fatal(err) }
+	if err := db.AutoMigrate(&models.KitchenMember{}, &models.KitchenInvite{}, &models.KitchenEvent{}); err != nil { t.Fatal(err) }
+	old := database.DB
+	database.DB = db
+	defer func() { database.DB = old }()
+	owner, chef, other, kitchen := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	for id, email := range map[uuid.UUID]string{owner:"owner@example.org", chef:"chef@example.org", other:"other@example.org"} {
+		if err := db.Exec("INSERT INTO users(id,email,auth_pool) VALUES (?,?,'business')", id, email).Error; err != nil { t.Fatal(err) }
+	}
+	if err := db.Exec("INSERT INTO chef_profiles VALUES (?,?,'Olive',true)", kitchen, owner).Error; err != nil { t.Fatal(err) }
+	var code string
+	h := KitchenTeam{Send: func(email, name, role, secret string) error {
+		if email != "chef@example.org" || name != "Olive" { t.Fatal("wrong recipient or kitchen") }
+		code = secret
+		return nil
+	}}
+	call := func(actor uuid.UUID, action, role, token string, target uuid.UUID, want int) {
+		t.Helper()
+		payload, _ := json.Marshal(gin.H{"action":action, "kitchenId":kitchen, "email":"Chef@example.org", "role":role, "code":token, "target":target})
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Request = httptest.NewRequest("POST", "/api/v1/chef/team", bytes.NewReader(payload))
+		c.Set("userID", actor)
+		h.Change(c)
+		if w.Code != want { t.Fatalf("%s: expected %d, got %d %s", action, want, w.Code, w.Body.String()) }
+	}
+	call(owner,"leave","","",owner,409)
+	call(other,"invite","owner","",chef,403)
+	call(owner,"invite","admin","",chef,400)
+	call(owner,"invite","chef","",chef,200)
+	if code == "" { t.Fatal("missing invitation") }
+	call(other,"accept","",code,chef,403)
+	call(chef,"accept","owner",code,chef,200)
+	call(chef,"accept","",code,chef,403)
+	call(chef,"invite","owner","",other,403)
+	call(owner,"role","owner","",chef,200)
+	call(chef,"remove","","",other,404)
+	call(chef,"leave","","",chef,200)
+	call(chef,"invite","chef","",other,403)
+	call(owner,"invite","chef","",chef,200)
+	if err := db.Exec("UPDATE kitchen_invites SET expires_at=now()-interval '1 day'").Error; err != nil { t.Fatal(err) }
+	call(chef,"accept","",code,chef,403)
+	var count int64
+	if err := db.Model(&models.KitchenEvent{}).Count(&count).Error; err != nil || count != 5 { t.Fatalf("events %d: %v", count, err) }
+}
