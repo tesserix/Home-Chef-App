@@ -1,0 +1,31 @@
+name: Chef agent checks
+on:
+  pull_request:
+    paths: ['apps/chef-agent/**', '.github/workflows/chef-agent.yml']
+  workflow_dispatch: {}
+permissions:
+  contents: read
+  packages: read
+jobs:
+  chef:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Authenticate to the company base image registry
+        run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          TOKEN: ${{ github.token }}
+      - name: Check image codecs in the runtime container
+        run: |
+          docker build -t chef apps/chef-agent
+          docker run --rm --entrypoint /opt/adk-venv/bin/python chef -c \
+            'from PIL import features; assert all(features.check(k) for k in ("jpg","webp","zlib"))'
+      - name: Check lockfile and run chef tests against the company ADK
+        run: |
+          docker build --target build -t chef-build apps/chef-agent
+          docker run --rm -v "$PWD/apps/chef-agent:/app:ro" chef-build sh -ec '
+            uv sync --locked --inexact --no-install-package tesserix-adk
+            /opt/adk-venv/bin/python -m pytest -q -p no:cacheprovider'
