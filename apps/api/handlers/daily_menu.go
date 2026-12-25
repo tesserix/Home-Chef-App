@@ -98,7 +98,7 @@ func loadDailyMenus(chefID uuid.UUID, from, to time.Time, publishedOnly bool) []
 // PutWeeklyMenu — but a date may hold multiple dishes per slot.
 // PUT /chef/daily-menu/:date
 func (h *ChefHandler) PutDailyMenu(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Chef not found"})
@@ -221,7 +221,7 @@ func (h *ChefHandler) PutDailyMenu(c *gin.Context) {
 // GetMyDailyMenu returns the authed chef's per-date menus (incl. drafts) in range.
 // GET /chef/daily-menu?from=YYYY-MM-DD&to=YYYY-MM-DD
 func (h *ChefHandler) GetMyDailyMenu(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Chef not found"})

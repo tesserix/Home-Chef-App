@@ -249,7 +249,7 @@ func (h *MealSubscriptionHandler) Subscribe(c *gin.Context) {
 		c.JSON(http.StatusGone, gin.H{"error": "Meal subscriptions aren't available"})
 		return
 	}
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	var req mealSubSelection
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -334,7 +334,7 @@ func (h *MealSubscriptionHandler) Subscribe(c *gin.Context) {
 // GetMySubscriptions lists the customer's meal subscriptions.
 // GET /meal-subscriptions
 func (h *MealSubscriptionHandler) GetMySubscriptions(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	var subs []models.MealSubscription
 	database.DB.Where("customer_id = ?", userID).Order("created_at DESC").Find(&subs)
 	c.JSON(http.StatusOK, gin.H{"data": subs, "count": len(subs)})
@@ -343,7 +343,7 @@ func (h *MealSubscriptionHandler) GetMySubscriptions(c *gin.Context) {
 // GetFulfillments returns a subscription's per-day fulfillment history + adherence.
 // GET /meal-subscriptions/:id/fulfillments
 func (h *MealSubscriptionHandler) GetFulfillments(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	sub, ok := h.ownedSub(c, userID)
 	if !ok {
 		return
@@ -369,7 +369,7 @@ func (h *MealSubscriptionHandler) Resume(c *gin.Context) {
 // Skip records a skipped delivery date (credited to the next cycle).
 // POST /meal-subscriptions/:id/skip  { "date": "YYYY-MM-DD" }
 func (h *MealSubscriptionHandler) Skip(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	sub, ok := h.ownedSub(c, userID)
 	if !ok {
 		return
@@ -414,7 +414,7 @@ func (h *MealSubscriptionHandler) Skip(c *gin.Context) {
 // Cancel terminates the subscription and fires the win-back offer (#278).
 // POST /meal-subscriptions/:id/cancel
 func (h *MealSubscriptionHandler) Cancel(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	sub, ok := h.ownedSub(c, userID)
 	if !ok {
 		return
@@ -447,7 +447,7 @@ func (h *MealSubscriptionHandler) Cancel(c *gin.Context) {
 // ── helpers ─────────────────────────────────────────────────────────────────
 
 func (h *MealSubscriptionHandler) transition(c *gin.Context, allowed func(string) bool, to, subject, eventType string) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	sub, ok := h.ownedSub(c, userID)
 	if !ok {
 		return
@@ -483,7 +483,7 @@ func (h *MealSubscriptionHandler) ownedSub(c *gin.Context, userID uuid.UUID) (mo
 }
 
 func (h *MealSubscriptionHandler) chefIDFor(c *gin.Context) (uuid.UUID, bool) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	var chef models.ChefProfile
 	if err := database.DB.Select("id").Where("user_id = ?", userID).First(&chef).Error; err != nil {
 		return uuid.Nil, false

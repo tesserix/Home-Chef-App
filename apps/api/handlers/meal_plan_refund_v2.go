@@ -128,7 +128,7 @@ func (h *MealPlanHandler) ChefRefundDecision(c *gin.Context) {
 	}
 
 	// Authorize: the day's plan must belong to the authenticated chef.
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {
 		c.JSON(http.StatusForbidden, gin.H{"error": "Chef profile not found"})

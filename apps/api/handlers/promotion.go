@@ -23,7 +23,7 @@ func NewPromotionHandler() *PromotionHandler {
 // GetFeaturedAdPricing returns the featured ad price for the chef's country.
 // GET /chef/promotion/pricing
 func (h *PromotionHandler) GetFeaturedAdPricing(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 
 	// Resolve country from chef's city/zone
 	countryCode := resolveChefCountry(userID)
@@ -50,7 +50,7 @@ func (h *PromotionHandler) GetFeaturedAdPricing(c *gin.Context) {
 // PurchaseFeaturedAd creates the gateway order for the featured ad and activates on payment.
 // POST /chef/promotion/purchase
 func (h *PromotionHandler) PurchaseFeaturedAd(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {
@@ -145,7 +145,7 @@ func (h *PromotionHandler) PurchaseFeaturedAd(c *gin.Context) {
 // ConfirmFeaturedAd confirms payment and activates the featured ad.
 // POST /chef/promotion/confirm
 func (h *PromotionHandler) ConfirmFeaturedAd(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 
 	var req struct {
 		PromotionID string `json:"promotionId" binding:"required"`
@@ -221,7 +221,7 @@ func (h *PromotionHandler) ConfirmFeaturedAd(c *gin.Context) {
 // GetMyPromotions returns the chef's promotion history.
 // GET /chef/promotion/history
 func (h *PromotionHandler) GetMyPromotions(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {

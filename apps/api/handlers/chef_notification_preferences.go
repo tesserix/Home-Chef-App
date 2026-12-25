@@ -32,7 +32,7 @@ var hhmmRegex = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
 // if no row has been written yet.
 // GET /chef/notification-preferences
 func (h *ChefNotificationPreferencesHandler) GetPreferences(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 
 	chef, err := loadChefForUser(userID)
 	if err != nil {
@@ -60,7 +60,7 @@ func (h *ChefNotificationPreferencesHandler) GetPreferences(c *gin.Context) {
 // immediately, not on next app launch.
 // PUT /chef/notification-preferences
 func (h *ChefNotificationPreferencesHandler) UpdatePreferences(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 
 	chef, err := loadChefForUser(userID)
 	if err != nil {

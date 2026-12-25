@@ -222,7 +222,7 @@ func (h *CancellationHandler) RequestCancellation(c *gin.Context) {
 
 // ConfirmCancellation — POST /chef/cancel-requests/:id/confirm (vendor).
 func (h *CancellationHandler) ConfirmCancellation(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Chef profile not found"})
@@ -274,7 +274,7 @@ func (h *CancellationHandler) ConfirmCancellation(c *gin.Context) {
 
 // ListChefCancellationRequests — GET /chef/cancel-requests?status= (vendor queue).
 func (h *CancellationHandler) ListChefCancellationRequests(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Chef profile not found"})

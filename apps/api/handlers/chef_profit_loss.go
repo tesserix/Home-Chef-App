@@ -37,7 +37,7 @@ type plCategoryLine struct {
 
 // GetChefProfitLoss returns earnings vs expenses for a period.
 func (h *ChefHandler) GetChefProfitLoss(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {

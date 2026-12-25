@@ -60,7 +60,7 @@ type cancelRequest struct {
 // payload so retries from the mobile client don't double-refund.
 // POST /chef/orders/:orderId/cancel
 func (h *ChefOrderCancelHandler) CancelOrder(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	orderID := c.Param("orderId")
 
 	chef, err := loadChefForUser(userID)
@@ -375,7 +375,7 @@ func splitCancelRefundAcrossRails(order *models.Order, amountPaise int) (cardPai
 // order totals atomically. The remaining items continue prep.
 // POST /chef/orders/:orderId/items/:itemId/cancel
 func (h *ChefOrderCancelHandler) CancelOrderItem(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	orderID := c.Param("orderId")
 	itemID := c.Param("itemId")
 
@@ -567,7 +567,7 @@ func (h *ChefOrderCancelHandler) CancelOrderItem(c *gin.Context) {
 //
 // POST /chef/orders/:orderId/refund   { amount: number, reason: string }
 func (h *ChefOrderCancelHandler) RefundOrder(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	orderID := c.Param("orderId")
 
 	chef, err := loadChefForUser(userID)
@@ -773,7 +773,7 @@ func (h *ChefOrderCancelHandler) RefundOrder(c *gin.Context) {
 // chef's own order (separate auth path from the customer-side endpoint).
 // GET /chef/orders/:orderId/invoice.pdf
 func (h *ChefOrderCancelHandler) GetOrderInvoicePDF(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	orderID := c.Param("orderId")
 
 	chef, err := loadChefForUser(userID)

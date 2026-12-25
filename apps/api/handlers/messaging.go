@@ -193,7 +193,7 @@ func (h *MessagingHandler) ChefSendMessage(c *gin.Context) {
 	if svc == nil {
 		return
 	}
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	orderID, err := orderIDFromParam(c)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid order id"})
@@ -225,7 +225,7 @@ func (h *MessagingHandler) ChefListMessages(c *gin.Context) {
 	if svc == nil {
 		return
 	}
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	orderID, err := orderIDFromParam(c)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid order id"})

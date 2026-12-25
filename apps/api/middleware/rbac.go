@@ -304,7 +304,12 @@ func RequireAdmin() gin.HandlerFunc {
 
 // RequireChef is a shorthand for RequireRole(RoleChef)
 func RequireChef() gin.HandlerFunc {
+
 	return func(c *gin.Context) {
+		if c.GetString("kitchenRole") != "" {
+			RequireVerifiedKitchen()(c)
+			return
+		}
 		role, ok := GetUserRole(c)
 		if !ok || role != models.RoleChef {
 			RequireRole(models.RoleAdmin)(c)
@@ -317,7 +322,7 @@ func RequireChef() gin.HandlerFunc {
 // A business identity and a role are issued before the admin decision.
 func RequireVerifiedKitchen() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		id, ok := GetUserID(c)
+		id, ok := KitchenUserID(c)
 		if !ok {
 			c.AbortWithStatus(http.StatusUnauthorized)
 			return

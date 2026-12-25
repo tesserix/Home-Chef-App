@@ -23,7 +23,7 @@ func NewSubscriptionHandler() *SubscriptionHandler {
 
 // GetSubscription returns the current subscription for the authenticated user
 func (h *SubscriptionHandler) GetSubscription(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	subType := resolveSubscriberType(c)
 
 	var sub models.Subscription
@@ -63,7 +63,7 @@ func (h *SubscriptionHandler) GetSubscription(c *gin.Context) {
 
 // GetAvailablePlans returns the available subscription plans
 func (h *SubscriptionHandler) GetAvailablePlans(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	subType := resolveSubscriberType(c)
 	countryCode := resolveCountryCode(userID, subType)
 
@@ -119,7 +119,7 @@ func (h *SubscriptionHandler) GetAvailablePlans(c *gin.Context) {
 
 // ChoosePlan creates or updates a subscription with the chosen plan
 func (h *SubscriptionHandler) ChoosePlan(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	subType := resolveSubscriberType(c)
 
 	var req struct {
@@ -230,7 +230,7 @@ func (h *SubscriptionHandler) ChoosePlan(c *gin.Context) {
 
 // CancelSubscription cancels the user's subscription
 func (h *SubscriptionHandler) CancelSubscription(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	subType := resolveSubscriberType(c)
 
 	var req struct {
@@ -279,7 +279,7 @@ func (h *SubscriptionHandler) CancelSubscription(c *gin.Context) {
 
 // ChangePlan changes the billing interval of an active subscription
 func (h *SubscriptionHandler) ChangePlan(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	subType := resolveSubscriberType(c)
 
 	var req struct {
@@ -363,7 +363,7 @@ func (h *SubscriptionHandler) ChangePlan(c *gin.Context) {
 // flow through the existing earnings-threshold invoice cycle — premium is just a
 // higher plan amount + a tier flag, so no new payment surface is introduced.
 func (h *SubscriptionHandler) ChangeTier(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	subType := resolveSubscriberType(c)
 
 	var req struct {
@@ -423,7 +423,7 @@ func (h *SubscriptionHandler) ChangeTier(c *gin.Context) {
 
 // GetInvoices returns paginated invoices for the user's subscription
 func (h *SubscriptionHandler) GetInvoices(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	subType := resolveSubscriberType(c)
 
 	var sub models.Subscription
@@ -473,7 +473,7 @@ func (h *SubscriptionHandler) GetInvoices(c *gin.Context) {
 
 // GetEarningsSummary returns earnings summary for the current billing cycle
 func (h *SubscriptionHandler) GetEarningsSummary(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	subType := resolveSubscriberType(c)
 
 	var sub models.Subscription

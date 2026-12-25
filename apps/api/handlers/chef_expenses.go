@@ -107,7 +107,7 @@ func (r *expenseRequest) parseAndValidate(cal services.FiscalCalendar) (time.Tim
 
 // CreateExpense records one expense for the calling chef.
 func (h *ChefExpensesHandler) CreateExpense(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	chef, err := loadChefForUser(userID)
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Chef profile not found"})
@@ -155,7 +155,7 @@ func (h *ChefExpensesHandler) CreateExpense(c *gin.Context) {
 // ListExpenses returns the chef's expenses, newest first, with optional
 // date-range and category filters.
 func (h *ChefExpensesHandler) ListExpenses(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	chef, err := loadChefForUser(userID)
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Chef profile not found"})
@@ -271,7 +271,7 @@ func buildExpenseResponses(c *gin.Context, expenses []models.ChefExpense) []expe
 }
 
 func (h *ChefExpensesHandler) UploadExpenseReceipt(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	chef, err := loadChefForUser(userID)
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Chef profile not found"})
@@ -316,7 +316,7 @@ func (h *ChefExpensesHandler) UploadExpenseReceipt(c *gin.Context) {
 
 // UpdateExpense edits one of the chef's own expenses.
 func (h *ChefExpensesHandler) UpdateExpense(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	chef, err := loadChefForUser(userID)
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Chef profile not found"})
@@ -374,7 +374,7 @@ func (h *ChefExpensesHandler) UpdateExpense(c *gin.Context) {
 
 // DeleteExpense removes one of the chef's own expenses.
 func (h *ChefExpensesHandler) DeleteExpense(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	chef, err := loadChefForUser(userID)
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Chef profile not found"})
@@ -404,7 +404,7 @@ func (h *ChefExpensesHandler) DeleteExpense(c *gin.Context) {
 // GetExpenseSummary aggregates one financial year's expenses by category and
 // by month — the analytics view. ?year=FY-start (defaults to current FY).
 func (h *ChefExpensesHandler) GetExpenseSummary(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	chef, err := loadChefForUser(userID)
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Chef profile not found"})

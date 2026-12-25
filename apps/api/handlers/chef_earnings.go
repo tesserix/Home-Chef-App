@@ -125,7 +125,7 @@ type breakdownRates struct {
 // GetEarningsBreakdown returns a period-scoped earnings breakdown.
 // GET /chef/earnings/breakdown?period=week|month|cycle
 func (h *ChefEarningsHandler) GetEarningsBreakdown(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {

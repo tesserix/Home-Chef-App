@@ -611,8 +611,13 @@ func SetupRouter() *gin.Engine {
 		// getOrCreateChefProfile (document/image uploads, onboarding), so a
 		// customer-pool user must not reach them. RoleChef can't be required
 		// (granted only at approval); the business pool is the signup identity.
+		team := handlers.KitchenTeam{Send: handlers.SendKitchenInvitation}
+		teams := v1.Group("/chef/team", bffAuth(bffKey, bffWindow), middleware.RequirePool(models.PoolBusiness))
+		teams.GET("", team.List)
+		teams.POST("", middleware.RateLimitByUser(0.2, 8), team.Change)
+
 		chefOnboarding := v1.Group("/chef")
-		chefOnboarding.Use(bffAuth(bffKey, bffWindow), middleware.RequirePool(models.PoolBusiness))
+		chefOnboarding.Use(bffAuth(bffKey, bffWindow), middleware.RequirePool(models.PoolBusiness), middleware.KitchenScope())
 		{
 			chefOnboarding.POST("/onboarding/assist", handlers.OnboardingAssist("chef"))
 			chefOnboarding.GET("/onboarding/status", uploadHandler.GetOnboardingStatus)
@@ -642,7 +647,7 @@ func SetupRouter() *gin.Engine {
 		// would otherwise self-provision a chef profile via getOrCreateChefProfile)
 		// without breaking pre-approval onboarding. (#468 LOW: /chef/menu gate.)
 		chefMenu := v1.Group("/chef/menu")
-		chefMenu.Use(bffAuth(bffKey, bffWindow), middleware.RequirePool(models.PoolBusiness), middleware.RequireVerifiedKitchen())
+		chefMenu.Use(bffAuth(bffKey, bffWindow), middleware.RequirePool(models.PoolBusiness), middleware.KitchenScope(), middleware.RequireVerifiedKitchen())
 		{
 			chefMenu.GET("", menuHandler.GetChefMenuItems)
 			chefMenu.GET("/price-guide", menuHandler.PriceGuide)
@@ -668,7 +673,7 @@ func SetupRouter() *gin.Engine {
 
 		// Chef dashboard routes (chef only)
 		chefDashboard := v1.Group("/chef")
-		chefDashboard.Use(bffAuth(bffKey, bffWindow), middleware.RequireChef())
+		chefDashboard.Use(bffAuth(bffKey, bffWindow), middleware.KitchenScope(), middleware.RequireChef())
 		{
 			chefDashboard.GET("/dashboard", chefHandler.GetChefDashboard)
 			// FSSAI filing request (#1005): the chef asks us to obtain their
@@ -982,7 +987,7 @@ func SetupRouter() *gin.Engine {
 
 		// ChefBook authoring (chef only).
 		chefBookAuthor := v1.Group("/chef/chefbook/articles")
-		chefBookAuthor.Use(bffAuth(bffKey, bffWindow), middleware.RequireChef())
+		chefBookAuthor.Use(bffAuth(bffKey, bffWindow), middleware.KitchenScope(), middleware.RequireChef())
 		{
 			chefBookAuthor.GET("", chefBookHandler.ListMine)
 			chefBookAuthor.POST("", chefBookHandler.CreateArticle)
@@ -1008,7 +1013,7 @@ func SetupRouter() *gin.Engine {
 
 		// Chef catering (chef only)
 		chefCatering := v1.Group("/chef/catering")
-		chefCatering.Use(bffAuth(bffKey, bffWindow), middleware.RequireChef())
+		chefCatering.Use(bffAuth(bffKey, bffWindow), middleware.KitchenScope(), middleware.RequireChef())
 		{
 			chefCatering.GET("/requests", cateringHandler.GetAvailableRequests)
 			chefCatering.POST("/requests/:id/quote", cateringHandler.SubmitQuote)
@@ -1065,7 +1070,7 @@ func SetupRouter() *gin.Engine {
 
 		// Tiffin meal plans — chef side (#195). Scoped to the authed chef.
 		chefMealPlans := v1.Group("/chef/meal-plans")
-		chefMealPlans.Use(bffAuth(bffKey, bffWindow), middleware.RequireChef())
+		chefMealPlans.Use(bffAuth(bffKey, bffWindow), middleware.KitchenScope(), middleware.RequireChef())
 		{
 			chefMealPlans.GET("", mealPlanHandler.GetChefMealPlanRequests)
 			// One plan in ANY status + its settlement breakdown. The list is
@@ -1078,7 +1083,7 @@ func SetupRouter() *gin.Engine {
 		// Day-level chef actions — own static-prefix group so :dayId doesn't collide with the
 		// /chef/meal-plans/:id routes above. Refund-decision resolves a ≤12h skip/cancel (v2).
 		chefMealPlanDays := v1.Group("/chef/meal-plan-days")
-		chefMealPlanDays.Use(bffAuth(bffKey, bffWindow), middleware.RequireChef())
+		chefMealPlanDays.Use(bffAuth(bffKey, bffWindow), middleware.KitchenScope(), middleware.RequireChef())
 		{
 			chefMealPlanDays.GET("/pending-refund-decisions", mealPlanHandler.GetChefPendingRefundDecisions)
 			chefMealPlanDays.POST("/:dayId/refund-decision", mealPlanHandler.ChefRefundDecision)
@@ -1087,7 +1092,7 @@ func SetupRouter() *gin.Engine {
 		// Bulk subscription prep view (#50) — own group so its static paths don't
 		// collide with the meal-plans :id routes.
 		chefPrep := v1.Group("/chef/prep")
-		chefPrep.Use(bffAuth(bffKey, bffWindow), middleware.RequireChef())
+		chefPrep.Use(bffAuth(bffKey, bffWindow), middleware.KitchenScope(), middleware.RequireChef())
 		{
 			chefPrep.GET("", mealPlanHandler.GetPrepManifest)
 			// What the kitchen owes next, whether or not it has become an order yet
@@ -1139,7 +1144,7 @@ func SetupRouter() *gin.Engine {
 
 		// Chef promotion routes (featured ads)
 		chefPromotion := v1.Group("/chef/promotion")
-		chefPromotion.Use(bffAuth(bffKey, bffWindow), middleware.RequireChef())
+		chefPromotion.Use(bffAuth(bffKey, bffWindow), middleware.KitchenScope(), middleware.RequireChef())
 		{
 			chefPromotion.GET("/pricing", promotionHandler.GetFeaturedAdPricing)
 			chefPromotion.POST("/purchase", promotionHandler.PurchaseFeaturedAd)
@@ -1149,7 +1154,7 @@ func SetupRouter() *gin.Engine {
 
 		// Chef subscription routes (chef role required)
 		chefSubscription := v1.Group("/chef/subscription")
-		chefSubscription.Use(bffAuth(bffKey, bffWindow), middleware.RequireChef())
+		chefSubscription.Use(bffAuth(bffKey, bffWindow), middleware.KitchenScope(), middleware.RequireChef())
 		{
 			chefSubscription.GET("", subscriptionHandler.GetSubscription)
 			chefSubscription.GET("/plans", subscriptionHandler.GetAvailablePlans)

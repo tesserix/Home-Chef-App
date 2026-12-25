@@ -352,7 +352,7 @@ func (h *CateringHandler) AcceptQuote(c *gin.Context) {
 // GetAvailableRequests returns open catering requests in the chef's area.
 // GET /chef/catering/requests
 func (h *CateringHandler) GetAvailableRequests(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {
@@ -441,7 +441,7 @@ func (h *CateringHandler) GetAvailableRequests(c *gin.Context) {
 // SubmitQuote submits a quote for a catering request.
 // POST /chef/catering/requests/:id/quote
 func (h *CateringHandler) SubmitQuote(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {
@@ -555,7 +555,7 @@ func (h *CateringHandler) SubmitQuote(c *gin.Context) {
 // GetChefQuotes returns all quotes submitted by the authenticated chef.
 // GET /chef/catering/quotes
 func (h *CateringHandler) GetChefQuotes(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {
@@ -636,7 +636,7 @@ func cateringChefUserID(chefID uuid.UUID) uuid.UUID {
 // DeclineQuote rejects a single pending quote without accepting another.
 // POST /catering/quotes/:id/decline
 func (h *CateringHandler) DeclineQuote(c *gin.Context) {
-	userID, ok := middleware.GetUserID(c)
+	userID, ok := middleware.KitchenUserID(c)
 	if !ok {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Authentication required"})
 		return
@@ -674,7 +674,7 @@ func (h *CateringHandler) DeclineQuote(c *gin.Context) {
 // CancelRequest cancels a catering request that hasn't been paid/confirmed yet.
 // POST /catering/requests/:id/cancel
 func (h *CateringHandler) CancelRequest(c *gin.Context) {
-	userID, ok := middleware.GetUserID(c)
+	userID, ok := middleware.KitchenUserID(c)
 	if !ok {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Authentication required"})
 		return
@@ -718,7 +718,7 @@ func (h *CateringHandler) CancelRequest(c *gin.Context) {
 // customer can pay the advance that confirms the booking (#55).
 // POST /catering/requests/:id/deposit
 func (h *CateringHandler) CreateDeposit(c *gin.Context) {
-	userID, ok := middleware.GetUserID(c)
+	userID, ok := middleware.KitchenUserID(c)
 	if !ok {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Authentication required"})
 		return
@@ -798,7 +798,7 @@ func (h *CateringHandler) CreateDeposit(c *gin.Context) {
 // VerifyDeposit confirms a captured deposit payment and moves the booking to
 // confirmed. POST /catering/requests/:id/deposit/verify
 func (h *CateringHandler) VerifyDeposit(c *gin.Context) {
-	userID, ok := middleware.GetUserID(c)
+	userID, ok := middleware.KitchenUserID(c)
 	if !ok {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Authentication required"})
 		return
@@ -873,7 +873,7 @@ func (h *CateringHandler) VerifyDeposit(c *gin.Context) {
 // GetChefBookings returns the confirmed/completed catering bookings whose accepted
 // quote belongs to the authenticated chef. GET /chef/catering/bookings
 func (h *CateringHandler) GetChefBookings(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Chef profile not found"})
@@ -910,7 +910,7 @@ func (h *CateringHandler) GetChefBookings(c *gin.Context) {
 // CompleteBooking marks a confirmed catering booking completed (chef-side, after
 // the event). POST /chef/catering/requests/:id/complete
 func (h *CateringHandler) CompleteBooking(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	userID, _ := middleware.KitchenUserID(c)
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Chef profile not found"})
