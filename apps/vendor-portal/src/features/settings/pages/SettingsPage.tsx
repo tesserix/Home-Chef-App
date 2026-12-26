@@ -520,6 +520,8 @@ function ToggleRow({
 
 
 interface StripeStatus {
+  directCharges?: boolean;
+  directReady?: boolean;
   connected: boolean;
   accountId: string;
   chargesEnabled: boolean;
@@ -530,29 +532,8 @@ interface StripeStatus {
   warning?: string;
 }
 
-// ISO-3166 countries Stripe Connect supports for Express accounts — shortened
-// to the set our vendors actually operate in. Extend as needed.
-const SUPPORTED_STRIPE_COUNTRIES: { code: string; name: string }[] = [
-  { code: 'US', name: 'United States' },
-  { code: 'GB', name: 'United Kingdom' },
-  { code: 'CA', name: 'Canada' },
-  { code: 'AU', name: 'Australia' },
-  { code: 'NZ', name: 'New Zealand' },
-  { code: 'SG', name: 'Singapore' },
-  { code: 'HK', name: 'Hong Kong' },
-  { code: 'AE', name: 'United Arab Emirates' },
-  { code: 'DE', name: 'Germany' },
-  { code: 'FR', name: 'France' },
-  { code: 'IT', name: 'Italy' },
-  { code: 'ES', name: 'Spain' },
-  { code: 'NL', name: 'Netherlands' },
-  { code: 'IE', name: 'Ireland' },
-  { code: 'IN', name: 'India' },
-];
-
 function StripeConnectCard() {
   const queryClient = useQueryClient();
-  const [country, setCountry] = useState('US');
 
   const { data, isLoading, refetch } = useQuery({
     queryKey: ['chef-stripe-status'],
@@ -615,7 +596,8 @@ function StripeConnectCard() {
     },
   });
 
-  const ready = Boolean(data?.connected && data.chargesEnabled && data.payoutsEnabled);
+  if (!isLoading && data?.country !== 'AU' && data?.country !== 'NZ') return null;
+  const ready = Boolean(data?.connected && data.chargesEnabled && data.payoutsEnabled && (!data.directCharges || data.directReady));
   const activeProvider = data?.paymentProvider ?? 'cashfree';
 
   return (
@@ -624,9 +606,9 @@ function StripeConnectCard() {
         <div className="flex items-center gap-3">
           <Globe className="h-5 w-5 text-herb" />
           <div>
-            <h2 className="text-lg font-semibold text-ink">Stripe (International Payouts)</h2>
+            <h2 className="text-lg font-semibold text-ink">Stripe payments</h2>
             <p className="text-xs text-ink-muted">
-              For chefs outside India, or as an alternative to Cashfree.
+              Pickup and kitchen delivery in Australia and New Zealand.
             </p>
           </div>
         </div>
@@ -643,7 +625,12 @@ function StripeConnectCard() {
         ) : null}
       </div>
 
-      {data?.connected && (data.country === "AU" || data.country === "NZ") && (
+      {data?.directCharges && (
+        <p className="mt-4 text-sm text-ink">
+          Customers pay your Stripe account directly. Stripe deducts its fees. Fe3dr takes no commission.
+        </p>
+      )}
+      {!data?.directCharges && data?.connected && (data.country === "AU" || data.country === "NZ") && (
         <StripeCredentialForm key={data.accountId} accountId={data.accountId} />
       )}
       {isLoading ? (
@@ -654,26 +641,12 @@ function StripeConnectCard() {
         <div className="mt-4 space-y-3">
           <p className="text-sm text-ink-soft">
             Accept payments and receive payouts in your local currency. Stripe handles KYC and bank
-            verification on their hosted pages — just pick your country and follow the flow.
+            verification on their hosted pages.
           </p>
-          <div>
-            <label htmlFor="stripe-connect-country" className="block text-sm font-medium text-ink-soft">Country</label>
-            <select
-              id="stripe-connect-country"
-              value={country}
-              onChange={(e) => setCountry(e.target.value)}
-              className="mt-1 w-full max-w-sm rounded-lg border border-mist-strong px-3 py-2 text-sm focus:border-herb focus:outline-none focus:ring-2 focus:ring-herb/20"
-            >
-              {SUPPORTED_STRIPE_COUNTRIES.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </div>
+          <p className="text-sm text-ink">Registered country · {data?.country}</p>
           <Button
             size="sm"
-            onClick={() => connectMutation.mutate(country)}
+            onClick={() => connectMutation.mutate(data?.country ?? '')}
             isLoading={connectMutation.isPending}
           >
             Connect with Stripe
@@ -716,8 +689,9 @@ function StripeConnectCard() {
           {!ready && (
             <div className="flex items-start gap-2 rounded-lg border border-amber/30 bg-amber-tint px-3 py-2 text-xs text-amber">
               <span>
-                Stripe needs more information before you can accept payments. Resume onboarding to
-                finish.
+                {data.directCharges && data.chargesEnabled && data.payoutsEnabled
+                  ? 'Ask support to check that this account can accept direct payments.'
+                  : 'Resume Stripe onboarding to finish verification.'}
               </span>
             </div>
           )}
@@ -743,7 +717,7 @@ function StripeConnectCard() {
                 Make Stripe My Primary Gateway
               </Button>
             )}
-            {activeProvider === 'stripe' && (
+            {!data.directCharges && activeProvider === 'stripe' && (
               <Button
                 size="sm"
                 variant="outline"

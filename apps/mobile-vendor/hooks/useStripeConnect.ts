@@ -14,6 +14,8 @@ import { api } from '../lib/api';
 export type PaymentProvider = 'cashfree' | 'stripe';
 
 export interface StripeConnectStatus {
+  directCharges?: boolean;
+  directReady?: boolean;
   connected: boolean;
   accountId: string;
   chargesEnabled: boolean;

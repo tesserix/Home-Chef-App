@@ -29,6 +29,13 @@ func (c *StripeClient) PracticePayment(ctx context.Context, account, currency st
 		"confirm": {"true"},
 		"description": {"Fe3dr practice order - one sample meal"},
 	}
+	if c.connectedAccount != "" {
+		if c.connectedAccount != account {
+			return nil, errors.New("wrong practice merchant")
+		}
+		form.Del("on_behalf_of")
+		form.Del("transfer_data[destination]")
+	}
 	raw, err := c.doFormRequestContext(ctx, "POST", "/payment_intents", form, "fe3dr-practice-v1-"+account)
 	if err != nil {
 		return nil, err
@@ -37,6 +44,7 @@ func (c *StripeClient) PracticePayment(ctx context.Context, account, currency st
 	if err := json.Unmarshal(raw, &pi); err != nil {
 		return nil, err
 	}
+	pi.AccountContext = c.connectedAccount
 	return &pi, nil
 }
 

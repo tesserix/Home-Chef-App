@@ -17,3 +17,8 @@ type StripeSandbox struct {
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
+
+// StripeDirectSandbox keeps practice receipts separate from older destination charges.
+type StripeDirectSandbox StripeSandbox
+
+func (StripeDirectSandbox) TableName() string { return "stripe_direct_sandboxes" }

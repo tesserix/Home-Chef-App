@@ -17,7 +17,7 @@ import (
 
 func sandboxPaid(pi *services.StripePaymentIntent, account, currency string, amount int) bool {
 	return pi != nil && !pi.Livemode && pi.ID != "" && account != "" &&
-		pi.OnBehalfOf == account && strings.EqualFold(pi.Currency, currency) &&
+		((pi.AccountContext == "" && pi.OnBehalfOf == account) || (pi.AccountContext == account && pi.OnBehalfOf == "")) && strings.EqualFold(pi.Currency, currency) &&
 		pi.Amount == amount && pi.AmountReceived == amount && pi.Status == "succeeded"
 }
 
@@ -40,7 +40,8 @@ func (h *StripeConnectHandler) Sandbox(c *gin.Context) {
 	live := services.GetStripeFor(models.ChefModeLive, country)
 	st := services.GetStripeFor(models.ChefModeTest, country)
 	configured := st != nil && st.IsTestMode()
-	status := gin.H{"configured": configured, "country": country, "liveConfigured": live != nil && !live.IsTestMode() && !chef.IsTestMode()}
+	direct := services.DirectStripeEnabled(country, models.ChefModeTest)
+	status := gin.H{"directCharges": direct, "configured": configured, "country": country, "liveConfigured": live != nil && !live.IsTestMode() && !chef.IsTestMode()}
 	if !configured {
 		if c.Request.Method == http.MethodGet {
 			c.JSON(200, status)
@@ -50,6 +51,9 @@ func (h *StripeConnectHandler) Sandbox(c *gin.Context) {
 		return
 	}
 	action := c.Param("action")
+	if direct {
+		db = db.Table("stripe_direct_sandboxes").Session(&gorm.Session{})
+	}
 	var row models.StripeSandbox
 	scope := db.Where("chef_id = ? AND country = ?", chef.ID, country)
 	err := scope.Session(&gorm.Session{}).First(&row).Error
@@ -58,7 +62,12 @@ func (h *StripeConnectHandler) Sandbox(c *gin.Context) {
 		return
 	}
 	if row.AccountID == "" && action == "connect" {
-		acct, err := st.CreatePracticeAccount(c.Request.Context(), chef.ID.String(), country)
+		var acct *services.StripeConnectAccountResponse
+		if direct {
+			acct, err = st.CreateDirectMerchant(c.Request.Context(), chef.ID.String(), country, chef.ID.String()+"@example.com")
+		} else {
+			acct, err = st.CreatePracticeAccount(c.Request.Context(), chef.ID.String(), country)
+		}
 		if err != nil || acct == nil || acct.ID == "" || acct.Country != country {
 			c.JSON(502, gin.H{"error": "Stripe could not create a test account. Check sandbox Connect setup."})
 			return
@@ -95,13 +104,20 @@ func (h *StripeConnectHandler) Sandbox(c *gin.Context) {
 			c.JSON(502, gin.H{"error": "Could not verify the test account with Stripe."})
 			return
 		}
-		status["ready"] = acct.Charges
+		ready := acct.Charges
+		if direct {
+			ready = services.ValidStripeAccount(row.AccountID) && acct.DirectReady(row.AccountID, country)
+		}
+		status["ready"] = ready
 		if action == "checkout" && row.PaidAt == nil {
-			if !acct.Charges {
+			if !ready {
 				c.JSON(409, gin.H{"error": "Stripe has not enabled test payments. Complete test onboarding first."})
 				return
 			}
 			currency := strings.ToUpper(services.CurrencyForCountry(country))
+			if direct {
+				st = st.ForOrder(&models.Order{StripeDirectAccount: row.AccountID, Currency: currency})
+			}
 			pi, err := st.PracticePayment(c.Request.Context(), row.AccountID, currency, 1250)
 			if err != nil || !sandboxPaid(pi, row.AccountID, currency, 1250) {
 				c.JSON(502, gin.H{"error": "Stripe did not confirm the practice payment."})

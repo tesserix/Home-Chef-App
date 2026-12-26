@@ -148,6 +148,7 @@ func (h *StripeConnectHandler) GetStripeConnectStatus(c *gin.Context) {
 
 	if chef.StripeAccountID == "" {
 		c.JSON(http.StatusOK, gin.H{
+			"directCharges":    services.DirectStripeEnabled(chef.PayoutCountry, chef.Mode),
 			"connected":        false,
 			"accountId":        "",
 			"chargesEnabled":   false,
@@ -176,6 +177,7 @@ func (h *StripeConnectHandler) GetStripeConnectStatus(c *gin.Context) {
 			"detailsSubmitted": false,
 			"country":          chef.PayoutCountry,
 			"paymentProvider":  chef.PaymentProvider,
+			"directCharges":    services.DirectStripeEnabled(chef.PayoutCountry, chef.Mode),
 			"warning":          "Stripe API unreachable — showing cached status",
 		})
 		return

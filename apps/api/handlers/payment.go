@@ -1256,7 +1256,7 @@ func (h *PaymentHandler) handleStripePaymentSucceeded(ctx context.Context, obj j
 		return err
 	}
 	// The webhook includes eligible methods, not the method actually charged.
-	if len(pi.PaymentMethodTypes) > 0 {
+	if order.StripeDirectAccount != "" || len(pi.PaymentMethodTypes) > 0 {
 		st := h.stripePayments(&order)
 		if st == nil {
 			return errors.New("missing Stripe gateway")

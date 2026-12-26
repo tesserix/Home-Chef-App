@@ -302,6 +302,7 @@ func (pi *StripePaymentIntent) OffersPayTo() bool {
 }
 
 type StripePaymentIntent struct {
+	AccountContext string `json:"-"` // Set only from the authenticated request scope.
 	PaymentMethodTypes []string `json:"payment_method_types"`
 	Method             string   `json:"-"`
 	LatestCharge   string `json:"latest_charge"`
@@ -386,6 +387,7 @@ func (c *StripeClient) FetchPaymentIntent(ctx context.Context, id string) (*Stri
 	if err := json.Unmarshal(resp, &result); err != nil {
 		return nil, fmt.Errorf("failed to parse payment intent: %w", err)
 	}
+	result.AccountContext = c.connectedAccount
 	result.Method = result.MethodDetails.Type
 	if wallet := result.MethodDetails.Card.Wallet.Type; result.Method == "card" && wallet != "" {
 		result.Method = wallet
