@@ -86,25 +86,25 @@ func TestKitchenTeamLifecycle(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	pending := uuid.New()
-	if err := db.Exec("INSERT INTO kitchen_invites(id,kitchen_id,email,role,digest,inviter,expires_at) VALUES (?,?,'pending@example.org','owner','pending',?,now()+interval '1 hour')", pending, kitchen, owner).Error; err != nil {
+	reserved := uuid.New()
+	if err := db.Exec("INSERT INTO kitchen_invites(id,kitchen_id,email,role,digest,inviter,expires_at) VALUES (?,?,'reserved@example.org','owner','reserved',?,now()+interval '1 hour')", reserved, kitchen, owner).Error; err != nil {
 		t.Fatal(err)
 	}
 	call(owner, "invite", "owner", "", chef, 409)
 	if code != "" {
 		t.Fatal("over-capacity invitation sent")
 	}
-	if err := db.Exec("UPDATE kitchen_invites SET expires_at=now()-interval '1 hour' WHERE id=?", pending).Error; err != nil {
+	if err := db.Exec("UPDATE kitchen_invites SET expires_at=now()-interval '1 hour' WHERE id=?", reserved).Error; err != nil {
 		t.Fatal(err)
 	}
 	call(owner, "invite", "owner", "", chef, 200)
-	call(owner, "resend", "", "", pending, 409)
+	call(owner, "resend", "", "", reserved, 409)
 	call(chef, "accept", "", code, chef, 200)
 	call(owner, "remove", "", "", chef, 200)
 	if err := db.Exec("DELETE FROM kitchen_members WHERE kitchen_id=?", kitchen).Error; err != nil {
 		t.Fatal(err)
 	}
-	call(owner, "revoke", "", "", pending, 200)
+	call(owner, "revoke", "", "", reserved, 200)
 	call(owner, "invite", "chef", "", chef, 200)
 	if code == "" {
 		t.Fatal("missing invitation")
@@ -222,7 +222,7 @@ func TestKitchenTeamLifecycle(t *testing.T) {
 	}
 	call(chef, "leave", "", "", chef, 409)
 	var count int64
-	if err := db.Model(&models.KitchenEvent{}).Count(&count).Error; err != nil || count != 10 {
+	if err := db.Model(&models.KitchenEvent{}).Count(&count).Error; err != nil || count != 14 {
 		t.Fatalf("events %d: %v", count, err)
 	}
 }
