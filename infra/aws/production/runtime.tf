@@ -28,6 +28,7 @@ resource "aws_iam_role" "runtime" {
   assume_role_policy = aws_iam_role.execution.assume_role_policy
 }
 locals {
+  stripe_au_sandbox = false
   assets_arn    = "arn:aws:s3:::${aws_s3_bucket.files["assets"].bucket}"
   documents_arn = "arn:aws:s3:::${aws_s3_bucket.files["documents"].bucket}"
 }
@@ -109,7 +110,7 @@ resource "aws_ecs_task_definition" "application" {
         POSTHOG_API_KEY             = "phc_r5ckz2krfR22o73Bq842LHGn9gXLoAMdyFBdNLPqUp9Z",
         CORS_ORIGINS                = join(",", [for host in local.hosts : "https://${host}"])
       } : { name = key, value = value }],
-      secrets = concat([{ name = "CHEF_AGENT_TOKEN", valueFrom = "${aws_secretsmanager_secret.chef_agent.arn}:token::" }, { name = "SLACK_SIGNUP_WEBHOOK", valueFrom = local.signup_parameter_arn }], [for field, env in { db_password = "DB_PASSWORD", bff_hmac_key = "BFF_INTERNAL_HMAC_KEY" } : { name = env, valueFrom = "${aws_secretsmanager_secret.runtime.arn}:${field}::" }])
+      secrets = concat(local.stripe_au_sandbox ? [{ name = "STRIPE_AU_TEST_SECRET_KEY", valueFrom = "${aws_secretsmanager_secret.runtime.arn}:stripe_au_test_secret_key::" }] : [], [{ name = "CHEF_AGENT_TOKEN", valueFrom = "${aws_secretsmanager_secret.chef_agent.arn}:token::" }, { name = "SLACK_SIGNUP_WEBHOOK", valueFrom = local.signup_parameter_arn }], [for field, env in { db_password = "DB_PASSWORD", bff_hmac_key = "BFF_INTERNAL_HMAC_KEY" } : { name = env, valueFrom = "${aws_secretsmanager_secret.runtime.arn}:${field}::" }])
     },
     {
       name              = "auth-bff", image = "${aws_ecr_repository.images["auth-bff"].repository_url}@${local.images["auth-bff"]}", essential = true,
