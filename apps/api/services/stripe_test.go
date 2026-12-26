@@ -141,3 +141,16 @@ func TestStripeDriverTransferRequiresStableIdempotency(t *testing.T) {
 	}
 	require.Equal(t, 2, calls)
 }
+
+func TestFetchStripePayToMethod(t *testing.T) {
+	client := &StripeClient{httpClient: &http.Client{Transport: stripeTransport(func(r *http.Request) (*http.Response, error) {
+		require.Equal(t, "payment_method", r.URL.Query().Get("expand[]"))
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"id":"pi_saved","payment_method":{"type":"payto"},"payment_method_types":["card","payto"],"currency":"aud"}`)), Header: http.Header{}}, nil
+	})}}
+	intent, err := client.FetchPaymentIntent(t.Context(), "pi_saved")
+	require.NoError(t, err)
+	require.True(t, intent.OffersPayTo())
+	require.Equal(t, "payto", intent.Method)
+	intent.Currency = "nzd"
+	require.False(t, intent.OffersPayTo())
+}

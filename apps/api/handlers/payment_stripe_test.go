@@ -331,3 +331,43 @@ func TestStripeCreateRefusesNewPaymentsWhenProviderIsOff(t *testing.T) {
 	require.Equal(t, http.StatusServiceUnavailable, response.Code, response.Body.String())
 	require.Empty(t, stub.created)
 }
+
+func TestPayToHandoffOnlyResumesOwnersUnpaidIntent(t *testing.T) {
+	db := setupPayDB(t)
+	customer := payUser(t, db, "customer")
+	other := payUser(t, db, "customer")
+	chef := payChef(t, db, payUser(t, db, "chef"))
+	order := payOrder(t, db, customer, chef, "pending", 50, "", "")
+	setStripeIntent(t, db, order, "pi_original")
+	require.NoError(t, db.Exec("UPDATE orders SET currency='AUD', mode='test' WHERE id=?", order).Error)
+	require.NoError(t, db.Exec("UPDATE chef_profiles SET stripe_account_id='acct_vendor' WHERE id=?", chef).Error)
+	pi := &services.StripePaymentIntent{ID: "pi_original", Amount: 5000, OnBehalfOf: "acct_vendor", Currency: "aud", ClientSecret: "fixture_secret", Status: "requires_payment_method", PaymentMethodTypes: []string{"card", "payto"}}
+	stub := &stripeGatewayStub{intent: pi}
+	register := func(r *gin.Engine, h *PaymentHandler) {
+		h.stripe = stub
+		r.POST("/payments/order/:orderId/payto", h.ResumePayTo)
+	}
+	path := "/payments/order/" + order.String() + "/payto"
+	require.Equal(t, 404, callPay(other, http.MethodPost, path, register, nil).Code)
+	for range 2 {
+		response := callPay(customer, http.MethodPost, path, register, nil)
+		require.Equal(t, 200, response.Code, response.Body.String())
+		require.Contains(t, response.Body.String(), "fixture_secret")
+		require.Equal(t, "no-store", response.Header().Get("Cache-Control"))
+	}
+	for _, status := range []string{"processing", "succeeded", "requires_action", "canceled"} {
+		pi.Status = status
+		response := callPay(customer, http.MethodPost, path, register, nil)
+		require.Equal(t, 409, response.Code)
+		require.NotContains(t, response.Body.String(), "fixture_secret")
+	}
+	pi.Status = "requires_payment_method"
+	pi.Amount++
+	require.Equal(t, 409, callPay(customer, http.MethodPost, path, register, nil).Code)
+	pi.Amount--
+	require.NoError(t, db.Exec("UPDATE orders SET status='cancelled' WHERE id=?", order).Error)
+	require.Equal(t, 409, callPay(customer, http.MethodPost, path, register, nil).Code)
+	require.Empty(t, stub.created)
+	require.Empty(t, stub.settlements)
+	require.Zero(t, countOutbox(t, db, "orders.paid"))
+}
