@@ -277,12 +277,10 @@ export function MainLayout() {
                       Registered in New South Wales, Australia<br />
                       Operations: Mumbai, India · Sydney, Australia
                     </address>
-                    {/* Zivana is the entity that actually collects payment, so it
-                        is named here rather than only inside the terms — the name a
-                        customer sees on their bank statement should be findable. */}
                     <p className="mt-2">
-                      Payments are collected and settled by <strong>Zivana Innovations LLP</strong>,
-                      part of Tesserix Pty Ltd.
+                      In India, payments are collected and settled by <strong>Zivana Innovations LLP</strong>,
+                      part of Tesserix Pty Ltd. In Australia and New Zealand, Stripe processes
+                      card payments. For direct payments, the kitchen receives the funds in its Stripe account.
                     </p>
                   </div>
                   <div>

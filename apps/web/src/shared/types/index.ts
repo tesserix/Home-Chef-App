@@ -49,6 +49,8 @@ export interface PaginatedResponse<T> {
 
 // Chef types
 export interface Chef {
+  currency?: string;
+  testMode?: boolean;
   id: string;
   userId: string;
   businessName: string;

@@ -14,10 +14,11 @@ import {
 import { toast } from "sonner";
 import { useCartStore } from "@/app/store/cart-store";
 import { useAuth } from "@/app/providers/AuthProvider";
+import { useCartMarket } from "../hooks/useCartMarket";
 import { useFormatPrice } from "@/shared/utils/format-price";
 import { Button, SimpleDialog } from "@/shared/components/ui";
 import { apiClient } from "@/shared/services/api-client";
-import { usePlatformFeePercent } from "../hooks/usePlatformConfig";
+import { useDeliveryQuote } from "../hooks/useDeliveryQuote";
 
 // Pull the API's promo error out of either the string or {message,...} form (#39).
 function promoErrorMessage(e: unknown): string {
@@ -32,24 +33,34 @@ function promoErrorMessage(e: unknown): string {
 }
 
 export default function CartPage() {
+  const cart = useCartStore();
+  const market = useCartMarket(cart.chefId, cart.chef);
+  if (cart.items.length && !market.currency) {
+    return <p role="status" className="p-6">{market.error
+      ? "Could not load the kitchen currency. Refresh the page to try again."
+      : "Checking the kitchen currency…"}</p>;
+  }
+  return <CartPageContent currency={market.currency} testMode={market.testMode} />;
+}
+
+function CartPageContent({ currency, testMode }: { currency?: string; testMode?: boolean }) {
   const [confirmClear, setConfirmClear] = useState(false);
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
   const cart = useCartStore();
-  const fp = useFormatPrice();
+  const fp = useFormatPrice(currency);
   const [promoInput, setPromoInput] = useState("");
   const [promoError, setPromoError] = useState<string | null>(null);
   const [applyingPromo, setApplyingPromo] = useState(false);
 
-  const platformFeePercent = usePlatformFeePercent(cart.chef?.id);
   const subtotal = cart.getSubtotal();
-  const deliveryFee = cart.chef?.deliveryFee || 0;
-  // Live policy rate, not a hardcoded guess — checkout prices from the same policy.
-  const platformFee = subtotal * (platformFeePercent / 100);
   // Server-validated promo discount (#39), clamped to the subtotal. The server
   // re-validates + recomputes at order time, so this is a preview for display.
   const discount = cart.promoCode ? Math.min(cart.promoDiscount, subtotal) : 0;
-  const total = Math.max(0, subtotal + deliveryFee + platformFee - discount);
+  const { data: quote } = useDeliveryQuote(cart.chef?.id, {
+    country: currency === "AUD" ? "AU" : currency === "NZD" ? "NZ" : "IN",
+    subtotal, discount, fulfillment: "delivery",
+  });
   const minimumOrder = cart.chef?.minimumOrder || 0;
   const belowMinimum = subtotal < minimumOrder;
 
@@ -331,11 +342,11 @@ export default function CartPage() {
                 </div>
                 <div className="flex justify-between text-ink-soft">
                   <span>Delivery fee</span>
-                  <span>{fp(deliveryFee)}</span>
+                  <span>{quote ? fp(quote.effectiveDeliveryFee) : "At checkout"}</span>
                 </div>
                 <div className="flex justify-between text-ink-soft">
                   <span>Platform fee</span>
-                  <span>{fp(platformFee)}</span>
+                  <span>{quote ? fp(quote.platformFee) : "At checkout"}</span>
                 </div>
                 {discount > 0 && (
                   <div className="flex justify-between text-herb">
@@ -346,8 +357,8 @@ export default function CartPage() {
               </div>
 
               <div className="mt-4 flex justify-between border-t pt-4 text-lg font-semibold">
-                <span>Total</span>
-                <span>{fp(total)}</span>
+                <span>{testMode ? "Test order" : "Estimated total"} · {currency}</span>
+                <span>{quote ? fp(quote.total) : "At checkout"}</span>
               </div>
 
               {/* Minimum Order Warning */}

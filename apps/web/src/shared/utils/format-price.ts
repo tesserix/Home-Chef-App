@@ -106,7 +106,7 @@ export function formatPrice(inrAmount: number): string {
  * in that currency and no FX is applied. That's the right behavior when
  * rendering an Order whose `currency` field is the source of truth.
  */
-export function useFormatPrice(): (
+export function useFormatPrice(sourceCurrency?: string): (
   amount: number,
   opts?: { currency?: string }
 ) => string {
@@ -118,8 +118,9 @@ export function useFormatPrice(): (
   return (amount: number, opts?: { currency?: string }): string => {
     if (!Number.isFinite(amount)) return UNFORMATTABLE;
 
-    if (opts?.currency) {
-      return formatAmount(amount, opts.currency);
+    const currency = opts?.currency ?? sourceCurrency;
+    if (currency) {
+      return formatAmount(amount, currency);
     }
 
     if (code === 'INR') {

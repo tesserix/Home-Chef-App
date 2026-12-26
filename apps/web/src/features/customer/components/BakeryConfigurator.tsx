@@ -22,6 +22,7 @@ import { useFormatPrice } from "@/shared/utils/format-price";
 
 interface BakeryConfiguratorProps {
   item: MenuItem;
+  currency?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onConfirm: (
@@ -34,12 +35,13 @@ interface BakeryConfiguratorProps {
 
 export function BakeryConfigurator({
   item,
+  currency,
   open,
   onOpenChange,
   onConfirm,
 }: BakeryConfiguratorProps) {
   const spec = item.bakery ?? null;
-  const fp = useFormatPrice();
+  const fp = useFormatPrice(currency);
   const sizes = useMemo(() => (spec ? weightChoices(spec) : []), [spec]);
 
   const [weightKg, setWeightKg] = useState<number>(0);

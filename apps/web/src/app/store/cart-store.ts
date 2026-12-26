@@ -61,7 +61,7 @@ function bakeryKey(b: BakeryLineInput): string {
 interface CartState {
   items: CartItem[];
   chefId: string | null;
-  chef: Pick<Chef, 'id' | 'businessName' | 'profileImage' | 'deliveryFee' | 'minimumOrder'> | null;
+  chef: Pick<Chef, 'id' | 'businessName' | 'profileImage' | 'deliveryFee' | 'minimumOrder' | 'currency' | 'testMode'> | null;
   // Applied promo (#39). Persisted from the cart so it survives the hop to
   // checkout; the server re-validates + recomputes the real discount at order
   // time, so promoDiscount here is only a preview for display.

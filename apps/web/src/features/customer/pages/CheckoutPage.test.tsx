@@ -106,3 +106,10 @@ it('only offers open windows for the cart date', async () => {
   expect(screen.queryByText('11:00–13:00')).toBeNull();
   expect(screen.queryByRole('radio', { name: /as soon as possible/i })).toBeNull();
 });
+
+it.each(['AUD', 'NZD'])('shows the Stripe checkout for %s without the India payment notice', (currency) => {
+  fixture.currency = currency;
+  renderCheckout();
+  expect(screen.getByText('Secure checkout with Stripe')).toBeTruthy();
+  expect(screen.queryByText(/Pay securely via UPI/)).toBeNull();
+});

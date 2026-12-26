@@ -22,3 +22,11 @@ it('keeps the existing day intact when another day or an undated dish is added',
   expect(() => addItem(dish, 1)).toThrow('DIFFERENT_DATE');
   expect(useCartStore.getState().getItemCount()).toBe(1);
 });
+
+it.each(['AUD', 'NZD', 'INR'])('keeps the source currency %s with a dated cart', (currency) => {
+  const cart = useCartStore.getState();
+  cart.setChef({ id: dish.chefId, businessName: 'Kitchen', currency, minimumOrder: 0, deliveryFee: 0 });
+  cart.addItem(monday, 2);
+  expect(useCartStore.getState().chef?.currency).toBe(currency);
+  expect(useCartStore.getState().getSubtotal()).toBe(6);
+});

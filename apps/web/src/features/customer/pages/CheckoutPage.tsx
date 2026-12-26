@@ -19,6 +19,7 @@ import {
 import { toast } from "sonner";
 import { useCartStore } from "@/app/store/cart-store";
 import { apiClient } from "@/shared/services/api-client";
+import { useCartMarket } from "../hooks/useCartMarket";
 import { useFormatPrice } from "@/shared/utils/format-price";
 import { StripeCheckout, type StripeCheckoutPayment } from "../components/StripeCheckout";
 import { openCashfreeCheckout } from "@/shared/utils/cashfree";
@@ -116,6 +117,17 @@ function slotDayLabel(dateStr: string): string {
 // UUID that the API can actually look up.
 
 export default function CheckoutPage() {
+  const cart = useCartStore();
+  const market = useCartMarket(cart.chefId, cart.chef);
+  if (cart.items.length && !market.currency) {
+    return <p role="status" className="p-6">{market.error
+      ? "Could not load the kitchen currency. Refresh the page to try again."
+      : "Checking the kitchen currency…"}</p>;
+  }
+  return <CheckoutPageContent currency={market.currency} testMode={market.testMode} />;
+}
+
+function CheckoutPageContent({ currency, testMode }: { currency?: string; testMode?: boolean }) {
   const attempt = useRef<{ body: string; id: string } | null>(null);
   const [payAtReader, setPayAtReader] = useState(false);
   const [stripeCheckout, setStripeCheckout] = useState<{ orderId: string; payment: StripeCheckoutPayment } | null>(null);
@@ -254,8 +266,7 @@ export default function CheckoutPage() {
   // The currency of the amounts on this page is the chef's settlement
   // currency — that's what the backend will charge the customer in. Falls
   // back to INR so pre-multi-gateway chef profiles keep rendering.
-  const orderCurrency =
-    (cart.chef as { currency?: string } | null)?.currency || "INR";
+  const orderCurrency = currency || "INR";
 
   const selectedAddressObj = savedAddresses.find(
     (a) => a.id === selectedAddress,
@@ -1382,7 +1393,7 @@ export default function CheckoutPage() {
                 <Shield className="h-5 w-5 text-herb" aria-hidden="true" />
                 Payment
               </h2>
-              {orderCurrency === "AUD" ? (
+              {orderCurrency === "AUD" || orderCurrency === "NZD" ? (
                 <div className="mt-4 space-y-2 rounded-lg border border-mist bg-paper p-4 text-sm">
                   <p className="font-medium text-ink">Secure checkout with Stripe</p>
                   {isPickup && quote?.readerAvailable && (
@@ -1391,7 +1402,8 @@ export default function CheckoutPage() {
                       Pay at the kitchen reader now. Your chef receives the order after payment.
                     </label>
                   )}
-                  <p>Choose from the methods available for this order. Wallets and PayTo appear when supported.</p>
+                  <p>Prices are in {orderCurrency}. Choose an available payment method at checkout.</p>
+                  {testMode && <p>Test kitchen · Use Stripe test details only.</p>}
                   <Link to="/refund" className="text-herb underline">Refund policy</Link>
                 </div>
               ) : <>
