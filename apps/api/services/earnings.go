@@ -55,6 +55,7 @@ const (
 
 // EarningsInput is the per-order data the math operates on.
 type EarningsInput struct {
+	DirectCharge bool
 	Currency     string
 	TaxInclusive bool
 	OrderID      uuid.UUID
@@ -146,6 +147,9 @@ func ComputeOrderEarnings(in EarningsInput, chefState string) OrderEarnings {
 	// The flat commission rate is injected per order; 0/unset (or out of range)
 	// falls back to DefaultCommissionRate, except in AUD.
 	rate := ResolveCommissionRate(in.CommissionRate, DefaultCommissionRate, in.Currency)
+	if in.DirectCharge {
+		rate = 0
+	}
 	// A chef-funded promo (#39) comes out of the chef's food revenue before
 	// commission/gross/TDS — the chef bears the discount they funded. Floored at 0.
 	itemRevenue := in.ItemRevenue - in.ChefFundedDiscount
@@ -287,6 +291,9 @@ func SettledChefEarnsDeliveryFee(fulfillmentType string) bool {
 }
 
 func ChefNetPayoutFor(order *models.Order) float64 {
+	if order.StripeDirectAccount != "" {
+		return order.Total // before Stripe processing fees
+	}
 	return ComputeOrderEarnings(EarningsInput{
 		Currency:             order.Currency,
 		TaxInclusive:         order.TaxInclusive,

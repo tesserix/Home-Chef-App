@@ -1670,7 +1670,7 @@ func (h *ChefHandler) UpdateOrderStatus(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "carrier is locked once the order is out for delivery"})
 			return
 		}
-		ft, err := resolveReadyCarrier(order.FulfillmentType, req.Carrier, chef, services.ThirdPartyDeliveryEnabled())
+		ft, err := resolveReadyCarrier(order.FulfillmentType, req.Carrier, chef, order.StripeDirectAccount == "" && services.ThirdPartyDeliveryEnabled())
 		if err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return

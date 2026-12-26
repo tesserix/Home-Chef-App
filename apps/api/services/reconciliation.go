@@ -203,7 +203,7 @@ func reconcileCashfree(o *models.Order) []Drift {
 }
 
 func reconcileStripe(o *models.Order) []Drift {
-	client := GetStripeFor(o.Mode, StripeMarketForCurrency(o.Currency))
+	client := StripeForOrder(o)
 	if client == nil {
 		return nil
 	}

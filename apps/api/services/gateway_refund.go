@@ -56,7 +56,7 @@ func GatewayRefundAvailable(order *models.Order) bool {
 	case models.PaymentProviderCashfree:
 		return GetCashfreeFor(order.Mode) != nil
 	case models.PaymentProviderStripe:
-		return GetStripeFor(order.Mode, StripeMarketForCurrency(order.Currency)) != nil
+		return StripeForOrder(order) != nil
 	default:
 		// Wallet is a ledger credit, not a gateway call; anything else (a legacy
 		// retired-gateway row) has no client left to refund on since #1086.
@@ -124,7 +124,7 @@ func IssueOrderGatewayRefund(order *models.Order, amountPaise int, notes map[str
 		}, nil
 
 	case models.PaymentProviderStripe:
-		st := GetStripeFor(order.Mode, StripeMarketForCurrency(order.Currency))
+		st := StripeForOrder(order)
 		if st == nil || st.IsTestMode() != (order.Mode == models.ChefModeTest) {
 			return nil, fmt.Errorf("stripe gateway not configured")
 		}

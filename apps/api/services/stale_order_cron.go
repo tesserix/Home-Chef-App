@@ -331,7 +331,7 @@ func stripeBeforeCancellation(ctx context.Context, order *models.Order) (gateway
 	if order.PaymentProvider != models.PaymentProviderStripe || order.GatewayOrderID != "" || order.StripePaymentIntentID == "" {
 		return gatewayNoPayment, "", fmt.Errorf("conflicting gateway references")
 	}
-	client := GetStripeFor(order.Mode, StripeMarketForCurrency(order.Currency))
+	client := StripeForOrder(order)
 	if client == nil || client.IsTestMode() != (order.Mode == models.ChefModeTest) {
 		return gatewayNoPayment, "", fmt.Errorf("Stripe account unavailable")
 	}

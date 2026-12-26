@@ -16,6 +16,9 @@ func ValidateStripeOrderPayment(order *models.Order, pi *StripePaymentIntent) er
 	if pi == nil || pi.ID == "" || order.StripePaymentIntentID != pi.ID || order.PaymentProvider != models.PaymentProviderStripe {
 		return fmt.Errorf("payment does not belong to this order")
 	}
+	if order.StripeDirectAccount != pi.AccountContext {
+		return fmt.Errorf("payment account does not match")
+	}
 	if pi.Status != "succeeded" {
 		return fmt.Errorf("payment has not succeeded")
 	}

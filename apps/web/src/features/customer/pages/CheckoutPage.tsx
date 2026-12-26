@@ -538,6 +538,8 @@ export default function CheckoutPage() {
         stripePaymentIntentId: string;
         clientSecret: string;
         publishableKey: string;
+        stripeAccountId?: string;
+        merchantName?: string;
         amount: number;
         currency: string;
       };

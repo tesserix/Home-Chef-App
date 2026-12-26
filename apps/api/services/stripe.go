@@ -45,6 +45,7 @@ func StripeSecretNames(mode string, countries ...string) (secretKey, publishable
 // Cashfree client so the admin UI and payment handlers can treat them
 // symmetrically.
 type StripeClient struct {
+	connectedAccount string
 	secretKey      string
 	keyID          string
 	publishableKey string
@@ -174,6 +175,11 @@ type StripeConnectAccountRequest struct {
 }
 
 type StripeConnectAccountResponse struct {
+	Controller struct {
+		Dashboard struct { Type string `json:"type"` } `json:"stripe_dashboard"`
+		Fees struct { Payer string `json:"payer"` } `json:"fees"`
+		Losses struct { Payments string `json:"payments"` } `json:"losses"`
+	} `json:"controller"`
 	Capabilities struct {
 		PayTo string `json:"payto_payments"`
 	} `json:"capabilities"`
@@ -296,6 +302,7 @@ func (pi *StripePaymentIntent) OffersPayTo() bool {
 }
 
 type StripePaymentIntent struct {
+	AccountContext string `json:"-"` // Set only from the authenticated request scope.
 	PaymentMethodTypes []string `json:"payment_method_types"`
 	Method             string   `json:"-"`
 	LatestCharge   string `json:"latest_charge"`
@@ -347,6 +354,9 @@ func paymentIntentForm(req *StripePaymentIntentRequest) url.Values {
 }
 
 func (c *StripeClient) CreatePaymentIntent(ctx context.Context, req *StripePaymentIntentRequest) (*StripePaymentIntent, error) {
+	if c.connectedAccount != "" && (req.DestinationAccount != "" || req.ApplicationFeeCents != 0 || req.DeferTransfer) {
+		return nil, fmt.Errorf("direct charges cannot transfer platform funds")
+	}
 	resp, err := c.doFormRequestContext(ctx, "POST", "/payment_intents", paymentIntentForm(req), req.IdempotencyKey)
 	if err != nil {
 		return nil, err
@@ -377,6 +387,7 @@ func (c *StripeClient) FetchPaymentIntent(ctx context.Context, id string) (*Stri
 	if err := json.Unmarshal(resp, &result); err != nil {
 		return nil, fmt.Errorf("failed to parse payment intent: %w", err)
 	}
+	result.AccountContext = c.connectedAccount
 	result.Method = result.MethodDetails.Type
 	if wallet := result.MethodDetails.Card.Wallet.Type; result.Method == "card" && wallet != "" {
 		result.Method = wallet
@@ -501,10 +512,10 @@ func (c *StripeClient) CreateRefund(req *StripeRefundRequest) (*StripeRefund, er
 	if req.Reason != "" {
 		form.Set("reason", req.Reason)
 	}
-	if req.ReverseTransfer {
+	if c.connectedAccount == "" && req.ReverseTransfer {
 		form.Set("reverse_transfer", "true")
 	}
-	if req.RefundApplicationFee {
+	if c.connectedAccount == "" && req.RefundApplicationFee {
 		form.Set("refund_application_fee", "true")
 	}
 	for k, v := range req.Metadata {
@@ -680,6 +691,9 @@ func (c *StripeClient) doFormRequestContext(ctx context.Context, method, path st
 
 	req.Header.Set("Authorization", "Bearer "+c.secretKey)
 	req.Header.Set("Stripe-Version", "2024-06-20")
+	if c.connectedAccount != "" {
+		req.Header.Set("Stripe-Account", c.connectedAccount)
+	}
 
 	if idempotencyKey != "" {
 		req.Header.Set("Idempotency-Key", idempotencyKey)

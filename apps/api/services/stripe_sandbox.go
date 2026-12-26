@@ -29,6 +29,13 @@ func (c *StripeClient) PracticePayment(ctx context.Context, account, currency st
 		"confirm": {"true"},
 		"description": {"Fe3dr practice order - one sample meal"},
 	}
+	if c.connectedAccount != "" {
+		if c.connectedAccount != account {
+			return nil, errors.New("wrong practice merchant")
+		}
+		form.Del("on_behalf_of")
+		form.Del("transfer_data[destination]")
+	}
 	raw, err := c.doFormRequestContext(ctx, "POST", "/payment_intents", form, "fe3dr-practice-v1-"+account)
 	if err != nil {
 		return nil, err
@@ -37,6 +44,7 @@ func (c *StripeClient) PracticePayment(ctx context.Context, account, currency st
 	if err := json.Unmarshal(raw, &pi); err != nil {
 		return nil, err
 	}
+	pi.AccountContext = c.connectedAccount
 	return &pi, nil
 }
 
@@ -62,6 +70,35 @@ func (c *StripeClient) CreatePracticeAccount(ctx context.Context, chef, country 
 	if err != nil {
 		return nil, invalid
 	}
+	return c.createMerchant(ctx, body, country, "fe3dr-practice-"+chef+"-"+country)
+}
+
+func (c *StripeClient) CreateDirectMerchant(ctx context.Context, chef, country, email string) (*StripeConnectAccountResponse, error) {
+	if c == nil || chef == "" || (country != "AU" && country != "NZ") || email == "" {
+		return nil, errors.New("invalid Stripe merchant")
+	}
+	mode := "live"
+	if c.IsTestMode() {
+		mode = "test"
+		email = "direct+" + chef + "-" + strings.ToLower(country) + "@example.com"
+	}
+	type object = map[string]any
+	body, err := json.Marshal(object{
+		"contact_email": email,
+		"dashboard": "full",
+		"identity": object{"country": country},
+		"defaults": object{"responsibilities": object{"fees_collector": "stripe", "losses_collector": "stripe"}},
+		"configuration": object{"merchant": object{"capabilities": object{"card_payments": object{"requested":true}}}},
+		"include": []string{"identity"},
+	})
+	if err != nil {
+		return nil, err
+	}
+	return c.createMerchant(ctx, body, country, "fe3dr-direct-"+mode+"-"+chef+"-"+country)
+}
+
+func (c *StripeClient) createMerchant(ctx context.Context, body []byte, country, key string) (*StripeConnectAccountResponse, error) {
+	invalid := errors.New("cannot create Stripe merchant")
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://api.stripe.com/v2/core/accounts", bytes.NewReader(body))
 	if err != nil {
 		return nil, invalid
@@ -69,7 +106,7 @@ func (c *StripeClient) CreatePracticeAccount(ctx context.Context, chef, country 
 	req.Header.Set("Authorization", "Bearer "+c.secretKey)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Stripe-Version", "2026-12-16.endive")
-	req.Header.Set("Idempotency-Key", "fe3dr-practice-"+chef+"-"+country)
+	req.Header.Set("Idempotency-Key", key)
 	client := c.httpClient
 	if client == nil {
 		client = &http.Client{Timeout: 30 * time.Second}
@@ -88,7 +125,7 @@ func (c *StripeClient) CreatePracticeAccount(ctx context.Context, chef, country 
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 ||
 		json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&account) != nil ||
-		account.Livemode == nil || *account.Livemode || !strings.HasPrefix(account.ID, "acct_") || account.Identity.Country != country {
+		account.Livemode == nil || *account.Livemode == c.IsTestMode() || !strings.HasPrefix(account.ID, "acct_") || account.Identity.Country != country {
 		return nil, invalid
 	}
 	return &StripeConnectAccountResponse{ID: account.ID, Country: country}, nil

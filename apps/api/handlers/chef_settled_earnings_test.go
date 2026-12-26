@@ -31,7 +31,7 @@ func setupSettledEarningsDB(t *testing.T) (*gorm.DB, models.ChefProfile) {
 	t.Helper()
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	require.NoError(t, err)
-	require.NoError(t, db.Exec(`CREATE TABLE orders (timezone text DEFAULT '', currency TEXT DEFAULT 'INR', tax_inclusive BOOLEAN DEFAULT false, id TEXT PRIMARY KEY, order_number TEXT,
+	require.NoError(t, db.Exec(`CREATE TABLE orders (stripe_direct_account text DEFAULT '', timezone text DEFAULT '', currency TEXT DEFAULT 'INR', tax_inclusive BOOLEAN DEFAULT false, id TEXT PRIMARY KEY, order_number TEXT,
 		chef_id TEXT, status TEXT, mode TEXT DEFAULT 'live',
 		subtotal REAL DEFAULT 0, tax REAL DEFAULT 0, tax_food REAL DEFAULT 0,
 		tax_service REAL DEFAULT 0, chef_funded_discount REAL DEFAULT 0,

@@ -73,7 +73,7 @@ func TestDriverStripePayoutQueueExcludesHistoricalTransfers(t *testing.T) {
 	require.NoError(t, db.AutoMigrate(&models.DriverStripePayout{}))
 	for _, ddl := range []string{
 		"CREATE TABLE platform_settings (id text PRIMARY KEY DEFAULT '00000000-0000-0000-0000-000000000001',key text UNIQUE,value text)",
-		"CREATE TABLE orders (id text PRIMARY KEY,currency text,mode text,payment_provider text,payment_status text)",
+		"CREATE TABLE orders (id text PRIMARY KEY,currency text,mode text,payment_provider text,payment_status text,stripe_direct_account text)",
 		"CREATE TABLE delivery_partners (id text PRIMARY KEY,stripe_account_id text,payout_country text,stripe_payouts_enabled boolean)",
 		"CREATE TABLE deliveries (id text PRIMARY KEY,order_id text,delivery_partner_id text,total_payout real,status text,delivered_at datetime)",
 	} {
@@ -91,7 +91,7 @@ func TestDriverStripePayoutQueueExcludesHistoricalTransfers(t *testing.T) {
 	var currentID uuid.UUID
 	for _, offset := range []time.Duration{-time.Second, time.Second} {
 		order, delivery := uuid.New(), uuid.New()
-		require.NoError(t, db.Exec("INSERT INTO orders VALUES (?,'AUD','live','stripe','completed')", order).Error)
+		require.NoError(t, db.Exec("INSERT INTO orders VALUES (?,'AUD','live','stripe','completed','')", order).Error)
 		require.NoError(t, db.Exec("INSERT INTO deliveries VALUES (?,?,?,12.34,'delivered',?)", delivery, order, driver, cutover.Add(offset)).Error)
 		if offset > 0 {
 			currentID = delivery

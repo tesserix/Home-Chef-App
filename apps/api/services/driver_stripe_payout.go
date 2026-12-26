@@ -83,7 +83,7 @@ func queueDriverStripePayouts(db *gorm.DB, cutover time.Time) error {
  JOIN delivery_partners p ON p.id=d.delivery_partner_id
  LEFT JOIN driver_stripe_payouts q ON q.delivery_id=d.id
  WHERE d.status='delivered' AND o.payment_provider='stripe' AND o.payment_status='completed'
- AND lower(o.currency) IN ('aud','nzd') AND p.stripe_account_id<>'' AND p.stripe_payouts_enabled=true
+ AND COALESCE(o.stripe_direct_account,'')='' AND lower(o.currency) IN ('aud','nzd') AND p.stripe_account_id<>'' AND p.stripe_payouts_enabled=true
  AND ((o.currency='AUD' AND p.payout_country='AU') OR (o.currency='NZD' AND p.payout_country='NZ'))
  AND d.delivered_at >= ? AND q.delivery_id IS NULL ORDER BY d.delivered_at LIMIT 100`, cutover).Scan(&candidates).Error
 	if err != nil {

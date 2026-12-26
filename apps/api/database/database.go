@@ -277,6 +277,7 @@ func Migrate() error {
 		&models.MenuItemDailySales{},
 		&models.ChefCapacitySettings{},
 		&models.StripeSandbox{},
+		&models.StripeDirectSandbox{},
 
 		// Scheduled delivery slots (#51)
 		&models.ChefSlotDailyBookings{},

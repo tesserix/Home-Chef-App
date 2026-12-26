@@ -84,6 +84,14 @@ describe('Stripe checkout', () => {
     jest.mocked(api.post).mockResolvedValue({ data: { status: 'completed' } });
   });
 
+  it('scopes a direct payment to its vendor and keeps the next legacy payment separate', async () => {
+    await launchGateway('direct', { ...payment, stripeAccountId: 'acct_vendor', merchantName: 'Test Kitchen' });
+    expect(initStripe).toHaveBeenCalledWith(expect.objectContaining({ stripeAccountId: 'acct_vendor' }));
+    expect(initPaymentSheet).toHaveBeenCalledWith(expect.objectContaining({ merchantDisplayName: 'Test Kitchen' }));
+    await launchGateway('legacy', payment);
+    expect(jest.mocked(initStripe).mock.calls[1]?.[0].stripeAccountId).toBeUndefined();
+  });
+
   it('allows delayed payments only on an eligible Australian intent', async () => {
     await launchGateway('order-au', { ...payment, payToAvailable: true });
     expect(initPaymentSheet).toHaveBeenLastCalledWith(expect.objectContaining({ allowsDelayedPaymentMethods: true }));

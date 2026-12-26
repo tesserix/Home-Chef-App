@@ -26,6 +26,7 @@ func TestRegionalPrivateStripePractice(t *testing.T) {
 	t.Cleanup(func() {
 		http.DefaultTransport = old
 		services.InvalidateStripe()
+		db.Where("chef_id=?", chef).Delete(&models.StripeDirectSandbox{})
 		db.Where("chef_id=?", chef).Delete(&models.StripeSandbox{})
 		db.Exec("DELETE FROM chef_profiles WHERE id=?", chef)
 	})
@@ -52,12 +53,22 @@ func TestRegionalPrivateStripePractice(t *testing.T) {
 		"AU": {Test: config.StripeCredentials{SecretKey: "rk_test_fixture"}},
 	}
 	var payments int
+	direct := false
 	http.DefaultTransport = regionalStripeTransport(func(r *http.Request) (*http.Response, error) {
 		require.Equal(t, "api.stripe.com", r.Host)
 		require.NoError(t, r.ParseForm())
 		var result string
 		switch r.URL.Path {
 		case "/v2/core/accounts":
+			if direct {
+				var request map[string]any
+				require.NoError(t, json.NewDecoder(r.Body).Decode(&request))
+				require.Equal(t, "full", request["dashboard"])
+				require.NotContains(t, request["configuration"], "recipient")
+				require.Equal(t, "direct+"+chef.String()+"-au@example.com", request["contact_email"])
+				result = `{"id":"acct_direct","identity":{"country":"AU"},"livemode":false}`
+				break
+			}
 			require.Equal(t, "POST", r.Method)
 			require.Equal(t, "2026-12-16.endive", r.Header.Get("Stripe-Version"))
 			require.Equal(t, "fe3dr-practice-"+chef.String()+"-AU", r.Header.Get("Idempotency-Key"))
@@ -71,11 +82,25 @@ func TestRegionalPrivateStripePractice(t *testing.T) {
 			require.JSONEq(t, `{"merchant":{"capabilities":{"card_payments":{"requested":true}}},"recipient":{"capabilities":{"stripe_balance":{"stripe_transfers":{"requested":true}}}}}`, string(configs))
 			result = `{"id":"acct_private","identity":{"country":"AU"},"livemode":false}`
 		case "/v1/account_links":
-			require.Equal(t, "acct_private", r.Form.Get("account"))
+			if direct {
+				require.Equal(t, "acct_direct", r.Form.Get("account"))
+			} else {
+				require.Equal(t, "acct_private", r.Form.Get("account"))
+			}
 			result = `{"url":"https://connect.stripe.com/test"}`
 		case "/v1/accounts/acct_private":
 			result = `{"id":"acct_private","country":"AU","charges_enabled":true}`
+		case "/v1/accounts/acct_direct":
+			result = `{"id":"acct_direct","country":"AU","charges_enabled":true,"payouts_enabled":true,"controller":{"fees":{"payer":"account"},"losses":{"payments":"stripe"},"stripe_dashboard":{"type":"full"}}}`
 		case "/v1/payment_intents":
+			if direct {
+				payments++
+				require.Equal(t, "acct_direct", r.Header.Get("Stripe-Account"))
+				require.False(t, r.Form.Has("on_behalf_of"))
+				require.False(t, r.Form.Has("transfer_data[destination]"))
+				result = `{"id":"pi_direct","currency":"aud","amount":1250,"amount_received":1250,"status":"succeeded","livemode":false}`
+				break
+			}
 			payments++
 			require.Equal(t, "pm_card_visa", r.Form.Get("payment_method"))
 			require.Equal(t, "acct_private", r.Form.Get("transfer_data[destination]"))
@@ -94,6 +119,14 @@ func TestRegionalPrivateStripePractice(t *testing.T) {
 	require.Contains(t, call("/checkout", 200), `"paid":true`)
 	require.Contains(t, call("/checkout", 200), `"paid":true`)
 	require.Equal(t, 1, payments)
+	direct = true
+	t.Setenv("STRIPE_AU_TEST_DIRECT_CHARGES", "true")
+	call("/checkout", 409)
+	call("/connect", 200)
+	for range 2 {
+		require.Contains(t, call("/checkout", 200), `"paid":true`)
+	}
+	require.Equal(t, 2, payments)
 	var profile models.ChefProfile
 	require.NoError(t, db.First(&profile, chef).Error)
 	require.Equal(t, "acct_untouched", profile.StripeAccountID)

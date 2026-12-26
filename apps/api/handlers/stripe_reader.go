@@ -38,7 +38,7 @@ func (h *PaymentHandler) CollectOnReader(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"status": "completed"})
 		return
 	}
-	if order.PaymentMethod != services.StripeReaderMethod || order.PaymentProvider != models.PaymentProviderStripe || order.Status != models.OrderStatusPending ||
+	if order.StripeDirectAccount != "" || order.PaymentMethod != services.StripeReaderMethod || order.PaymentProvider != models.PaymentProviderStripe || order.Status != models.OrderStatusPending ||
 		order.PaymentStatus != models.PaymentPending || order.FulfillmentType != models.FulfillmentPickup ||
 		order.Currency != "AUD" || order.Mode != models.NormalizeMode(order.Chef.Mode) || order.GatewayOrderID != "" ||
 		order.WalletApplied != 0 || order.LoyaltyApplied != 0 || services.StripeReaderFor(db, &order.Chef) == "" {
@@ -46,7 +46,7 @@ func (h *PaymentHandler) CollectOnReader(c *gin.Context) {
 		return
 	}
 	if req.CheckOnly {
-		client := h.stripePayments(order.Mode, "AU")
+		client := h.stripePayments(&order)
 		if client == nil || order.StripePaymentIntentID == "" || client.IsTestMode() != (order.Mode == models.ChefModeTest) {
 			c.AbortWithStatus(http.StatusConflict)
 			return

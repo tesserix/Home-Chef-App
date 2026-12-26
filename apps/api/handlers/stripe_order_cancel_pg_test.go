@@ -28,7 +28,7 @@ func checkWeeklyStripeCancellation(t *testing.T, db *gorm.DB, order models.Order
 		db.Exec("DELETE FROM cancellation_requests WHERE order_id=?", order.ID)
 	})
 	config.AppConfig.StripeMarkets = map[string]config.StripeMarketSlots{
-		"AU": {Test: config.StripeCredentials{SecretKey: "sk_test_fixture"}},
+		services.StripeMarketForCurrency(order.Currency): {Test: config.StripeCredentials{SecretKey: "sk_test_fixture"}},
 	}
 	services.InvalidateStripe()
 	count := 0
@@ -38,13 +38,19 @@ func checkWeeklyStripeCancellation(t *testing.T, db *gorm.DB, order models.Order
 		require.Equal(t, services.RefundFullIdempotencyKey(order.ID), r.Header.Get("Idempotency-Key"))
 		require.NoError(t, r.ParseForm())
 		require.Equal(t, order.StripePaymentIntentID, r.Form.Get("payment_intent"))
-		require.Equal(t, "true", r.Form.Get("reverse_transfer"))
+		require.Equal(t, order.StripeDirectAccount, r.Header.Get("Stripe-Account"))
+		if order.StripeDirectAccount == "" {
+			require.Equal(t, "true", r.Form.Get("reverse_transfer"))
+		} else {
+			require.False(t, r.Form.Has("reverse_transfer"))
+			require.False(t, r.Form.Has("refund_application_fee"))
+		}
 		amount, err := strconv.Atoi(r.Form.Get("amount"))
 		require.NoError(t, err)
 		require.Positive(t, amount)
-		require.LessOrEqual(t, amount, services.ToMinor(order.Total, "AUD"))
+		require.LessOrEqual(t, amount, services.ToMinor(order.Total, order.Currency))
 		count++
-		body := fmt.Sprintf(`{"id":"re_weekly","payment_intent":%q,"currency":"aud","amount":%d,"status":"succeeded"}`, order.StripePaymentIntentID, amount)
+		body := fmt.Sprintf(`{"id":"re_weekly","payment_intent":%q,"currency":%q,"amount":%d,"status":"succeeded"}`, order.StripePaymentIntentID, strings.ToLower(order.Currency), amount)
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
 	})
 	cancel := func(actor uuid.UUID, want int) {
@@ -71,7 +77,7 @@ func checkWeeklyStripeCancellation(t *testing.T, db *gorm.DB, order models.Order
 	require.Len(t, refunds, 1)
 	require.Equal(t, order.StripePaymentIntentID, refunds[0].ProviderPaymentID)
 	require.Equal(t, "re_weekly", refunds[0].ProviderRefundID)
-	require.Equal(t, "AUD", refunds[0].CurrencyCode)
+	require.Equal(t, order.Currency, refunds[0].CurrencyCode)
 	require.Equal(t, refreshed.RefundAmount, refunds[0].Amount)
 	require.Equal(t, models.RefundTxnSucceeded, refunds[0].Status)
 }

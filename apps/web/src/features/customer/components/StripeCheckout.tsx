@@ -8,6 +8,8 @@ export type StripeCheckoutPayment = {
   currency?: string;
   clientSecret: string;
   publishableKey: string;
+  stripeAccountId?: string;
+  merchantName?: string;
   stripePaymentIntentId: string;
 };
 
@@ -33,7 +35,7 @@ export function StripeCheckout({ orderId, payment, onConfirmed, onCancel }: Prop
     let element: StripePaymentElement | undefined;
     void (async () => {
       try {
-        const stripe = await loadStripeJs(payment.publishableKey);
+        const stripe = await loadStripeJs(payment.publishableKey, payment.stripeAccountId);
         if (disposed) return;
         if (!stripe || !mount.current) throw new Error('Stripe could not load. Return to your order and retry.');
         const elements = stripe.elements({ clientSecret: payment.clientSecret });
@@ -46,7 +48,7 @@ export function StripeCheckout({ orderId, payment, onConfirmed, onCancel }: Prop
       }
     })();
     return () => { disposed = true; checkout.current = null; element?.destroy(); };
-  }, [payment.clientSecret, payment.publishableKey]);
+  }, [payment.clientSecret, payment.publishableKey, payment.stripeAccountId]);
 
   useEffect(() => {
     if (!sharing || busy) return;
@@ -99,6 +101,7 @@ export function StripeCheckout({ orderId, payment, onConfirmed, onCancel }: Prop
   return (
     <section className="mx-auto max-w-lg space-y-4 p-6" aria-label="Stripe payment">
       <h1 className="text-2xl font-semibold">Complete your payment</h1>
+      {payment.stripeAccountId && <p>Paying {payment.merchantName || 'the kitchen'} directly.</p>}
       <p>Your payment details are collected securely by Stripe.</p>
       {payment.currency === 'AUD' && payment.amount != null && (
         <p className="text-xl font-semibold">A${(payment.amount / 100).toFixed(2)}</p>

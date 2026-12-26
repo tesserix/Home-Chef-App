@@ -39,11 +39,11 @@ type PaymentHandler struct {
 	stripe stripePayments
 }
 
-func (h *PaymentHandler) stripePayments(mode string, country string) stripePayments {
+func (h *PaymentHandler) stripePayments(order *models.Order) stripePayments {
 	if h.stripe != nil {
 		return h.stripe
 	}
-	if client := services.GetStripeFor(mode, country); client != nil {
+	if client := services.StripeForOrder(order); client != nil {
 		return client
 	}
 	return nil
@@ -123,7 +123,7 @@ func (h *PaymentHandler) CreateOrderPayment(c *gin.Context) {
 	// for the chef/driver split — a later admin retune of the runtime rate can no
 	// longer make the settlement statement disagree with the transfer already sent.
 	// Skip if already frozen (idempotent on a retry of an unpaid order).
-	if order.CommissionRate <= 0 && !strings.EqualFold(order.Currency, "AUD") {
+	if order.StripeDirectAccount == "" && order.CommissionRate <= 0 && !strings.EqualFold(order.Currency, "AUD") {
 		rate := services.GetCommissionRate(database.DB)
 		database.DB.Model(&order).Update("commission_rate", rate)
 		order.CommissionRate = rate // same request uses the frozen rate
@@ -211,7 +211,7 @@ func (h *PaymentHandler) settleFullWalletOrder(c *gin.Context, order *models.Ord
 
 // createStripePayment prepares or reuses a destination charge in the order's frozen currency.
 func (h *PaymentHandler) createStripePayment(c *gin.Context, order *models.Order, userID uuid.UUID) {
-	st := h.stripePayments(order.Mode, services.StripeMarketForCurrency(order.Currency))
+	st := h.stripePayments(order)
 	if st == nil {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Stripe gateway not configured"})
 		return
@@ -262,14 +262,31 @@ func (h *PaymentHandler) createStripePayment(c *gin.Context, order *models.Order
 		return
 	}
 	// Decided once, before the first charge attempt, so every retry sends the same request.
-	if config.AppConfig != nil && config.AppConfig.StripeWeeklyPayouts && order.StripePaymentIntentID == "" {
+	direct := order.StripeDirectAccount != ""
+	if direct {
+		if order.StripeDirectAccount != order.Chef.StripeAccountID || order.Chef.PayoutCountry != services.StripeMarketForCurrency(currency) ||
+			order.PlatformFee != 0 || order.CommissionRate != 0 || order.DriverTip != 0 ||
+			(order.FulfillmentType != models.FulfillmentPickup && order.FulfillmentType != models.FulfillmentChefDelivery) {
+			c.JSON(http.StatusConflict, gin.H{"error": "This order no longer matches the kitchen payment setup"})
+			return
+		}
+		if order.StripePaymentIntentID == "" && !services.DirectMerchantReady(&order.Chef) {
+			c.JSON(409, gin.H{"error": "This kitchen is not ready for direct Stripe payments"})
+			return
+		}
+	}
+	if !direct && config.AppConfig != nil && config.AppConfig.StripeWeeklyPayouts && order.StripePaymentIntentID == "" {
 		if err := services.DeferChefTransfer(database.DB, order, order.Chef.StripeAccountID, currency); err != nil {
 			log.Printf("Failed to record chef payout for order %s: %v", order.ID, err)
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to initiate payment"})
 			return
 		}
 	}
-	deferTransfer := services.IsChefTransferDeferred(database.DB, order.ID)
+	deferTransfer := !direct && services.IsChefTransferDeferred(database.DB, order.ID)
+	destination := order.Chef.StripeAccountID
+	if direct {
+		destination, applicationFee = "", 0
+	}
 
 	createIntent := func(key string) (*services.StripePaymentIntent, error) {
 		return st.CreatePaymentIntent(c.Request.Context(), &services.StripePaymentIntentRequest{
@@ -278,7 +295,7 @@ func (h *PaymentHandler) createStripePayment(c *gin.Context, order *models.Order
 			Amount:              totalMinor,
 			Currency:            currency,
 			ReceiptEmail:        order.Customer.Email,
-			DestinationAccount:  order.Chef.StripeAccountID,
+			DestinationAccount:  destination,
 			ApplicationFeeCents: applicationFee,
 			DeferTransfer:       deferTransfer,
 			Description:         fmt.Sprintf("Fe3dr order %s", order.OrderNumber),
@@ -310,7 +327,7 @@ func (h *PaymentHandler) createStripePayment(c *gin.Context, order *models.Order
 		return
 	}
 	// Settlement merchant is immutable: retire an unpaid legacy intent before replacement.
-	if order.StripePaymentIntentID != "" && (pi.Status == "requires_payment_method" || pi.Status == "requires_confirmation" || pi.Status == "canceled") {
+	if !direct && order.StripePaymentIntentID != "" && (pi.Status == "requires_payment_method" || pi.Status == "requires_confirmation" || pi.Status == "canceled") {
 		if pi.OnBehalfOf != "" && pi.OnBehalfOf != order.Chef.StripeAccountID {
 			c.JSON(http.StatusBadGateway, gin.H{"error": "Stripe settlement account does not match the order"})
 			return
@@ -361,6 +378,8 @@ func (h *PaymentHandler) createStripePayment(c *gin.Context, order *models.Order
 	c.JSON(http.StatusOK, gin.H{
 		"provider":              "stripe",
 		"stripePaymentIntentId": pi.ID,
+		"stripeAccountId":       order.StripeDirectAccount,
+		"merchantName":          order.Chef.BusinessName,
 		"submitted":             pi.Status == "processing" || pi.Status == "succeeded",
 		"payToAvailable":        pi.OffersPayTo() && pi.Status == "requires_payment_method",
 		"clientSecret":          pi.ClientSecret,
@@ -443,7 +462,7 @@ func (h *PaymentHandler) verifyStripePayment(c *gin.Context, order *models.Order
 		return
 	}
 
-	st := h.stripePayments(order.Mode, services.StripeMarketForCurrency(order.Currency))
+	st := h.stripePayments(order)
 	if st == nil {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Stripe gateway not configured"})
 		return
@@ -886,7 +905,7 @@ func (h *PaymentHandler) InitiateRefund(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "No Stripe payment found for this order"})
 			return
 		}
-		st := services.GetStripeFor(order.Mode, services.StripeMarketForCurrency(order.Currency))
+		st := services.StripeForOrder(&order)
 		if st == nil {
 			releaseReservation()
 			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Stripe gateway not configured"})
@@ -1095,12 +1114,20 @@ func (h *PaymentHandler) StripeWebhook(c *gin.Context) {
 	}
 
 	signature := c.GetHeader("Stripe-Signature")
-	if !services.VerifyStripeWebhookSignatureFor(slot, body, signature, market) {
+	connect := c.Query("connect") == "1"
+	var authenticated bool
+	if connect {
+		authenticated = services.VerifyConnectSignature(slot, market, body, signature)
+	} else {
+		authenticated = services.VerifyStripeWebhookSignatureFor(slot, body, signature, market)
+	}
+	if !authenticated {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid signature"})
 		return
 	}
 
 	var event struct {
+		Account string `json:"account"`
 		Livemode *bool  `json:"livemode"`
 		ID   string `json:"id"`
 		Type string `json:"type"`
@@ -1141,11 +1168,24 @@ func (h *PaymentHandler) StripeWebhook(c *gin.Context) {
 			}
 		}
 	}
+	if (connect && !services.ValidStripeAccount(event.Account)) || (!connect && event.Account != "" && event.Type != "account.updated") {
+		c.AbortWithStatus(http.StatusUnprocessableEntity)
+		return
+	}
+	owned, err := stripeEventOwner(database.DB.WithContext(c.Request.Context()), event.Type, event.Account, slot, market, event.Data.Object)
+	if err != nil {
+		c.AbortWithStatus(http.StatusInternalServerError)
+		return
+	}
+	if !owned {
+		c.JSON(http.StatusOK, gin.H{"status":"ignored"})
+		return
+	}
 	log.Printf("Stripe webhook received: %s (%s)", event.Type, event.ID)
 
 	switch event.Type {
 	case "payment_intent.succeeded":
-		if err := h.handleStripePaymentSucceeded(c.Request.Context(), event.Data.Object); err != nil {
+		if err := h.confirmStripeEvent(c.Request.Context(), event.Account, event.Data.Object); err != nil {
 			log.Printf("Stripe webhook %s failed: %v", event.ID, err)
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Payment event could not be processed"})
 			return
@@ -1157,6 +1197,13 @@ func (h *PaymentHandler) StripeWebhook(c *gin.Context) {
 			return
 		}
 	case "charge.refunded", "refund.created", "refund.updated", "refund.failed":
+		if connect {
+			if err := syncMerchantRefund(c.Request.Context(), database.DB, event.Account, event.Data.Object); err != nil {
+				c.AbortWithStatus(http.StatusInternalServerError)
+				return
+			}
+			break
+		}
 		handle := h.handleStripeRefund
 		if event.Type == "charge.refunded" {
 			handle = h.handleStripeChargeRefunded
@@ -1191,7 +1238,12 @@ func (h *PaymentHandler) StripeWebhook(c *gin.Context) {
 }
 
 func (h *PaymentHandler) handleStripePaymentSucceeded(ctx context.Context, obj json.RawMessage) error {
-	var pi services.StripePaymentIntent
+	return h.confirmStripeEvent(ctx, "", obj)
+}
+
+func (h *PaymentHandler) confirmStripeEvent(ctx context.Context, account string, obj json.RawMessage) error {
+	// Stripe signs the account on the event envelope, outside data.object.
+	pi := services.StripePaymentIntent{AccountContext: account}
 	if err := json.Unmarshal(obj, &pi); err != nil {
 		return fmt.Errorf("parse stripe payment intent: %w", err)
 	}
@@ -1206,8 +1258,8 @@ func (h *PaymentHandler) handleStripePaymentSucceeded(ctx context.Context, obj j
 		return err
 	}
 	// The webhook includes eligible methods, not the method actually charged.
-	if len(pi.PaymentMethodTypes) > 0 {
-		st := h.stripePayments(order.Mode, services.StripeMarketForCurrency(order.Currency))
+	if order.StripeDirectAccount != "" || len(pi.PaymentMethodTypes) > 0 {
+		st := h.stripePayments(&order)
 		if st == nil {
 			return errors.New("missing Stripe gateway")
 		}

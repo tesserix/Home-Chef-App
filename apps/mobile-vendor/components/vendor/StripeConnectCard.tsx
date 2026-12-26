@@ -23,6 +23,7 @@ import {
 // web portal, never back in the app.
 
 interface PracticeStatus {
+  directCharges?: boolean;
   configured: boolean;
   liveConfigured: boolean;
   connected?: boolean;
@@ -58,7 +59,7 @@ export function StripeConnectCard({ country, currency }: { country: string; curr
   const refreshLink = useRefreshStripeOnboardingLink();
 
   const connected = data?.connected ?? false;
-  const ready = Boolean(data?.connected && data.chargesEnabled && data.payoutsEnabled);
+  const ready = Boolean(data?.connected && data.chargesEnabled && data.payoutsEnabled && (!data.directCharges || data.directReady));
   const busy = createAccount.isPending || refreshLink.isPending;
 
   async function openOnboarding(url: string): Promise<void> {
@@ -93,7 +94,7 @@ export function StripeConnectCard({ country, currency }: { country: string; curr
 
   return (
     <View style={styles.card}>
-      <Text style={styles.title}>Stripe sandbox</Text>
+      <Text style={styles.title}>{test?.directCharges ? 'Stripe sandbox · direct payments' : 'Stripe sandbox'}</Text>
       <Text style={styles.para}>Practise with a test account. Use Stripe test details only. No real money moves and no meal is sent to the kitchen.</Text>
       {practice.isLoading ? <ActivityIndicator /> : practice.isError ? (
         <Text style={styles.para}>Could not retrieve your test account.</Text>
@@ -148,6 +149,11 @@ export function StripeConnectCard({ country, currency }: { country: string; curr
           </View>
         ) : (
           <View style={styles.body}>
+            {data?.directCharges && (
+              <Text style={styles.para}>
+                Customers pay your Stripe account directly. Stripe deducts its processing fees. Fe3dr takes no commission.
+              </Text>
+            )}
             {data?.warning ? (
               <View style={styles.warning}>
                 <TriangleAlert size={14} color={theme.colors.ink.soft} />
@@ -186,7 +192,9 @@ export function StripeConnectCard({ country, currency }: { country: string; curr
                 <Text style={styles.para}>
                   {ready
                     ? `Your Stripe account${data?.country ? ` (${data.country})` : ''} is verified.`
-                    : 'Stripe has not finished verifying you yet. Reopen their pages to complete the remaining steps.'}
+                    : data?.directCharges && data.chargesEnabled && data.payoutsEnabled
+                      ? 'Ask Fe3dr support to check your Stripe account type before accepting direct payments.'
+                      : 'Stripe has not finished verifying you yet. Reopen their pages to complete the remaining steps.'}
                 </Text>
 
                 {!ready ? (
