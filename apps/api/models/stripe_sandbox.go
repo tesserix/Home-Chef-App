@@ -6,8 +6,8 @@ import (
 	"github.com/google/uuid"
 )
 
-// StripeSandbox holds a private practice checkout. Nothing here is payable,
-// visible to shoppers or consumed by the order, dispatch or settlement workers.
+// StripeSandbox holds a private practice checkout. Only its verified account
+// can be reused by the same test kitchen. Live checkout never reads this row.
 type StripeSandbox struct {
 	ChefID    uuid.UUID `gorm:"type:uuid;primaryKey"`
 	Country   string    `gorm:"size:2;primaryKey"`

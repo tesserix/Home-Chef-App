@@ -47,3 +47,15 @@ describe('StripeCheckout', () => {
     expect(sdk.confirmPayment).not.toHaveBeenCalled();
   });
 });
+
+it('shares only an authenticated order link for eligible PayTo checkouts', async () => {
+  gateway();
+  const props = { orderId: 'order-1', payment, onConfirmed: vi.fn(), onCancel: vi.fn() };
+  const { rerender } = render(<StripeCheckout {...props} />);
+  expect(screen.queryByText(/PayID/)).toBeNull();
+  rerender(<StripeCheckout {...props} payment={{ ...payment, payToAvailable: true }} />);
+  await userEvent.click(screen.getByText(/Show QR/));
+  const link = screen.getByRole('link', { name: 'Open on this device' });
+  expect(link).toHaveAttribute('href', window.location.origin + '/orders/order-1?payto=1');
+  expect(screen.getByRole('img', { name: /Scan/ })).toBeInTheDocument();
+});

@@ -1,3 +1,5 @@
+import { useRef } from 'react';
+import { randomUUID } from 'expo-crypto';
 // Checkout-specific hooks for order creation and payment status polling.
 // NOTE: useOrders / useOrder (order history) live in hooks/useOrderHistory.ts — Plan 05.
 // Do NOT add general order list/detail hooks here.
@@ -7,6 +9,7 @@ import { api } from '../lib/api';
 import type { Order } from '../types/customer';
 
 interface CreateOrderPayload {
+  payAtReader?: boolean;
   chefId: string;
   // `notes` is the per-item wire field (apps/api CreateOrderItem.json:"notes").
   // modifierOptionIds are the selected add-ons for the line (#232).
@@ -56,12 +59,16 @@ interface CreateOrderPayload {
 
 export function useCreateOrder() {
   const queryClient = useQueryClient();
+  const attempt = useRef<{ body: string; id: string } | null>(null);
   // CreateOrder returns the order BARE (c.JSON(StatusCreated, order.ToResponse())),
   // with `id` at the top level — not wrapped in {data}. Wrap it here so callers
   // can keep reading `result.data.id`.
   return useMutation<{ data: Order }, Error, CreateOrderPayload>({
-    mutationFn: (payload) =>
-      api.post<Order>('/v1/orders', payload).then((r) => ({ data: r.data })),
+    mutationFn: (payload) => {
+      const body = JSON.stringify(payload);
+      if (attempt.current?.body !== body) attempt.current = { body, id: randomUUID() };
+      return api.post<Order>('/v1/orders', { ...payload, checkoutId: attempt.current.id }).then((r) => ({ data: r.data }));
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['orders'] });
     },

@@ -77,7 +77,11 @@ func regionalWeeklyOrder(t *testing.T, testPayment bool) {
 	// same dish on another date and must reserve only the selected day.
 	customer := regionalDriverUser(t, db)
 	if testPayment {
-		require.NoError(t, db.Exec("UPDATE chef_profiles SET mode='test',payment_provider='stripe',stripe_account_id='acct_fixture',stripe_charges_enabled=true WHERE id=?", chef).Error)
+		require.NoError(t, db.Exec("UPDATE chef_profiles SET mode='test',payment_provider='stripe',stripe_account_id='',stripe_charges_enabled=false WHERE id=?", chef).Error)
+		now := time.Now()
+		practice := models.StripeSandbox{ChefID: chef, Country: "AU", AccountID: "acct_fixture", IntentID: "pi_practice", PaidAt: &now}
+		require.NoError(t, db.Create(&practice).Error)
+		t.Cleanup(func() { db.Delete(&practice) })
 		require.NoError(t, db.Exec("UPDATE menu_items SET mode='test' WHERE chef_id=?", chef).Error)
 	}
 	require.NoError(t, db.Exec("UPDATE chef_profiles SET offers_pickup=true, accepting_orders=false, payout_country='AU' WHERE id=?", chef).Error)
@@ -134,6 +138,7 @@ func regionalWeeklyOrder(t *testing.T, testPayment bool) {
 		require.Equal(t, 200, created.Code)
 		require.Len(t, stub.created, 1)
 		require.Equal(t, amount, stub.created[0].Amount)
+		require.Equal(t, "acct_fixture", stub.created[0].DestinationAccount)
 		require.Equal(t, order.ID.String(), stub.created[0].Metadata["order_id"])
 		verify := func(want int) {
 			w := callPay(customer, "POST", endpoint+"/verify", func(r *gin.Engine, h *PaymentHandler) {
@@ -155,7 +160,11 @@ func regionalWeeklyOrder(t *testing.T, testPayment bool) {
 			require.EqualValues(t, 1, count)
 		}
 	}
-	require.NoError(t, services.ReleaseOrderCapacity(db, &order))
+	if testPayment {
+		checkWeeklyStripeCancellation(t, db, order)
+	} else {
+		require.NoError(t, services.ReleaseOrderCapacity(db, &order))
+	}
 	limit := 1
 	_, sold := services.RemainingToday(dish.ID, &limit, day)
 	require.False(t, sold)

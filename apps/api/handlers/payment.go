@@ -71,6 +71,10 @@ func (h *PaymentHandler) CreateOrderPayment(c *gin.Context) {
 		return
 	}
 
+	if order.Status == models.OrderStatusCancelled || order.Status == models.OrderStatusRejected || order.Status == models.OrderStatusRefunded || order.PaymentStatus == models.PaymentRefunded {
+		c.JSON(http.StatusConflict, gin.H{"error": "This order can no longer be paid"})
+		return
+	}
 	if order.PaymentStatus == models.PaymentCompleted {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Order already paid"})
 		return
@@ -85,6 +89,10 @@ func (h *PaymentHandler) CreateOrderPayment(c *gin.Context) {
 	// balance and post a rupee amount, so any drift between the two views showed the
 	// customer one figure and charged another. An older build posting a bare
 	// {"walletAmount": N} is read as an explicit wallet request.
+	if order.PaymentMethod == services.StripeReaderMethod {
+		c.JSON(http.StatusConflict, gin.H{"error": "Pay at the kitchen reader for this order"})
+		return
+	}
 	rawBody, _ := io.ReadAll(c.Request.Body)
 	var creditReq services.CreditRequest
 	if len(rawBody) > 0 {
@@ -218,6 +226,7 @@ func (h *PaymentHandler) createStripePayment(c *gin.Context, order *models.Order
 		return
 	}
 
+	useVerifiedTestDestination(database.DB.WithContext(c.Request.Context()), order)
 	if order.Chef.StripeAccountID == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Chef has not completed Stripe onboarding"})
 		return
@@ -264,6 +273,7 @@ func (h *PaymentHandler) createStripePayment(c *gin.Context, order *models.Order
 
 	createIntent := func(key string) (*services.StripePaymentIntent, error) {
 		return st.CreatePaymentIntent(c.Request.Context(), &services.StripePaymentIntentRequest{
+			CardPresent:         order.PaymentMethod == services.StripeReaderMethod,
 			IdempotencyKey:      key,
 			Amount:              totalMinor,
 			Currency:            currency,
@@ -326,7 +336,9 @@ func (h *PaymentHandler) createStripePayment(c *gin.Context, order *models.Order
 		return
 	}
 
-	result := database.DB.WithContext(c.Request.Context()).Model(&models.Order{}).Where("id = ? AND (COALESCE(stripe_payment_intent_id, '') = ? OR stripe_payment_intent_id = ?)", order.ID, order.StripePaymentIntentID, pi.ID).Updates(map[string]interface{}{
+	result := database.DB.WithContext(c.Request.Context()).Model(&models.Order{}).
+		Where("status NOT IN ? AND payment_status IN ?", []models.OrderStatus{models.OrderStatusCancelled, models.OrderStatusRejected, models.OrderStatusRefunded}, []models.PaymentStatus{models.PaymentPending, models.PaymentFailed}).
+		Where("id = ? AND (COALESCE(stripe_payment_intent_id, '') = ? OR stripe_payment_intent_id = ?)", order.ID, order.StripePaymentIntentID, pi.ID).Updates(map[string]interface{}{
 		"stripe_payment_intent_id": pi.ID,
 		"payment_provider":         "stripe",
 	})
@@ -341,9 +353,16 @@ func (h *PaymentHandler) createStripePayment(c *gin.Context, order *models.Order
 		return
 	}
 
+	if order.PaymentMethod == services.StripeReaderMethod {
+		processReader(c, st, order, pi, false)
+		return
+	}
+	c.Header("Cache-Control", "no-store")
 	c.JSON(http.StatusOK, gin.H{
 		"provider":              "stripe",
 		"stripePaymentIntentId": pi.ID,
+		"submitted":             pi.Status == "processing" || pi.Status == "succeeded",
+		"payToAvailable":        pi.OffersPayTo() && pi.Status == "requires_payment_method",
 		"clientSecret":          pi.ClientSecret,
 		"publishableKey":        st.GetPublishableKey(),
 		"amount":                totalMinor,
@@ -1064,19 +1083,25 @@ func (h *PaymentHandler) StripeWebhook(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid Stripe credential slot"})
 		return
 	}
-	body, err := io.ReadAll(c.Request.Body)
+	market := strings.ToUpper(strings.TrimSpace(c.Query("market")))
+	if market != "" && market != "AU" && market != "NZ" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Unsupported Stripe market"})
+		return
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(c.Writer, c.Request.Body, 1<<20))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Failed to read body"})
 		return
 	}
 
 	signature := c.GetHeader("Stripe-Signature")
-	if !services.VerifyStripeWebhookSignatureFor(slot, body, signature, c.Query("market")) {
+	if !services.VerifyStripeWebhookSignatureFor(slot, body, signature, market) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid signature"})
 		return
 	}
 
 	var event struct {
+		Livemode *bool  `json:"livemode"`
 		ID   string `json:"id"`
 		Type string `json:"type"`
 		Data struct {
@@ -1088,10 +1113,9 @@ func (h *PaymentHandler) StripeWebhook(c *gin.Context) {
 		return
 	}
 
-	market := strings.ToUpper(strings.TrimSpace(c.Query("market")))
 	if market != "" {
-		if market != "AU" && market != "NZ" {
-			c.JSON(400, gin.H{"error": "Unsupported Stripe market"})
+		if event.Livemode == nil || *event.Livemode != (slot == models.ChefModeLive) {
+			c.JSON(http.StatusUnprocessableEntity, gin.H{"error": "Stripe event environment mismatch"})
 			return
 		}
 		var object struct {
@@ -1181,6 +1205,18 @@ func (h *PaymentHandler) handleStripePaymentSucceeded(ctx context.Context, obj j
 	if err := services.ValidateStripeOrderPayment(&order, &pi); err != nil {
 		return err
 	}
+	// The webhook includes eligible methods, not the method actually charged.
+	if len(pi.PaymentMethodTypes) > 0 {
+		st := h.stripePayments(order.Mode, services.StripeMarketForCurrency(order.Currency))
+		if st == nil {
+			return errors.New("missing Stripe gateway")
+		}
+		current, err := st.FetchPaymentIntent(ctx, pi.ID)
+		if err != nil || current == nil || current.Method == "" {
+			return errors.New("could not confirm Stripe payment method")
+		}
+		pi = *current
+	}
 	_, err := services.CompleteStripeOrder(ctx, database.DB, &order, &pi)
 	return err
 }
@@ -1190,14 +1226,20 @@ func (h *PaymentHandler) handleStripePaymentFailed(obj json.RawMessage) error {
 	if err := json.Unmarshal(obj, &pi); err != nil {
 		return fmt.Errorf("parse stripe payment intent: %w", err)
 	}
-	log.Printf("Stripe payment failed: %s", pi.ID)
+	if strings.TrimSpace(pi.ID) == "" || pi.Currency == "" {
+		return errors.New("missing Stripe payment intent ID or currency")
+	}
+	mode := models.ChefModeTest
+	if pi.Livemode {
+		mode = models.ChefModeLive
+	}
+	match := "stripe_payment_intent_id = ? AND payment_provider = ? AND mode = ? AND currency = ?"
+	args := []any{pi.ID, models.PaymentProviderStripe, mode, strings.ToUpper(pi.Currency)}
 
 	// Guarded: only transition from a non-terminal state (#563 — was UNCONDITIONAL and
 	// could overwrite a completed/refunded order on an out-of-order/duplicate delivery).
 	res := database.DB.Model(&models.Order{}).
-		Where("stripe_payment_intent_id = ? AND payment_status NOT IN ?", pi.ID, []models.PaymentStatus{
-			models.PaymentCompleted, models.PaymentFailed, models.PaymentRefunded,
-		}).
+		Where(match, args...).Where("payment_status = ?", models.PaymentPending).
 		Update("payment_status", models.PaymentFailed)
 	if res.Error != nil {
 		return fmt.Errorf("record stripe payment failure %s: %w", pi.ID, res.Error)
@@ -1206,8 +1248,8 @@ func (h *PaymentHandler) handleStripePaymentFailed(obj json.RawMessage) error {
 	if res.RowsAffected > 0 {
 		var ord models.Order
 		if err := database.DB.Select("id").
-			Where("stripe_payment_intent_id = ?", pi.ID).First(&ord).Error; err == nil {
-			services.NotifyPaymentFailed(database.DB, ord.ID, "card declined")
+			Where(match, args...).First(&ord).Error; err == nil {
+			services.NotifyPaymentFailed(database.DB, ord.ID, "payment failed")
 		}
 	}
 	return nil

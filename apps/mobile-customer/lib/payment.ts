@@ -35,6 +35,8 @@ export interface GatewayPaymentData {
   cashfreePaymentSessionId?: string;
   cashfreeOrderId?: string;
   cashfreeEnv?: string;
+  submitted?: boolean;
+  payToAvailable?: boolean;
   stripePaymentIntentId?: string;
   clientSecret?: string;
   publishableKey?: string;
@@ -83,7 +85,10 @@ export async function launchGateway(
     }
     const { initStripe, initPaymentSheet, presentPaymentSheet, handleURLCallback } =
       require('@stripe/stripe-react-native') as typeof import('@stripe/stripe-react-native');
+    const merchantIdentifier = process.env.EXPO_PUBLIC_STRIPE_MERCHANT_ID;
+    const australian = data.currency === 'AUD';
     await initStripe({
+      ...(australian && merchantIdentifier ? { merchantIdentifier } : {}),
       publishableKey: data.publishableKey,
       urlScheme: 'homechef-customer',
     });
@@ -93,9 +98,13 @@ export async function launchGateway(
     try {
       const { error: setupError } = await initPaymentSheet({
         merchantDisplayName: 'Fe3dr',
+        ...(australian ? {
+          googlePay: { merchantCountryCode: 'AU', testEnv: data.publishableKey.startsWith('pk_test_') },
+          ...(merchantIdentifier ? { applePay: { merchantCountryCode: 'AU' } } : {}),
+        } : {}),
         paymentIntentClientSecret: data.clientSecret,
         returnURL: `homechef-customer://payment/result?order_id=${encodeURIComponent(orderId)}`,
-        allowsDelayedPaymentMethods: false,
+        allowsDelayedPaymentMethods: data.currency === 'AUD' && data.payToAvailable === true,
         defaultBillingDetails: {
           name: data.prefill?.name,
           email: data.prefill?.email,
@@ -201,7 +210,7 @@ export async function startOrderPayment(
 
   // Full-wallet order: store credit covered the total, so the server already
   // marked it paid — no gateway sheet. Go straight to the result poller.
-  if (data.provider === 'wallet' || data.paid) {
+  if (data.provider === 'wallet' || data.paid || (data.provider === 'stripe' && data.submitted)) {
     router.replace(`/payment/result?order_id=${orderId}`);
     return;
   }

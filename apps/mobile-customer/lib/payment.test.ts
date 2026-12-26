@@ -84,6 +84,24 @@ describe('Stripe checkout', () => {
     jest.mocked(api.post).mockResolvedValue({ data: { status: 'completed' } });
   });
 
+  it('allows delayed payments only on an eligible Australian intent', async () => {
+    await launchGateway('order-au', { ...payment, payToAvailable: true });
+    expect(initPaymentSheet).toHaveBeenLastCalledWith(expect.objectContaining({ allowsDelayedPaymentMethods: true }));
+    await launchGateway('order-nz', { ...payment, currency: 'NZD', payToAvailable: true });
+    expect(initPaymentSheet).toHaveBeenLastCalledWith(expect.objectContaining({ allowsDelayedPaymentMethods: false }));
+  });
+
+  it('keeps Australian wallets in the same environment as the payment', async () => {
+    await launchGateway('order-au', payment);
+    expect(initPaymentSheet).toHaveBeenLastCalledWith(expect.objectContaining({
+      googlePay: { merchantCountryCode: 'AU', testEnv: true },
+    }));
+    await launchGateway('order-au', { ...payment, publishableKey: 'pk_live_fixture' });
+    expect(initPaymentSheet).toHaveBeenLastCalledWith(expect.objectContaining({
+      googlePay: { merchantCountryCode: 'AU', testEnv: false },
+    }));
+  });
+
   it('opens PaymentSheet then verifies through the existing order API', async () => {
     await launchGateway('order-au', payment);
     expect(initStripe).toHaveBeenCalledWith(

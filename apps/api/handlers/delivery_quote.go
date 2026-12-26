@@ -205,6 +205,7 @@ func (h *OrderHandler) QuoteDeliveryFee(c *gin.Context) {
 		return
 	}
 	resp["paymentProvider"] = resolvedProvider
+	resp["readerAvailable"] = services.StripeReaderFor(database.DB, &chef) != ""
 
 	// Credit preview. The checkout screen renders the wallet/loyalty card BEFORE an
 	// order exists, so it cannot use the order-scoped quote endpoint. Running the

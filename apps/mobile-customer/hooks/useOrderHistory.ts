@@ -55,6 +55,7 @@ interface ApiOrder {
   id: string;
   orderNumber: string;
   status: Order['status'];
+  paymentMethod?: string;
   paymentStatus?: Order['paymentStatus'];
   total?: number;
   fulfillmentType?: Order['fulfillmentType'];
@@ -131,6 +132,7 @@ function mapOrder(raw: ApiOrder): Order {
     orderNumber: raw.orderNumber,
     currency: raw.currency,
     status: raw.status,
+    paymentMethod: raw.paymentMethod,
     paymentStatus: raw.paymentStatus,
     cancelReason: raw.cancelReason,
     refundAmount: raw.refundAmount,

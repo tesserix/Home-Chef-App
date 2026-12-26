@@ -1,6 +1,7 @@
 package services
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
@@ -124,7 +125,7 @@ func IssueOrderGatewayRefund(order *models.Order, amountPaise int, notes map[str
 
 	case models.PaymentProviderStripe:
 		st := GetStripeFor(order.Mode, StripeMarketForCurrency(order.Currency))
-		if st == nil {
+		if st == nil || st.IsTestMode() != (order.Mode == models.ChefModeTest) {
 			return nil, fmt.Errorf("stripe gateway not configured")
 		}
 		currency := strings.ToLower(order.Currency)
@@ -161,6 +162,11 @@ func IssueOrderGatewayRefund(order *models.Order, amountPaise int, notes map[str
 			}
 			return nil, err
 		}
+		if notes["scope"] == "cancellation" {
+			if err := confirmedCancellationRefund(st, r, reference, currency, request.Amount); err != nil {
+				return nil, err
+			}
+		}
 		return &GatewayRefundResult{RefundID: r.ID, Status: r.Status}, nil
 
 	default:
@@ -186,4 +192,23 @@ func cashfreeRefundNote(order *models.Order, notes map[string]string) string {
 		note = note[:100]
 	}
 	return note
+}
+
+// A replayed POST may return Stripe's cached pending response. Fetch the
+// current state before allowing the cancellation ledger to record success.
+func confirmedCancellationRefund(st *StripeClient, refund *StripeRefund, intent, currency string, amount int) error {
+	if refund == nil || refund.ID == "" {
+		return ErrRefundUnconfirmed
+	}
+	if refund.Status == "pending" || refund.Status == "requires_action" {
+		current, err := st.FetchRefund(context.Background(), refund.ID)
+		if err != nil || current == nil || current.ID != refund.ID {
+			return ErrRefundUnconfirmed
+		}
+		*refund = *current
+	}
+	if refund.Status != "succeeded" || refund.PaymentIntent != intent || refund.Amount != amount || !strings.EqualFold(refund.Currency, currency) {
+		return ErrRefundUnconfirmed
+	}
+	return nil
 }

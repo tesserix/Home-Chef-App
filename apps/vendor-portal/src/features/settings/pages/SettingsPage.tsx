@@ -643,6 +643,9 @@ function StripeConnectCard() {
         ) : null}
       </div>
 
+      {data?.connected && (data.country === "AU" || data.country === "NZ") && (
+        <StripeCredentialForm key={data.accountId} accountId={data.accountId} />
+      )}
       {isLoading ? (
         <div className="mt-4 flex items-center justify-center py-8">
           <div className="h-6 w-6 animate-spin rounded-full border-2 border-herb border-t-transparent" />
@@ -764,5 +767,55 @@ function StripeConnectCard() {
         </div>
       )}
     </motion.div>
+  );
+}
+
+function StripeCredentialForm({ accountId }: { accountId: string }) {
+  const [saving, setSaving] = useState(false);
+  const { data, refetch } = useQuery({
+    queryKey: ['stripe-credentials', accountId],
+    queryFn: () => apiClient.get<{ configured: boolean; mode: 'test' | 'live' }>('/chef/stripe/credentials'),
+    retry: false,
+    gcTime: 0,
+  });
+  if (!data) return null;
+  return (
+    <details className="mt-4 rounded-xl border border-mist p-4">
+      <summary className="cursor-pointer text-sm font-semibold">
+        Optional Stripe key · {data.mode === 'test' ? 'Sandbox' : 'Live'} · {data.configured ? 'Saved' : 'Not set'}
+      </summary>
+      <p className="my-3 text-sm text-ink-soft">
+        Connect handles checkout and payouts without a key. To verify and store a separate account credential,
+        use a restricted key with account read access only. Never enter a full secret key.
+      </p>
+      <form autoComplete="off" onSubmit={async (event) => {
+        event.preventDefault();
+        if (saving) return;
+        const form = event.currentTarget;
+        const secretKey = String(new FormData(form).get('secretKey') ?? '').trim();
+        form.reset();
+        setSaving(true);
+        try {
+          await apiClient.put('/chef/stripe/credentials', { secretKey });
+          await refetch();
+          toast.success('Stripe account verified and key encrypted.');
+        } catch {
+          toast.error('Could not save this key. Check the account, permissions and payment mode.');
+        } finally {
+          setSaving(false);
+        }
+      }}>
+        <label className="block text-sm font-medium">
+          Restricted key for {accountId}
+          <input type="password" name="secretKey" required autoComplete="new-password" spellCheck={false}
+            disabled={saving} placeholder={'rk_' + data.mode + '_…'} maxLength={512}
+            pattern={'rk_' + data.mode + '_[a-zA-Z0-9]{16,}'}
+            className="mt-2 block w-full rounded-lg border border-mist p-3" />
+        </label>
+        <button type="submit" disabled={saving} className="mt-3 rounded-lg bg-herb px-4 py-3 text-sm font-semibold text-white">
+          {saving ? 'Verifying…' : data.configured ? 'Verify and replace key' : 'Verify and save key'}
+        </button>
+      </form>
+    </details>
   );
 }

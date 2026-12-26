@@ -502,6 +502,7 @@ export default function OrderDetailScreen() {
   // An order can be created but unpaid (verify failed, sheet dismissed, etc.).
   // Surface a clear Pay-now path so the customer can complete payment.
   const needsPayment =
+    order.paymentMethod !== 'stripe_reader' &&
     (order.paymentStatus === 'pending' || order.paymentStatus === 'failed') &&
     order.status !== 'cancelled' &&
     order.status !== 'delivered';
@@ -608,8 +609,13 @@ export default function OrderDetailScreen() {
           </View>
         ) : null}
 
+        {order.paymentMethod === 'stripe_reader' && order.status === 'pending' && order.paymentStatus === 'pending' && (
+          <Text style={styles.voidBody}>Show order {order.orderNumber} to the chef and pay on the kitchen reader. Wait here for confirmation.</Text>
+        )}
+
         {/* Cancellation with vendor arbitration (#475/#478). */}
         <CancellationSection
+          currency={order.currency}
           orderId={order.id}
           status={order.status}
           paymentStatus={order.paymentStatus}

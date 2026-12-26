@@ -237,6 +237,7 @@ export interface TaxLine {
 }
 
 export interface Order {
+  paymentMethod?: string;
   currency?: string;
   id: string;
   orderNumber: string;

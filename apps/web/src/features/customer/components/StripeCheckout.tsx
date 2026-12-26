@@ -1,7 +1,11 @@
+import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useRef, useState } from 'react';
 import { loadStripeJs, type StripeElements, type StripeInstance, type StripePaymentElement } from '@/shared/utils/load-stripe';
 
 export type StripeCheckoutPayment = {
+  payToAvailable?: boolean;
+  amount?: number;
+  currency?: string;
   clientSecret: string;
   publishableKey: string;
   stripePaymentIntentId: string;
@@ -15,6 +19,8 @@ type Props = {
 };
 
 export function StripeCheckout({ orderId, payment, onConfirmed, onCancel }: Props) {
+  const [sharing, setSharing] = useState(false);
+  const handoff = window.location.origin + '/orders/' + encodeURIComponent(orderId) + '?payto=1';
   const mount = useRef<HTMLDivElement>(null);
   const checkout = useRef<{ stripe: StripeInstance; elements: StripeElements } | null>(null);
   const submitting = useRef(false);
@@ -42,6 +48,32 @@ export function StripeCheckout({ orderId, payment, onConfirmed, onCancel }: Prop
     return () => { disposed = true; checkout.current = null; element?.destroy(); };
   }, [payment.clientSecret, payment.publishableKey]);
 
+  useEffect(() => {
+    if (!sharing || busy) return;
+    let disposed = false;
+    let checking = false;
+    const timer = window.setInterval(async () => {
+      const sdk = checkout.current;
+      if (!sdk || checking || submitting.current || document.hidden) return;
+      checking = true;
+      try {
+        const { paymentIntent } = await sdk.stripe.retrievePaymentIntent(payment.clientSecret);
+        if (!disposed && !submitting.current && paymentIntent?.id === payment.stripePaymentIntentId &&
+          ['processing', 'succeeded'].includes(paymentIntent.status)) {
+          window.clearInterval(timer);
+          submitting.current = true;
+          setBusy(true);
+          await onConfirmed();
+        }
+      } catch {
+        // The order remains authoritative if the other device loses connectivity.
+      } finally {
+        checking = false;
+      }
+    }, 5000);
+    return () => { disposed = true; window.clearInterval(timer); };
+  }, [sharing, busy, onConfirmed, payment]);
+
   async function pay() {
     if (!ready || !checkout.current || submitting.current) return;
     submitting.current = true;
@@ -68,6 +100,22 @@ export function StripeCheckout({ orderId, payment, onConfirmed, onCancel }: Prop
     <section className="mx-auto max-w-lg space-y-4 p-6" aria-label="Stripe payment">
       <h1 className="text-2xl font-semibold">Complete your payment</h1>
       <p>Your payment details are collected securely by Stripe.</p>
+      {payment.currency === 'AUD' && payment.amount != null && (
+        <p className="text-xl font-semibold">A${(payment.amount / 100).toFixed(2)}</p>
+      )}
+      {payment.payToAvailable && (
+        <div className="rounded-xl bg-mist p-4">
+          <p>Choose PayTo below and enter your PayID. Approve the request in your banking app.</p>
+          <button className="mt-3 font-semibold underline" type="button" aria-expanded={sharing} onClick={() => setSharing(!sharing)}>
+            {sharing ? 'Hide QR code' : 'Show QR code to pay on your phone'}
+          </button>
+          {sharing && <div className="mt-4 space-y-3">
+            <QRCodeSVG value={handoff} size={192} marginSize={4} role="img" aria-label="Scan to continue checkout" />
+            <p>Use your phone camera and sign in with the same Fe3dr account. Pay on one device only.</p>
+            <a href={handoff} className="underline">Open on this device</a>
+          </div>}
+        </div>
+      )}
       <form onSubmit={(event) => { event.preventDefault(); void pay(); }} className="space-y-4">
         <div ref={mount} />
         {!ready && !error && <p role="status">Loading secure payment form…</p>}

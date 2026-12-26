@@ -118,3 +118,26 @@ func TestHandleCashfreePaymentSuccess_DoesNotReStampRefunded(t *testing.T) {
 
 	require.Equal(t, string(models.PaymentRefunded), paymentStatusOf(t, db, orderID))
 }
+
+func TestStripeFailureOnlyChangesMatchingPendingOrder(t *testing.T) {
+	db := setupPayDB(t)
+	buyer := payUser(t, db, "customer")
+	chef := payChef(t, db, payUser(t, db, "chef"))
+	id := payOrderOn(t, db, "stripe", buyer, chef, "pending", 10, "", "")
+	h := &PaymentHandler{}
+	require.Error(t, h.handleStripePaymentFailed(json.RawMessage(`{"currency":"inr","livemode":true}`)))
+	require.Equal(t, "pending", paymentStatusOf(t, db, id))
+
+	setStripeIntent(t, db, id, "pi_guard")
+	for _, body := range []string{
+		`{"id":"pi_guard","currency":"inr","livemode":false}`,
+		`{"id":"pi_guard","currency":"aud","livemode":true}`,
+	} {
+		require.NoError(t, h.handleStripePaymentFailed(json.RawMessage(body)))
+		require.Equal(t, "pending", paymentStatusOf(t, db, id))
+	}
+	for range 2 {
+		require.NoError(t, h.handleStripePaymentFailed(json.RawMessage(`{"id":"pi_guard","currency":"inr","livemode":true}`)))
+		require.Equal(t, "failed", paymentStatusOf(t, db, id))
+	}
+}

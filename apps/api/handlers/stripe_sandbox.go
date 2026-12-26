@@ -120,3 +120,21 @@ func (h *StripeConnectHandler) Sandbox(c *gin.Context) {
 	}
 	c.JSON(200, status)
 }
+
+// useVerifiedTestDestination binds only this in-memory test order. The practice
+// payment itself must never be copied to an order or used as proof of payment.
+func useVerifiedTestDestination(db *gorm.DB, order *models.Order) {
+	if order.Mode != models.ChefModeTest || !order.Chef.IsTestMode() ||
+		order.ChefID != order.Chef.ID || order.Chef.StripeAccountID != "" ||
+		order.Currency != "AUD" || order.Chef.PayoutCountry != "AU" ||
+		order.PaymentMethod == services.StripeReaderMethod {
+		return
+	}
+	var row models.StripeSandbox
+	if err := db.Where("chef_id = ? AND country = ? AND paid_at IS NOT NULL AND intent_id <> ''", order.ChefID, "AU").
+		Take(&row).Error; err != nil || !strings.HasPrefix(row.AccountID, "acct_") {
+		return
+	}
+	order.Chef.StripeAccountID = row.AccountID
+	order.Chef.StripeChargesEnabled = true
+}
