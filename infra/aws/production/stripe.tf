@@ -20,7 +20,7 @@ locals {
 # Stripe does not send a browser session. The API verifies the raw signed body.
 resource "aws_lb_listener_rule" "stripe_webhook" {
   listener_arn = aws_lb_listener.https.arn
-  priority     = 25
+  priority     = 26
   action {
     type             = "forward"
     target_group_arn = aws_lb_target_group.app["api"].arn

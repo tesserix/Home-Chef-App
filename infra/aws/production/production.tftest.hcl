@@ -278,7 +278,7 @@ run "stripe_test_slot" {
     error_message = "The sandbox may only populate AU test secrets."
   }
   assert {
-    condition     = length(aws_lb_listener_rule.stripe_webhook.condition) == 3
+    condition     = aws_lb_listener_rule.stripe_webhook.priority == 26 && length(aws_lb_listener_rule.stripe_webhook.condition) == 3
     error_message = "Stripe requires explicit method, host and path conditions."
   }
 }
