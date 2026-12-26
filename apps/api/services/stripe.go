@@ -59,6 +59,13 @@ var (
 )
 
 func fetchStripeFor(ctx context.Context, mode string, countries ...string) (*StripeClient, error) {
+	bundle, found, err := platformStripeBundle(ctx, mode, countries...)
+	if err != nil {
+		return nil, err
+	}
+	if found {
+		return &StripeClient{secretKey: bundle.SecretKey, publishableKey: bundle.PublishableKey, webhookSecret: bundle.WebhookSecret, keyID: bundle.KeyID, fetchedAt: time.Now()}, nil
+	}
 	skName, pkName, whName, idName := StripeSecretNames(mode, countries...)
 	sk, skErr := GetPlatformSecret(ctx, skName)
 	pk, _ := GetPlatformSecret(ctx, pkName)

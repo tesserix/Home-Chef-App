@@ -268,13 +268,14 @@ run "stripe_test_slot" {
   command = plan
   variables {
     stripe_au_test_secret_arn = "arn:aws:secretsmanager:ap-south-1:838547582458:secret:/fe3dr/production/stripe-au-test-ABC123"
+    stripe_vault_key_arn      = "arn:aws:secretsmanager:ap-south-1:838547582458:secret:/fe3dr/production/stripe-vault-DEF456"
   }
   override_data {
     target = data.aws_ssm_parameter.endpoint
     values = { value = "prod-postgres.cp20a0gocbpb.ap-south-1.rds.amazonaws.com" }
   }
   assert {
-    condition     = length(local.stripe_test_bindings) == 3 && alltrue([for s in local.stripe_test_bindings : startswith(s.name, "STRIPE_AU_TEST_") && startswith(s.valueFrom, var.stripe_au_test_secret_arn)])
+    condition     = length(local.stripe_vault_binding) == 1 && local.stripe_vault_binding[0].valueFrom == var.stripe_vault_key_arn && length(local.stripe_test_bindings) == 3 && alltrue([for s in local.stripe_test_bindings : startswith(s.name, "STRIPE_AU_TEST_") && startswith(s.valueFrom, var.stripe_au_test_secret_arn)])
     error_message = "The sandbox may only populate AU test secrets."
   }
   assert {

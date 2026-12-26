@@ -813,6 +813,8 @@ func SetupRouter() *gin.Engine {
 
 			// Stripe Connect onboarding (international chefs)
 			stripeConnectHandler := handlers.NewStripeConnectHandler()
+			chefDashboard.GET("/stripe/credentials", stripeConnectHandler.StripeCredentials)
+			chefDashboard.PUT("/stripe/credentials", stripeConnectHandler.StripeCredentials)
 			chefDashboard.GET("/stripe/reader", paymentHandler.ReaderAvailable)
 			chefDashboard.POST("/stripe/reader", paymentHandler.CollectOnReader)
 			chefDashboard.POST("/stripe/connect", stripeConnectHandler.CreateStripeConnectAccount)

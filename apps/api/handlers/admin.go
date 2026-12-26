@@ -1382,9 +1382,7 @@ func (h *AdminHandler) GetStripeGatewayStatus(c *gin.Context) {
 	c.JSON(http.StatusOK, stripeSlotStatus(slot, services.GetStripeFor(slot, market), market))
 }
 
-// UpdateStripeGatewayKeys persists the Stripe credentials to GCP Secret
-// Manager, invalidates the cached client, and runs an immediate health
-// check so the admin sees pass/fail in one response.
+// UpdateStripeGatewayKeys stores the complete encrypted bundle atomically.
 func (h *AdminHandler) UpdateStripeGatewayKeys(c *gin.Context) {
 	market := strings.ToUpper(strings.TrimSpace(c.Query("market")))
 	if market != "" && market != "AU" && market != "NZ" {
@@ -1432,21 +1430,19 @@ func (h *AdminHandler) UpdateStripeGatewayKeys(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid webhook signing secret"})
 		return
 	}
-	sk, pk, wh, id := services.StripeSecretNames(slot, market)
-	for _, entry := range []struct{ name, value string }{{sk, req.SecretKey}, {pk, req.PublishableKey}, {wh, req.WebhookSecret}, {id, req.KeyID}} {
-		if entry.value == "" {
-			continue
-		}
-		if err := services.StorePlatformSecret(c.Request.Context(), entry.name, entry.value); err != nil {
-			services.InvalidateStripeFor(slot, market)
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Unable to store Stripe credentials"})
-			return
-		}
+	if req.SecretKey == "" || req.PublishableKey == "" || req.WebhookSecret == "" || testKey != models.IsTestMode(slot) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Provide a complete Stripe key set matching this environment"})
+		return
+	}
+	keys := config.StripeCredentials{SecretKey: req.SecretKey, PublishableKey: req.PublishableKey, WebhookSecret: req.WebhookSecret, KeyID: req.KeyID}
+	if err := services.SavePlatformStripeCredentials(database.DB.WithContext(c.Request.Context()), market, slot, keys); err != nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Unable to store Stripe credentials"})
+		return
 	}
 	services.InvalidateStripeFor(slot, market)
 	services.LogAudit(c, "payment.keys.update", "payment_gateway", "stripe", nil, map[string]any{"slot": slot, "updatedFields": []string{boolField("secretKey", req.SecretKey != ""), boolField("publishableKey", req.PublishableKey != ""), boolField("webhookSecret", req.WebhookSecret != ""), boolField("keyId", req.KeyID != "")}})
 	result := stripeSlotStatus(slot, services.GetStripeFor(slot, market), market)
-	result["verified"] = result["configured"]
+	result["verified"] = false
 	result["message"] = "Stripe credential slot saved"
 	c.JSON(http.StatusOK, result)
 }

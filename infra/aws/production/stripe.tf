@@ -35,3 +35,19 @@ resource "aws_lb_listener_rule" "stripe_webhook" {
     http_request_method { values = ["POST"] }
   }
 }
+
+variable "stripe_vault_key_arn" {
+  type    = string
+  default = ""
+  validation {
+    condition     = var.stripe_vault_key_arn == "" || can(regex("^arn:aws:secretsmanager:ap-south-1:838547582458:secret:/fe3dr/production/stripe-vault-[a-zA-Z0-9]{6}$", var.stripe_vault_key_arn))
+    error_message = "Use the dedicated Fe3dr Stripe vault secret."
+  }
+}
+
+locals {
+  stripe_vault_binding = var.stripe_vault_key_arn == "" ? [] : [{
+    name      = "STRIPE_VAULT_KEY"
+    valueFrom = var.stripe_vault_key_arn
+  }]
+}

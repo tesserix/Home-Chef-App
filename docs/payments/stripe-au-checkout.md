@@ -20,3 +20,13 @@ The customer chooses online checkout or a paired reader at an Australian pickup 
 - If a reader fails, check the existing intent and reader action before any new order. A confirmed cancelled intent is terminal. Escalate late captures on closed orders to payment operations.
 
 Provider references include [PayTo](https://docs.stripe.com/payments/payto), [Connect](https://docs.stripe.com/connect/account-capabilities), [wallet domains](https://docs.stripe.com/payments/payment-methods/pmd-registration) and [Terminal testing](https://docs.stripe.com/terminal/references/testing).
+
+## Encrypted credentials
+
+Apply the reviewed stripe_credentials migration before enabling the vault. Provision a dedicated, cryptographically random 32-byte key encoded as standard base64 in AWS Secrets Manager at /fe3dr/production/stripe-vault. Set stripe_vault_key_arn to its ARN. The API alone receives STRIPE_VAULT_KEY. Keep independent recovery access to this key for database restores. Changing the key requires a coordinated re-encryption migration. Never overwrite it in place.
+
+The platform admin endpoint accepts a complete matching secret, publishable and webhook key set per market and mode. Existing external credentials remain a fallback for unconfigured slots. A decryption failure blocks that slot. Allow up to five minutes for previously cached platform clients on other replicas to expire.
+
+The vendor portal can store an optional restricted account key. Only a kitchen owner can save it, and Stripe must confirm its account and country. Express accounts without API keys continue to use hosted onboarding. Vendor keys never replace platform credentials for Connect charges, refunds or webhook verification. The API returns configuration status only. A new Connect account, country or mode gets an independent record.
+
+Before production release, verify ownership, key rejection, paused writes and ciphertext recovery in an isolated test kitchen. Keep request bodies out of proxy logs, traces and analytics. Never paste keys into tickets or chat.
