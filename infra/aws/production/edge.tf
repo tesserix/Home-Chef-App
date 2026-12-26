@@ -216,8 +216,14 @@ resource "aws_lb_listener_rule" "kitchen_images" {
   }
 }
 
-# Adopt the scoped rule created by production operations.
+variable "adopt_kitchen_images" {
+  description = "Adopt the existing production listener rule. Mock providers have no live rules."
+  type        = bool
+  default     = true
+}
+
 import {
-  to = aws_lb_listener_rule.kitchen_images
-  id = "arn:aws:elasticloadbalancing:ap-south-1:838547582458:listener-rule/app/fe3dr-production/6e9af38fd85e3397/21059e287c249164/2e1fdcc1d94ecf24"
+  for_each = var.adopt_kitchen_images ? toset(["production"]) : toset([])
+  to       = aws_lb_listener_rule.kitchen_images
+  id       = "arn:aws:elasticloadbalancing:ap-south-1:838547582458:listener-rule/app/fe3dr-production/6e9af38fd85e3397/21059e287c249164/2e1fdcc1d94ecf24"
 }

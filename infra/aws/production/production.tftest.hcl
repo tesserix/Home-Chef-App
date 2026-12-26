@@ -1,5 +1,6 @@
 variables {
-  adopt_ocr_worker = false
+  adopt_ocr_worker     = false
+  adopt_kitchen_images = false
 }
 
 mock_provider "cloudflare" {}
