@@ -270,11 +270,16 @@ run "transactional_feedback" {
     target = data.aws_ssm_parameter.endpoint
     values = { value = "prod-postgres.cp20a0gocbpb.ap-south-1.rds.amazonaws.com" }
   }
+  override_resource {
+    target          = aws_kms_key.feedback
+    override_during = plan
+    values          = { arn = "arn:aws:kms:ap-south-1:838547582458:key/00000000-0000-0000-0000-000000000001" }
+  }
   assert {
     condition = (
       aws_sesv2_configuration_set_event_destination.feedback.configuration_set_name == aws_sesv2_configuration_set.transactional.configuration_set_name &&
       toset(one(aws_sesv2_configuration_set_event_destination.feedback.event_destination).matching_event_types) == toset(["DELIVERY", "BOUNCE", "COMPLAINT"]) &&
-      aws_sns_topic.feedback.kms_master_key_id != null
+      aws_sns_topic.feedback.kms_master_key_id == aws_kms_key.feedback.arn
     )
     error_message = "Transactional delivery and failure feedback requires encrypted SNS."
   }
