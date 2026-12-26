@@ -90,6 +90,8 @@ describe('Stripe checkout', () => {
     expect(initPaymentSheet).toHaveBeenCalledWith(expect.objectContaining({ merchantDisplayName: 'Test Kitchen' }));
     await launchGateway('legacy', payment);
     expect(jest.mocked(initStripe).mock.calls[1]?.[0].stripeAccountId).toBeUndefined();
+  });
+
   it('allows delayed payments only on an eligible Australian intent', async () => {
     await launchGateway('order-au', { ...payment, payToAvailable: true });
     expect(initPaymentSheet).toHaveBeenLastCalledWith(expect.objectContaining({ allowsDelayedPaymentMethods: true }));

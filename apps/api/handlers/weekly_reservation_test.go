@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -30,11 +31,19 @@ func TestWeeklyMenuDates(t *testing.T) {
 }
 
 func TestRegionalWeeklyMenu(t *testing.T) {
-	t.Run("ordinary reservation", func(t *testing.T) { regionalWeeklyOrder(t, false) })
-	t.Run("test merchant payment", func(t *testing.T) { regionalWeeklyOrder(t, true) })
+	t.Run("ordinary reservation", func(t *testing.T) { regionalWeeklyOrder(t, false, "") })
+	t.Run("test merchant payment", func(t *testing.T) { regionalWeeklyOrder(t, true, "") })
+	for _, market := range []string{"AU", "NZ"} {
+		t.Run("direct "+market, func(t *testing.T) { regionalWeeklyOrder(t, true, market) })
+	}
 }
 
-func regionalWeeklyOrder(t *testing.T, testPayment bool) {
+func regionalWeeklyOrder(t *testing.T, testPayment bool, direct string) {
+	country := "AU"
+	if direct != "" {
+		country = direct
+		t.Setenv("STRIPE_"+direct+"_TEST_DIRECT_CHARGES", "true")
+	}
 	db := regionalDriverDB(t)
 	user := regionalDriverUser(t, db)
 	chef := uuid.New()
@@ -84,7 +93,7 @@ func regionalWeeklyOrder(t *testing.T, testPayment bool) {
 		t.Cleanup(func() { db.Delete(&practice) })
 		require.NoError(t, db.Exec("UPDATE menu_items SET mode='test' WHERE chef_id=?", chef).Error)
 	}
-	require.NoError(t, db.Exec("UPDATE chef_profiles SET offers_pickup=true, accepting_orders=false, payout_country='AU' WHERE id=?", chef).Error)
+	require.NoError(t, db.Exec("UPDATE chef_profiles SET offers_pickup=true, accepting_orders=false, stripe_payouts_enabled=true, payout_country=? WHERE id=?", country, chef).Error)
 	settings := models.ChefCapacitySettings{ChefID: chef, SlotsEnabled: true, CutoffEnabled: true,
 		DinnerSlotStart: "20:00", DinnerSlotEnd: "21:00", DinnerCutoff: "00:00"}
 	require.NoError(t, db.Create(&settings).Error)
@@ -121,9 +130,11 @@ func regionalWeeklyOrder(t *testing.T, testPayment bool) {
 	var order models.Order
 	require.NoError(t, db.Where("chef_id=?", chef).First(&order).Error)
 	require.Equal(t, day.Format(time.DateOnly), services.ReservedDay(&order).Format(time.DateOnly))
-	require.Equal(t, "AUD", order.Currency)
+	require.Equal(t, services.CurrencyForCountry(country), strings.ToLower(order.Currency))
 	require.Equal(t, 20, order.ScheduledFor.In(loc).Hour())
-	if testPayment {
+	if direct != "" {
+		checkDirectPayment(t, db, &order, direct)
+	} else if testPayment {
 		require.Equal(t, models.ChefModeTest, order.Mode)
 		amount := services.ToMinor(order.Total, order.Currency)
 		stub := &stripeGatewayStub{intent: &services.StripePaymentIntent{
