@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { Globe } from 'lucide-react';
 import { apiClient } from '@/shared/services/api-client';
 import { currentKitchen } from '@/shared/services/kitchen-scope';
@@ -8,6 +9,7 @@ import { Button } from '@/shared/components/ui/Button';
 type Environment = 'sandbox' | 'live';
 interface Status {
   country: string;
+  legacyAccountId?: string;
   directCharges?: boolean;
   connected?: boolean;
   liveAvailable?: boolean;
@@ -62,7 +64,7 @@ export function StripeConnectCard({ country, owner = 'self' }: { country: string
   const action = useMutation({
     mutationFn: async (kind: 'connect' | 'checkout' | 'resume' | 'activate') => {
       if (kind === 'activate') {
-        await apiClient.put('/chef/payment-provider', { provider: 'stripe' });
+        await apiClient.put('/chef/payment-provider?environment=live', { provider: 'stripe' });
         return;
       }
       const result = sandbox
@@ -93,7 +95,10 @@ export function StripeConnectCard({ country, owner = 'self' }: { country: string
       </Button>;
     }
     if (!data.liveAvailable || !data.directCharges || data.liveBlocker) {
-      return <p>{pending[data.liveBlocker ?? ''] ?? 'Live Stripe setup is pending. Contact Fe3dr support.'}</p>;
+      return <>
+        <p>{pending[data.liveBlocker ?? ''] ?? 'Live Stripe setup is pending. Contact Fe3dr support.'}</p>
+        {data.legacyAccountId && <StripeCredentialForm key={data.legacyAccountId} accountId={data.legacyAccountId} />}
+      </>;
     }
     if (data.warning) return <p>Stripe could not verify your account. Refresh before continuing.</p>;
     if (!data.connected) return <Button size="sm" isLoading={busy} onClick={() => action.mutate('connect')}>Connect live Stripe account</Button>;
@@ -137,5 +142,55 @@ export function StripeConnectCard({ country, owner = 'self' }: { country: string
         <button type="button" disabled={busy} className="block font-medium text-herb underline" onClick={() => { action.reset(); void status.refetch(); }}>Refresh status</button>
       </div>
     </section>
+  );
+}
+
+function StripeCredentialForm({ accountId }: { accountId: string }) {
+  const [saving, setSaving] = useState(false);
+  const { data, refetch } = useQuery({
+    queryKey: ['stripe-credentials', accountId],
+    queryFn: () => apiClient.get<{ configured: boolean; mode: 'test' | 'live' }>('/chef/stripe/credentials'),
+    retry: false,
+    gcTime: 0,
+  });
+  if (!data) return null;
+  return (
+    <details className="mt-4 rounded-xl border border-mist p-4">
+      <summary className="cursor-pointer text-sm font-semibold">
+        Optional Stripe key · {data.mode === 'test' ? 'Sandbox' : 'Live'} · {data.configured ? 'Saved' : 'Not set'}
+      </summary>
+      <p className="my-3 text-sm text-ink-soft">
+        Connect handles checkout and payouts without a key. To verify and store a separate account credential,
+        use a restricted key with account read access only. Never enter a full secret key.
+      </p>
+      <form autoComplete="off" onSubmit={async (event) => {
+        event.preventDefault();
+        if (saving) return;
+        const form = event.currentTarget;
+        const secretKey = String(new FormData(form).get('secretKey') ?? '').trim();
+        form.reset();
+        setSaving(true);
+        try {
+          await apiClient.put('/chef/stripe/credentials', { secretKey });
+          await refetch();
+          toast.success('Stripe account verified and key encrypted.');
+        } catch {
+          toast.error('Could not save this key. Check the account, permissions and payment mode.');
+        } finally {
+          setSaving(false);
+        }
+      }}>
+        <label className="block text-sm font-medium">
+          Restricted key for {accountId}
+          <input type="password" name="secretKey" required autoComplete="new-password" spellCheck={false}
+            disabled={saving} placeholder={'rk_' + data.mode + '_…'} maxLength={512}
+            pattern={'rk_' + data.mode + '_[a-zA-Z0-9]{16,}'}
+            className="mt-2 block w-full rounded-lg border border-mist p-3" />
+        </label>
+        <button type="submit" disabled={saving} className="mt-3 rounded-lg bg-herb px-4 py-3 text-sm font-semibold text-white">
+          {saving ? 'Verifying…' : data.configured ? 'Verify and replace key' : 'Verify and save key'}
+        </button>
+      </form>
+    </details>
   );
 }

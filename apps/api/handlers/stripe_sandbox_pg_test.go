@@ -135,3 +135,70 @@ func TestRegionalPrivateStripePractice(t *testing.T) {
 	require.NoError(t, db.Model(&models.Order{}).Where("chef_id=?", chef).Count(&count).Error)
 	require.Zero(t, count)
 }
+
+func TestRegionalStripeLiveWorkspace(t *testing.T) {
+	for _, country := range []string{"AU", "NZ"} {
+		t.Run(country, func(t *testing.T) {
+			db := regionalDriverDB(t)
+			owner := regionalDriverUser(t, db)
+			chef := uuid.New()
+			require.NoError(t, db.Exec("INSERT INTO chef_profiles(id,user_id,business_name,payout_country,stripe_account_id,payment_provider) VALUES (?,?,?,?,'acct_fixture','cashfree')", chef, owner, chef.String(), country).Error)
+			old, slots := http.DefaultTransport, config.AppConfig.StripeMarkets
+			t.Cleanup(func() {
+				http.DefaultTransport = old
+				config.AppConfig.StripeMarkets = slots
+				services.InvalidateStripe()
+				db.Exec("DELETE FROM chef_profiles WHERE id=?", chef)
+			})
+			services.InvalidateStripe()
+			t.Setenv("STRIPE_"+country+"_LIVE_DIRECT_CHARGES", "true")
+			t.Setenv("STRIPE_"+country+"_LIVE_CONNECT_WEBHOOK_SECRET", "whsec_fixture")
+			config.AppConfig.StripeMarkets = map[string]config.StripeMarketSlots{
+				country: {Test: config.StripeCredentials{SecretKey: "rk_test_fixture"}},
+			}
+			h := NewStripeConnectHandler()
+			status := func() string {
+				w := callPay(owner, "GET", "/status?environment=live", func(r *gin.Engine, _ *PaymentHandler) {
+					r.GET("/status", h.GetStripeConnectStatus)
+				}, nil)
+				require.Equal(t, 200, w.Code, w.Body.String())
+				return w.Body.String()
+			}
+			require.Contains(t, status(), "credentials_pending")
+			config.AppConfig.StripeMarkets[country] = config.StripeMarketSlots{
+				Live: config.StripeCredentials{SecretKey: "rk_live_fixture", PublishableKey: "pk_live_fixture"},
+			}
+			services.InvalidateStripe()
+			verified := false
+			http.DefaultTransport = regionalStripeTransport(func(r *http.Request) (*http.Response, error) {
+				require.Equal(t, "GET", r.Method)
+				require.Equal(t, "/v1/accounts/acct_fixture", r.URL.Path)
+				body := directAccountFixture(country)
+				if verified {
+					body = strings.Replace(body, "{", `{"details_submitted":true,`, 1)
+				}
+				return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
+			})
+			require.Contains(t, status(), `"liveAvailable":true`)
+			activate := func(code int) {
+				w := callPay(owner, "PUT", "/provider?environment=live", func(r *gin.Engine, _ *PaymentHandler) {
+					r.PUT("/provider", h.SetPaymentProvider)
+				}, map[string]string{"provider": "stripe"})
+				require.Equal(t, code, w.Code, w.Body.String())
+			}
+			activate(409)
+			var before models.ChefProfile
+			require.NoError(t, db.First(&before, chef).Error)
+			require.False(t, services.DirectMerchantReady(&before))
+			verified = true
+			require.False(t, services.DirectMerchantReady(&before))
+			activate(200)
+			var profile models.ChefProfile
+			require.NoError(t, db.First(&profile, chef).Error)
+			require.True(t, services.DirectMerchantReady(&profile))
+			require.Equal(t, "stripe", profile.PaymentProvider)
+			require.Equal(t, "acct_fixture", profile.StripeAccountID)
+			require.False(t, profile.IsTestMode())
+		})
+	}
+}

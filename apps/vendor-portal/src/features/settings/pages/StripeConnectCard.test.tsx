@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { apiClient } from '@/shared/services/api-client';
 import { StripeConnectCard } from './StripeConnectCard';
 
-vi.mock('@/shared/services/api-client', () => ({ apiClient: { get: vi.fn(), post: vi.fn() } }));
+vi.mock('@/shared/services/api-client', () => ({ apiClient: { get: vi.fn(), post: vi.fn(), put: vi.fn() } }));
 vi.mock('@/shared/services/kitchen-scope', () => ({ currentKitchen: () => ({ id: 'kitchen' }) }));
 vi.mock('@/shared/components/ui/Button', () => ({
   Button: ({ children, onClick, isLoading }: { children: React.ReactNode; onClick: () => void; isLoading?: boolean }) =>
@@ -17,9 +17,15 @@ let root: Root;
 let client: QueryClient;
 let container: HTMLDivElement;
 const button = (label: string) => Array.from(container.querySelectorAll('button')).find(b => b.textContent?.trim() === label);
+async function settled(assertion: () => void) {
+  await vi.waitFor(async () => {
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
+    assertion();
+  });
+}
 async function click(label: string) {
-  await vi.waitFor(() => expect(button(label)?.disabled).toBe(false));
-  await act(async () => { button(label)!.click(); });
+  await settled(() => expect(button(label)?.disabled).toBe(false));
+  await act(async () => { button(label)!.click(); await new Promise(resolve => setTimeout(resolve, 10)); });
 }
 function render() {
   act(() => root.render(<QueryClientProvider client={client}><StripeConnectCard country="AU" /></QueryClientProvider>));
@@ -50,16 +56,16 @@ it('keeps the live gate separate from a private test payment and restores the te
   vi.mocked(apiClient.post).mockImplementation(async () => { paid = true; return { paid }; });
   render();
   await click('Live');
-  await vi.waitFor(() => expect(container.textContent).toContain('Live direct payments are not enabled'));
+  await settled(() => expect(container.textContent).toContain('Live direct payments are not enabled'));
   expect(button('Connect live Stripe account')).toBeUndefined();
   expect(apiClient.post).not.toHaveBeenCalled();
   await click('Sandbox');
   await click('Pay AUD 12.50 with a test card');
-  await vi.waitFor(() => expect(container.textContent).toContain('Practice payment confirmed'));
+  await settled(() => expect(container.textContent).toContain('Practice payment confirmed'));
   expect(apiClient.post).toHaveBeenCalledExactlyOnceWith('/chef/stripe/sandbox/checkout', {});
   await click('Live');
   await click('Sandbox');
-  await vi.waitFor(() => expect(container.textContent).toContain('Practice payment confirmed'));
+  await settled(() => expect(container.textContent).toContain('Practice payment confirmed'));
   expect(apiClient.post).toHaveBeenCalledTimes(1);
 });
 
@@ -77,7 +83,23 @@ it('prefers the sandbox return and refuses mismatched country data', async () =>
   window.history.replaceState({}, '', '/settings?sandbox=done&done=1');
   vi.mocked(apiClient.get).mockResolvedValue({ country: 'NZ', directCharges: true, configured: true, ready: true });
   render();
-  await vi.waitFor(() => expect(container.textContent).toContain('Could not verify'));
+  await settled(() => expect(container.textContent).toContain('Could not verify'));
   expect(button('Sandbox')?.getAttribute('aria-pressed')).toBe('true');
   expect(apiClient.post).not.toHaveBeenCalled();
+});
+
+it('requires explicit activation after live verification and preserves the selected view on reload', async () => {
+  vi.mocked(apiClient.get).mockResolvedValue({
+    country: 'AU', liveAvailable: true, directCharges: true, connected: true,
+    directReady: true, chargesEnabled: true, payoutsEnabled: true, detailsSubmitted: true,
+  });
+  vi.mocked(apiClient.put).mockResolvedValue({});
+  render();
+  await click('Live');
+  act(() => root.render(null));
+  render();
+  await settled(() => expect(button('Use Stripe for live orders')).toBeDefined());
+  expect(apiClient.put).not.toHaveBeenCalled();
+  await click('Use Stripe for live orders');
+  expect(apiClient.put).toHaveBeenCalledExactlyOnceWith('/chef/payment-provider?environment=live', { provider: 'stripe' });
 });
