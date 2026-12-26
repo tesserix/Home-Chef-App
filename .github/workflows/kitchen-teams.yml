@@ -1,7 +1,7 @@
 name: Kitchen teams
 on:
   push:
-    branches: [feat/kitchen-teams]
+    branches: [feat/kitchen-teams, fix/kitchen-team-access]
   pull_request:
     paths: ['apps/api/**/kitchen_team*.go', 'apps/api/middleware/rbac.go', 'apps/api/routes/routes.go', 'packages/chef-assist/kitchen-team.ts', 'apps/**/KitchenTeam.tsx', '.github/workflows/kitchen-teams.yml']
 permissions:

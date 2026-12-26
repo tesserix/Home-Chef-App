@@ -263,3 +263,19 @@ run "ocr_runtime_permissions" {
     error_message = "Only invoke the Fe3dr worker and grant it only its own log streams."
   }
 }
+
+run "transactional_feedback" {
+  command = plan
+  override_data {
+    target = data.aws_ssm_parameter.endpoint
+    values = { value = "prod-postgres.cp20a0gocbpb.ap-south-1.rds.amazonaws.com" }
+  }
+  assert {
+    condition = (
+      aws_sesv2_configuration_set_event_destination.feedback.configuration_set_name == aws_sesv2_configuration_set.transactional.configuration_set_name &&
+      toset(one(aws_sesv2_configuration_set_event_destination.feedback.event_destination).matching_event_types) == toset(["DELIVERY", "BOUNCE", "COMPLAINT"]) &&
+      aws_sns_topic.feedback.kms_master_key_id != null
+    )
+    error_message = "Transactional delivery and failure feedback requires encrypted SNS."
+  }
+}
