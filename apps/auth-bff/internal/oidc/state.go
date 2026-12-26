@@ -42,8 +42,8 @@ type StateEntry struct {
 // StateManager creates and consumes browser-bound OAuth state. Implementations
 // must support callbacks landing on a different service replica than login.
 type StateManager interface {
-	Begin(http.ResponseWriter, StateEntry) (string, error)
-	Take(http.ResponseWriter, *http.Request, string) (StateEntry, bool)
+	Begin(http.ResponseWriter, string, StateEntry) (string, error)
+	Take(http.ResponseWriter, *http.Request, string, string) (StateEntry, bool)
 }
 
 const (
@@ -99,7 +99,7 @@ func NewBrowserStateManager(sessionKey []byte, secure bool) (*BrowserStateManage
 
 // Begin creates a browser-bound OAuth state value and writes its one-time
 // verifier cookie. Each login gets a distinct cookie so parallel tabs work.
-func (m *BrowserStateManager) Begin(w http.ResponseWriter, entry StateEntry) (string, error) {
+func (m *BrowserStateManager) Begin(w http.ResponseWriter, callbackPath string, entry StateEntry) (string, error) {
 	if entry.AppName == "" || entry.Nonce == "" {
 		return "", errors.New("OAuth state requires app and nonce")
 	}
@@ -132,7 +132,7 @@ func (m *BrowserStateManager) Begin(w http.ResponseWriter, entry StateEntry) (st
 	http.SetCookie(w, &http.Cookie{
 		Name:     m.cookieName(handle),
 		Value:    base64.RawURLEncoding.EncodeToString(binding),
-		Path:     "/auth/callback",
+		Path:     callbackPath,
 		MaxAge:   int(m.ttl.Seconds()),
 		Expires:  now.Add(m.ttl),
 		HttpOnly: true,
@@ -145,7 +145,7 @@ func (m *BrowserStateManager) Begin(w http.ResponseWriter, entry StateEntry) (st
 // Take validates and consumes a browser-bound OAuth state value. The verifier
 // cookie is expired before validation completes so a callback cannot be reused
 // after either success or failure.
-func (m *BrowserStateManager) Take(w http.ResponseWriter, r *http.Request, raw string) (StateEntry, bool) {
+func (m *BrowserStateManager) Take(w http.ResponseWriter, r *http.Request, callbackPath, raw string) (StateEntry, bool) {
 	handle, ciphertext, ok := splitState(raw)
 	if !ok {
 		return StateEntry{}, false
@@ -155,7 +155,7 @@ func (m *BrowserStateManager) Take(w http.ResponseWriter, r *http.Request, raw s
 	if err != nil || cookie.Value == "" {
 		return StateEntry{}, false
 	}
-	m.clearCookie(w, cookieName)
+	m.clearCookie(w, cookieName, callbackPath)
 	binding, err := base64.RawURLEncoding.Strict().DecodeString(cookie.Value)
 	if err != nil || len(binding) != stateBindingBytes {
 		return StateEntry{}, false
@@ -194,11 +194,11 @@ func (m *BrowserStateManager) cookieName(handle string) string {
 	return prefix + handle
 }
 
-func (m *BrowserStateManager) clearCookie(w http.ResponseWriter, name string) {
+func (m *BrowserStateManager) clearCookie(w http.ResponseWriter, name, callbackPath string) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     name,
 		Value:    "",
-		Path:     "/auth/callback",
+		Path:     callbackPath,
 		MaxAge:   -1,
 		HttpOnly: true,
 		Secure:   m.secure,

@@ -20,7 +20,7 @@ func TestBrowserStateManager_RoundTripAcrossReplicas(t *testing.T) {
 	require.NoError(t, err)
 
 	login := httptest.NewRecorder()
-	state, err := issuer.Begin(login, StateEntry{
+	state, err := issuer.Begin(login, "/auth/callback", StateEntry{
 		AppName:  "admin-portal",
 		Nonce:    "nonce-1",
 		ReturnTo: "/orders/123",
@@ -31,7 +31,7 @@ func TestBrowserStateManager_RoundTripAcrossReplicas(t *testing.T) {
 	callback := httptest.NewRequest(http.MethodGet, "https://admin.fe3dr.com/auth/callback?state="+state, nil)
 	callback.AddCookie(requireStateCookie(t, login.Result()))
 	consumed := httptest.NewRecorder()
-	entry, ok := consumer.Take(consumed, callback, state)
+	entry, ok := consumer.Take(consumed, callback, "/auth/callback", state)
 
 	require.True(t, ok)
 	assert.Equal(t, "admin-portal", entry.AppName)
@@ -44,18 +44,18 @@ func TestBrowserStateManager_RejectsWrongBrowserAndTampering(t *testing.T) {
 	manager, err := NewBrowserStateManager(stateTestKey(t), true)
 	require.NoError(t, err)
 	login := httptest.NewRecorder()
-	state, err := manager.Begin(login, StateEntry{AppName: "web", Nonce: "nonce-1"})
+	state, err := manager.Begin(login, "/auth/callback", StateEntry{AppName: "web", Nonce: "nonce-1"})
 	require.NoError(t, err)
 
 	wrongBrowser := httptest.NewRequest(http.MethodGet, "https://fe3dr.com/auth/callback", nil)
-	_, ok := manager.Take(httptest.NewRecorder(), wrongBrowser, state)
+	_, ok := manager.Take(httptest.NewRecorder(), wrongBrowser, "/auth/callback", state)
 	assert.False(t, ok)
 
 	cookie := requireStateCookie(t, login.Result())
 	tampered := state[:len(state)-1] + differentStateCharacter(state[len(state)-1])
 	tamperedRequest := httptest.NewRequest(http.MethodGet, "https://fe3dr.com/auth/callback", nil)
 	tamperedRequest.AddCookie(cookie)
-	_, ok = manager.Take(httptest.NewRecorder(), tamperedRequest, tampered)
+	_, ok = manager.Take(httptest.NewRecorder(), tamperedRequest, "/auth/callback", tampered)
 	assert.False(t, ok)
 }
 
@@ -66,28 +66,28 @@ func TestBrowserStateManager_RejectsExpiredAndConsumedState(t *testing.T) {
 	manager.now = func() time.Time { return now }
 
 	login := httptest.NewRecorder()
-	state, err := manager.Begin(login, StateEntry{AppName: "web", Nonce: "nonce-1"})
+	state, err := manager.Begin(login, "/auth/callback", StateEntry{AppName: "web", Nonce: "nonce-1"})
 	require.NoError(t, err)
 	cookie := requireStateCookie(t, login.Result())
 
 	manager.now = func() time.Time { return now.Add(5*time.Minute + time.Second) }
 	expired := httptest.NewRequest(http.MethodGet, "https://fe3dr.com/auth/callback", nil)
 	expired.AddCookie(cookie)
-	_, ok := manager.Take(httptest.NewRecorder(), expired, state)
+	_, ok := manager.Take(httptest.NewRecorder(), expired, "/auth/callback", state)
 	assert.False(t, ok)
 
 	manager.now = func() time.Time { return now }
 	first := httptest.NewRequest(http.MethodGet, "https://fe3dr.com/auth/callback", nil)
 	first.AddCookie(cookie)
 	consumed := httptest.NewRecorder()
-	_, ok = manager.Take(consumed, first, state)
+	_, ok = manager.Take(consumed, first, "/auth/callback", state)
 	require.True(t, ok)
 
 	replay := httptest.NewRequest(http.MethodGet, "https://fe3dr.com/auth/callback", nil)
 	for _, cleared := range consumed.Result().Cookies() {
 		replay.AddCookie(cleared)
 	}
-	_, ok = manager.Take(httptest.NewRecorder(), replay, state)
+	_, ok = manager.Take(httptest.NewRecorder(), replay, "/auth/callback", state)
 	assert.False(t, ok)
 }
 
@@ -95,24 +95,24 @@ func TestBrowserStateManager_PreservesParallelLoginBindings(t *testing.T) {
 	manager, err := NewBrowserStateManager(stateTestKey(t), true)
 	require.NoError(t, err)
 	first := httptest.NewRecorder()
-	firstState, err := manager.Begin(first, StateEntry{AppName: "web", Nonce: "nonce-1"})
+	firstState, err := manager.Begin(first, "/auth/callback", StateEntry{AppName: "web", Nonce: "nonce-1"})
 	require.NoError(t, err)
 	second := httptest.NewRecorder()
-	secondState, err := manager.Begin(second, StateEntry{AppName: "web", Nonce: "nonce-2"})
+	secondState, err := manager.Begin(second, "/auth/callback", StateEntry{AppName: "web", Nonce: "nonce-2"})
 	require.NoError(t, err)
 
 	assert.NotEqual(t, requireStateCookie(t, first.Result()).Name, requireStateCookie(t, second.Result()).Name)
 	request := httptest.NewRequest(http.MethodGet, "https://fe3dr.com/auth/callback", nil)
 	request.AddCookie(requireStateCookie(t, first.Result()))
 	request.AddCookie(requireStateCookie(t, second.Result()))
-	entry, ok := manager.Take(httptest.NewRecorder(), request, firstState)
+	entry, ok := manager.Take(httptest.NewRecorder(), request, "/auth/callback", firstState)
 	require.True(t, ok)
 	assert.Equal(t, "nonce-1", entry.Nonce)
 
 	request = httptest.NewRequest(http.MethodGet, "https://fe3dr.com/auth/callback", nil)
 	request.AddCookie(requireStateCookie(t, first.Result()))
 	request.AddCookie(requireStateCookie(t, second.Result()))
-	entry, ok = manager.Take(httptest.NewRecorder(), request, secondState)
+	entry, ok = manager.Take(httptest.NewRecorder(), request, "/auth/callback", secondState)
 	require.True(t, ok)
 	assert.Equal(t, "nonce-2", entry.Nonce)
 }
@@ -121,7 +121,7 @@ func TestBrowserStateManager_UsesHardenedCookieAttributes(t *testing.T) {
 	manager, err := NewBrowserStateManager(stateTestKey(t), true)
 	require.NoError(t, err)
 	w := httptest.NewRecorder()
-	_, err = manager.Begin(w, StateEntry{AppName: "web", Nonce: "nonce-1"})
+	_, err = manager.Begin(w, "/auth/callback", StateEntry{AppName: "web", Nonce: "nonce-1"})
 	require.NoError(t, err)
 
 	cookie := requireStateCookie(t, w.Result())

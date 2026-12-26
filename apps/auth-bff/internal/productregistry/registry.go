@@ -29,6 +29,15 @@ type App struct {
 	AllowedOrigins   []string `yaml:"allowedOrigins"`
 }
 
+// PublicCallbackPath is the path the browser sees before any proxy rewrite.
+// Both the OAuth redirect and its one-time cookie must use this path.
+func (a App) PublicCallbackPath() string {
+	if a.CallbackPath == "" {
+		return "/auth/callback"
+	}
+	return a.CallbackPath
+}
+
 type Product struct {
 	Name   string `yaml:"name"`
 	Domain string `yaml:"domain"`

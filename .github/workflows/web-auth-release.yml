@@ -1,0 +1,52 @@
+name: Web sign-in release
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        type: choice
+        options: [publish, activate]
+        required: true
+  pull_request:
+    paths: ['infra/aws/production/web-auth-release/**', '.github/workflows/web-auth-release.yml']
+concurrency:
+  group: web-auth-release-${{ github.ref }}
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: |
+          bash -n infra/aws/production/web-auth-release/deploy.sh
+          bash -n infra/aws/production/web-auth-release/publish.sh
+      - run: bash infra/aws/production/web-auth-release/check.sh
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: apps/auth-bff/go.mod
+          cache-dependency-path: apps/auth-bff/go.sum
+      - working-directory: apps/auth-bff
+        run: |
+          go test -race -tags=integration ./...
+          go vet ./...
+  release:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: contracts
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
+        with:
+          role-to-assume: arn:aws:iam::838547582458:role/fe3dr-vendor-release-ci
+          aws-region: ap-south-1
+          allowed-account-ids: '838547582458'
+      - uses: aws-actions/amazon-ecr-login@v2
+        if: inputs.release == 'publish'
+      - run: bash infra/aws/production/web-auth-release/publish.sh
+        if: inputs.release == 'publish'
+      - run: bash infra/aws/production/web-auth-release/deploy.sh
+        if: inputs.release == 'activate'

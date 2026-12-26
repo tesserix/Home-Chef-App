@@ -227,10 +227,7 @@ func buildOAuthMaps(reg *productregistry.Registry, issuer string) (*oidc.Provide
 }
 
 func pickRedirectURL(a productregistry.App) string {
-	cb := a.CallbackPath
-	if cb == "" {
-		cb = "/auth/callback"
-	}
+	cb := a.PublicCallbackPath()
 	if a.CallbackHost != "" {
 		return "https://" + a.CallbackHost + cb
 	}
