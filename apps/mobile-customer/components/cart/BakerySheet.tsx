@@ -30,6 +30,7 @@ const CTA_RIPPLE = `${customerColors.canvas}40`;
 
 interface BakerySheetProps {
   item: MenuItem;
+  currency?: string;
   visible: boolean;
   onClose: () => void;
   onConfirm: (
@@ -40,7 +41,7 @@ interface BakerySheetProps {
   ) => void;
 }
 
-export function BakerySheet({ item, visible, onClose, onConfirm }: BakerySheetProps) {
+export function BakerySheet({ item, currency, visible, onClose, onConfirm }: BakerySheetProps) {
   const spec = item.bakery;
   const sizes = useMemo(() => (spec ? weightChoices(spec) : []), [spec]);
 
@@ -111,7 +112,7 @@ export function BakerySheet({ item, visible, onClose, onConfirm }: BakerySheetPr
               <View className="flex-row items-center justify-between mb-2">
                 <Text className="text-base font-semibold text-charcoal">Size</Text>
                 <Text className="text-xs text-charcoal-soft">
-                  {priced.serves > 0 ? `Serves about ${priced.serves}` : `${formatMoney(spec.pricePerKg)} per kg`}
+                  {priced.serves > 0 ? `Serves about ${priced.serves}` : `${formatMoney(spec.pricePerKg, currency)} per kg`}
                 </Text>
               </View>
               <View className="flex-row flex-wrap gap-2">
@@ -164,7 +165,7 @@ export function BakerySheet({ item, visible, onClose, onConfirm }: BakerySheetPr
                       accessibilityRole="radio"
                       accessibilityState={{ selected: on }}
                       accessibilityLabel={
-                        delta !== 0 ? `${o.name}, ${delta > 0 ? '+' : ''}${formatMoney(delta)}` : `${o.name}, no extra charge`
+                        delta !== 0 ? `${o.name}, ${delta > 0 ? '+' : ''}${formatMoney(delta, currency)}` : `${o.name}, no extra charge`
                       }
                       android_ripple={{ color: OPTION_RIPPLE }}
                     >
@@ -192,7 +193,7 @@ export function BakerySheet({ item, visible, onClose, onConfirm }: BakerySheetPr
                           {delta !== 0 ? (
                             <Text className="text-sm text-charcoal-soft" style={{ fontVariant: ['tabular-nums'] }}>
                               {delta > 0 ? '+' : ''}
-                              {formatMoney(delta)}
+                              {formatMoney(delta, currency)}
                             </Text>
                           ) : null}
                         </View>
@@ -324,7 +325,7 @@ export function BakerySheet({ item, visible, onClose, onConfirm }: BakerySheetPr
                 }`}
               >
                 <Text className="text-canvas font-semibold text-base tabular-nums">
-                  Add {qty} · {formatMoney(priced.price * qty)}
+                  Add {qty} · {formatMoney(priced.price * qty, currency)}
                 </Text>
               </View>
             )}

@@ -379,6 +379,7 @@ export function MenuItemCard({
       {isBakery ? (
         <BakerySheet
           item={item}
+          currency={currency}
           visible={bakeryOpen}
           onClose={() => setBakeryOpen(false)}
           onConfirm={handleBakeryConfirm}
@@ -389,6 +390,7 @@ export function MenuItemCard({
       {hasModifiers ? (
         <ModifierSheet
           item={item}
+          currency={currency}
           visible={sheetOpen}
           onClose={() => setSheetOpen(false)}
           onConfirm={handleModifierConfirm}
