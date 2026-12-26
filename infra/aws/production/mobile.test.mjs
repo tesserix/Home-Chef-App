@@ -130,3 +130,17 @@ test('vendor production test APK pins the business login and cannot submit', () 
   const workflow = readFileSync(new URL('../../../.github/workflows/homechef-mobile-build.yml', import.meta.url),'utf8');
   assert.match(workflow, /\[\[ "\$APP" == vendor && "\$PLATFORM" == android && "\$BUILDER" == github-android && "\$SUBMIT" == false \]\]/);
 });
+
+test('production simulators use the same API and login as the iOS store apps', () => {
+  for (const role of ['customer', 'vendor']) {
+    const { build } = JSON.parse(readFileSync(new URL(`../../../apps/mobile-${role}/eas.json`, import.meta.url)));
+    const sim = build['prod-sim'];
+    assert.equal(sim.ios.simulator, true);
+    assert.equal(sim.distribution, 'internal');
+    const env = profile => ({ ...profile.env, ...profile.ios.env });
+    for (const key of ['EXPO_PUBLIC_API_URL', 'EXPO_PUBLIC_BFF_URL', 'EXPO_PUBLIC_COGNITO_DOMAIN', 'EXPO_PUBLIC_COGNITO_CLIENT_ID']) {
+      assert.ok(env(build.production)[key], key);
+      assert.equal(env(sim)[key] === env(build.production)[key], true, `${role} ${key}`);
+    }
+  }
+});
