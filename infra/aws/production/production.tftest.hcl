@@ -263,3 +263,21 @@ run "ocr_runtime_permissions" {
     error_message = "Only invoke the Fe3dr worker and grant it only its own log streams."
   }
 }
+
+run "public_kitchen_images" {
+  command = plan
+  override_data {
+    target = data.aws_ssm_parameter.endpoint
+    values = { value = "prod-postgres.cp20a0gocbpb.ap-south-1.rds.amazonaws.com" }
+  }
+  assert {
+    condition = (
+      aws_lb_listener_rule.kitchen_images.priority == 32 &&
+      length(aws_lb_listener_rule.kitchen_images.condition) == 3 &&
+      one(flatten([for c in aws_lb_listener_rule.kitchen_images.condition : c.host_header[*].values])) == "api.fe3dr.com" &&
+      one(flatten([for c in aws_lb_listener_rule.kitchen_images.condition : c.http_request_method[*].values])) == "GET" &&
+      toset(flatten([for c in aws_lb_listener_rule.kitchen_images.condition : c.path_pattern[*].values])) == toset(["/assets/chefs/*/banner/*", "/assets/chefs/*/menu/*"])
+    )
+    error_message = "Restrict kitchen image reads to GET on the API host for banner and menu images."
+  }
+}
