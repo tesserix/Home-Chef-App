@@ -13,12 +13,12 @@ vi.mock('@/app/providers/AuthProvider', () => ({
   useAuth: () => ({ isAuthenticated: true, user: { id: 'u1' } }),
 }));
 
-// The page reads the live platform-fee percent; the real client drags in
+// The page loads the legacy kitchen currency and fee quote; the real client drags in
 // Firebase auth, which rejects after teardown and fails the run.
 vi.mock('@/shared/services/api-client', () => ({
   apiClient: {
-    get: vi.fn().mockResolvedValue({ platformFeePercent: 4.99 }),
-    post: vi.fn(),
+    get: vi.fn().mockResolvedValue({ currency: 'NZD' }),
+    post: vi.fn().mockResolvedValue({ effectiveDeliveryFee: 0, platformFee: 0, total: 840 }),
   },
 }));
 
@@ -43,8 +43,8 @@ describe('CartPage', () => {
     expect(screen.getByText(/your cart is empty/i)).toBeInTheDocument();
   });
 
-  it('renders a populated cart without crashing', () => {
-    const chef = { id: 'chef-1', businessName: 'Saffron Home Kitchen' };
+  it.each(['AUD', 'INR', undefined])('renders a populated cart and resolves a missing currency (%s)', async (currency) => {
+    const chef = { currency, id: 'chef-1', businessName: 'Saffron Home Kitchen' };
     useCartStore.getState().setChef(chef as never);
     useCartStore.getState().addItem(
       {
@@ -60,7 +60,8 @@ describe('CartPage', () => {
 
     renderCart();
 
-    expect(screen.getByText(/your cart/i)).toBeInTheDocument();
+    expect(await screen.findByText(/your cart/i)).toBeInTheDocument();
+    expect(screen.getByText('Estimated total · ' + (currency ?? 'NZD'))).toBeInTheDocument();
     expect(screen.getByText(/mutton rogan josh/i)).toBeInTheDocument();
     // The affordance that regressed.
     expect(screen.getByRole('button', { name: /clear cart/i })).toBeInTheDocument();
