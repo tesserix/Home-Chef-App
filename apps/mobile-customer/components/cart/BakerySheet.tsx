@@ -30,7 +30,7 @@ const CTA_RIPPLE = `${customerColors.canvas}40`;
 
 interface BakerySheetProps {
   item: MenuItem;
-  currency: string;
+  currency?: string;
   visible: boolean;
   onClose: () => void;
   onConfirm: (
