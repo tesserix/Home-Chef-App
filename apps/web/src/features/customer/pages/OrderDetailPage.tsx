@@ -1,3 +1,4 @@
+import { StripeCheckout, type StripeCheckoutPayment } from '../components/StripeCheckout';
 import { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -92,6 +93,28 @@ const STATUS_CONFIG: Record<OrderStatus, { label: string; color: string; bgColor
   cancelled: { label: 'Cancelled', color: 'text-paprika', bgColor: 'bg-paprika-tint', icon: XCircle },
   refunded: { label: 'Refunded', color: 'text-ink-soft', bgColor: 'bg-mist', icon: RotateCcw },
 };
+
+function PayToHandoff({ orderId, close }: { orderId: string; close: (intent?: string) => void }) {
+  const { data, isError, refetch } = useQuery({
+    queryKey: ['payto', orderId],
+    queryFn: () => apiClient.post<StripeCheckoutPayment>(`/payments/order/${encodeURIComponent(orderId)}/payto`, {}),
+    retry: false,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  });
+  if (isError) return (
+    <section className="mx-auto max-w-lg space-y-4 p-6">
+      <p role="alert">Checkout unavailable. If you approved a payment, check the order before retrying.</p>
+      <button onClick={() => close()} className="font-semibold underline">View order</button>
+      <button onClick={() => void refetch()} className="ml-4 underline">Try again</button>
+    </section>
+  );
+  if (!data) return <p role="status" className="p-6">Checking payment status…</p>;
+  return <div className="mx-auto max-w-lg">
+    <p className="px-6 pt-6">Select PayTo and enter your PayID. Check the amount before approving in your banking app.</p>
+    <StripeCheckout orderId={orderId} payment={data} onCancel={() => close()} onConfirmed={() => close(data.stripePaymentIntentId)} />
+  </div>;
+}
 
 export default function OrderDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -330,6 +353,12 @@ export default function OrderDetailPage() {
         </Button>
       </div>
     );
+  }
+
+  if (id && order.id === id && searchParams.get('payto') === '1' && order.status === 'pending' && order.paymentStatus === 'pending') {
+    return <PayToHandoff key={id} orderId={id} close={(intent) => {
+      setSearchParams(intent ? { stripe_pi: intent } : {}, { replace: true });
+    }} />;
   }
 
   const status = STATUS_CONFIG[order.status];

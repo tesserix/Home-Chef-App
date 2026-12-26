@@ -13,6 +13,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -274,7 +275,14 @@ type StripePaymentIntentRequest struct {
 	DeferTransfer bool
 }
 
+// OffersPayTo reflects Stripe's dynamic payment methods for this intent.
+func (pi *StripePaymentIntent) OffersPayTo() bool {
+	return strings.EqualFold(pi.Currency, "aud") && slices.Contains(pi.PaymentMethodTypes, "payto")
+}
+
 type StripePaymentIntent struct {
+	PaymentMethodTypes []string `json:"payment_method_types"`
+	Method             string   `json:"-"`
 	LatestCharge   string `json:"latest_charge"`
 	OnBehalfOf     string `json:"on_behalf_of"`
 	Livemode       bool   `json:"livemode"`
@@ -331,15 +339,21 @@ func (c *StripeClient) CreatePaymentIntent(ctx context.Context, req *StripePayme
 }
 
 func (c *StripeClient) FetchPaymentIntent(ctx context.Context, id string) (*StripePaymentIntent, error) {
-	resp, err := c.doFormRequestContext(ctx, "GET", "/payment_intents/"+url.PathEscape(id), nil, "")
+	resp, err := c.doFormRequestContext(ctx, "GET", "/payment_intents/"+url.PathEscape(id)+"?expand[]=payment_method", nil, "")
 	if err != nil {
 		return nil, err
 	}
-	var result StripePaymentIntent
+	var result struct {
+		StripePaymentIntent
+		MethodDetails struct {
+			Type string `json:"type"`
+		} `json:"payment_method"`
+	}
 	if err := json.Unmarshal(resp, &result); err != nil {
 		return nil, fmt.Errorf("failed to parse payment intent: %w", err)
 	}
-	return &result, nil
+	result.Method = result.MethodDetails.Type
+	return &result.StripePaymentIntent, nil
 }
 
 // CancelPaymentIntent retires an unpaid intent before a settlement replacement.

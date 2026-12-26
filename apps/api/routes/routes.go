@@ -1178,6 +1178,7 @@ func SetupRouter() *gin.Engine {
 		orderPayments.Use(bffAuth(bffKey, bffWindow), paymentLimit)
 		{
 			orderPayments.POST("/order/:orderId/create", paymentHandler.CreateOrderPayment)
+			orderPayments.POST("/order/:orderId/payto", paymentHandler.ResumePayTo)
 			orderPayments.POST("/order/:orderId/verify", paymentHandler.VerifyPayment)
 			orderPayments.POST("/order/:orderId/refund", paymentHandler.InitiateRefund)
 			// Post-delivery tips (#45) — 100% pass-through to chef/rider.

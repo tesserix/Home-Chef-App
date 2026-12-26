@@ -3,8 +3,10 @@ package services
 import (
 	"context"
 	"fmt"
-	"gorm.io/gorm"
 	"strings"
+
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/homechef/api/models"
 )
@@ -32,14 +34,34 @@ func ValidateStripeOrderPayment(order *models.Order, pi *StripePaymentIntent) er
 
 // CompleteStripeOrder is the one path for a verified Stripe payment (verify, webhook, sweep).
 func CompleteStripeOrder(ctx context.Context, db *gorm.DB, order *models.Order, pi *StripePaymentIntent) (bool, error) {
+	method := pi.Method
+	if method == "" {
+		if pi.OffersPayTo() {
+			return false, fmt.Errorf("missing Stripe payment method")
+		}
+		method = "card"
+	}
 	completed := false
 	if err := db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		changed, err := CompleteOrderPaymentTx(tx, order,
-			map[string]interface{}{"payment_method": "card"},
+		// Re-read after the network call. A refund, cancellation or replacement
+		// intent may have won while Stripe was responding.
+		var current models.Order
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&current, "id = ?", order.ID).Error; err != nil {
+			return err
+		}
+		if err := ValidateStripeOrderPayment(&current, pi); err != nil {
+			return err
+		}
+		if current.Status == models.OrderStatusCancelled || current.Status == models.OrderStatusRefunded {
+			return fmt.Errorf("captured funds on closed order %s require review", current.ID)
+		}
+		changed, err := CompleteOrderPaymentTx(tx, &current,
+			map[string]interface{}{"payment_method": method},
 			map[string]interface{}{
 				"order_id": order.ID.String(), "order_number": order.OrderNumber,
-				"amount": FromMinor(pi.Amount, order.Currency),
-				"method": "card", "provider": "stripe", "currency": order.Currency,
+				"amount": FromMinor(pi.AmountReceived, current.Currency),
+				"amountMinor": pi.AmountReceived, "paymentIntentId": pi.ID,
+				"method": method, "provider": "stripe", "currency": order.Currency,
 			})
 		if err != nil {
 			return err
@@ -49,12 +71,8 @@ func CompleteStripeOrder(ctx context.Context, db *gorm.DB, order *models.Order, 
 			return EnqueueEvent(tx, SubjectPaymentSuccess, "payment_success", order.CustomerID, map[string]interface{}{
 				"type": "payment_success", "orderId": order.ID.String(), "orderNumber": order.OrderNumber,
 				"amount": FromMinor(pi.AmountReceived, order.Currency), "orderTotal": order.Total,
-				"method": "card", "currency": order.Currency,
+				"method": method, "currency": order.Currency,
 			})
-		}
-		var current models.Order
-		if err := tx.Select("payment_status").Where("id = ?", order.ID).First(&current).Error; err != nil {
-			return err
 		}
 		completed = current.PaymentStatus == models.PaymentCompleted
 		return nil
