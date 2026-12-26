@@ -1,3 +1,4 @@
+import { theme } from '@homechef/mobile-shared/theme';
 import { useEffect, useState } from 'react';
 import { Alert, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { KeyboardAwareScrollView } from '@homechef/mobile-shared/ui';
@@ -53,7 +54,13 @@ export function KitchenTeam() {
     },
   });
   const active = activeKitchen(data?.kitchens ?? [],id);
+  const places = [...(data?.members ?? []), ...(data?.invites ?? [])].filter(
+    person => person.role === 'owner' && !person.primary && (!person.expiresAt || Date.parse(person.expiresAt) > Date.now())
+  ).length;
+  const full = places >= 5;
   function close() {
+    setEmail('');
+    setRole('chef');
     setCode('');
     setNotice('');
     setOpen(false);
@@ -93,10 +100,15 @@ export function KitchenTeam() {
       {text:'Cancel',style:'cancel'}, {text:'Confirm',onPress:() => void change(command)},
     ]);
   }
-  function button(label:string, press:()=>void, primary=false) {
-    return <Pressable key={label} accessibilityRole="button" disabled={busy || isFetching} onPress={press}
-      style={[styles.button,primary && styles.primary]}>
-      <Text style={[styles.label,primary && {color:'white'}]}>{label}</Text>
+  function button(label:string, press:()=>void, primary=false, blocked=false) {
+    const disabled = Boolean(busy || isFetching || blocked);
+    const destructive = ['Remove','Revoke','Leave kitchen','Sign out'].includes(label);
+    const option = label === 'Chef' || label === 'Co-owner';
+    return <Pressable key={label} accessibilityRole="button" accessibilityLabel={label}
+      accessibilityState={{disabled, selected:option ? primary : undefined}}
+      disabled={disabled} onPress={press}
+      style={[styles.button, option && styles.option, primary && styles.primary, disabled && styles.disabled]}>
+      <Text style={[styles.label,primary && styles.inverse,destructive && styles.danger]}>{label}</Text>
     </Pressable>;
   }
   return <>
@@ -106,31 +118,54 @@ export function KitchenTeam() {
       </Pressable>
     </SafeAreaView>
     <Modal animationType="slide" visible={open} onRequestClose={close} presentationStyle="pageSheet">
-      <SafeAreaView style={{flex:1}}>
-        <View style={styles.row}><Text style={styles.title}>Team &amp; Access</Text>
+      <SafeAreaView edges={['bottom']} style={styles.sheet}>
+        <View style={styles.header}><Text style={styles.title}>Team &amp; Access</Text>
           <Pressable accessibilityRole="button" style={styles.button} onPress={close}><Text style={styles.label}>Done</Text></Pressable>
         </View>
-        <Text accessibilityLiveRegion="polite" style={{paddingHorizontal:20}}>{isFetching ? 'Checking access…' : notice}</Text>
+        {isFetching || notice || busy ? <Text accessibilityLiveRegion="polite" style={styles.notice}>{busy ? 'Saving…' : isFetching ? 'Checking access…' : notice}</Text> : null}
         <KeyboardAwareScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
           {isError ? button('Could not load kitchens. Retry',()=>void refetch()) : data && <>
             <Text style={styles.title}>My kitchens</Text>
             {data.kitchens.map(k => <View key={k.id}>{button(k.name+' · '+roleLabel(k)+(k.id===active?.id?' · Current':'')+(k.verified?'':' · Not verified'),()=>choose(k),k.id===active?.id)}</View>)}
             {!data.kitchens.some(k => k.primary) && button(id ? 'Create my own kitchen' : 'Start a kitchen to invite your team',()=>id ? choose() : void change({action:'start'}))}
             {id && !active ? button('Access ended. Return to my account',()=>choose()) : null}
-            <Text style={styles.title}>Join a kitchen</Text>
-            <TextInput accessibilityLabel="Invitation code" style={styles.input} value={code} placeholder="Paste invitation code" autoCapitalize="none" autoCorrect={false} onChangeText={setCode} />
-            {button('Join kitchen',()=>void change({action:'accept',code}),true)}
             {active?.role === 'owner' && <>
-              <Text style={styles.title}>Invite to {active.name}</Text>
-              <Text>{permissions}</Text>
-              <TextInput style={styles.input} value={email} accessibilityLabel="Email address" placeholder="Email address" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} onChangeText={setEmail} />
-              <View style={styles.row}>{button('Chef',()=>setRole('chef'),role==='chef')}{button('Co-owner',()=>setRole('owner'),role==='owner')}</View>
-              {button('Send invitation',()=>role==='owner' ? confirm('Invite '+email+' as co-owner?',{action:'invite',email,role}) : void change({action:'invite',email,role}),true)}
-              {[...data.members,...data.invites].map(person=><View key={person.id}>
-                <Text>{person.email}{person.self?' (you)':''} · {roleLabel(person)}{person.expiresAt ? Date.parse(person.expiresAt)<Date.now()?' · Expired':' · Invited':''}</Text>
-                <View style={styles.row}>{personActions(person).map(([label,command])=>button(label,()=>confirm(label+' — '+person.email+'?',command)))}</View>
-              </View>)}
+              <View style={styles.card}>
+                <Text style={styles.title}>Invite to {active.name}</Text>
+                <Text style={styles.copy}>{permissions}</Text>
+                <Text style={styles.label}>{String(places) + ' of 5 co-owner places used'}</Text>
+                <Text style={styles.copy}>Pending invitations reserve a place for 48 hours.</Text>
+                <View style={styles.row}>
+                  {button('Chef',()=>setRole('chef'),role==='chef')}
+                  {button('Co-owner',()=>setRole('owner'),role==='owner',full)}
+                </View>
+                <TextInput style={styles.input} value={email} accessibilityLabel="Email address" placeholder="Email address" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} onChangeText={setEmail} />
+                {button('Send invitation',()=>{
+                  const invite = {action:'invite' as const, email:email.trim(), role};
+                  if (role==='owner') confirm('Invite '+invite.email+' as co-owner?',invite);
+                  else void change(invite);
+                },true,!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || (role==='owner' && full))}
+              </View>
+              {[data.members,data.invites].map((people,index)=>people.length ? <View key={index} style={styles.card}>
+                <Text style={styles.title}>{index ? 'Invitations' : 'Team members'} · {people.length}</Text>
+                {people.map(person=>{
+                  const expired = Boolean(person.expiresAt && Date.parse(person.expiresAt)<=Date.now());
+                  return <View key={person.id} style={styles.person}>
+                    <Text style={styles.label}>{person.email}{person.self?' (you)':''}</Text>
+                    <Text style={styles.copy}>{roleLabel(person)}{person.expiresAt ? expired ? ' · Expired':' · Pending':''}</Text>
+                    {!person.self && <View style={styles.row}>{personActions(person).map(([label,command])=>
+                      button(label,()=>confirm(label+' — '+person.email+'?',command),false,
+                        full && (command.role==='owner' || (command.action==='resend' && expired && person.role==='owner')))
+                    )}</View>}
+                  </View>;
+                })}
+              </View> : null)}
             </>}
+            <View style={styles.card}>
+              <Text style={styles.title}>Join a kitchen</Text>
+              <TextInput accessibilityLabel="Invitation code" style={styles.input} value={code} placeholder="Paste invitation code" autoCapitalize="none" autoCorrect={false} onChangeText={setCode} />
+              {button('Join kitchen',()=>void change({action:'accept',code:code.trim()}),true,!code.trim())}
+            </View>
             {active && button('Leave kitchen',()=>confirm('Leave '+active.name+'?',{action:'leave'}))}
           </>}
           {button('Sign out',()=>{close(); void useAuthStore.getState().logout();})}
@@ -140,13 +175,24 @@ export function KitchenTeam() {
   </>;
 }
 
+const {ink, paper, bone, mist, destructive} = theme.colors;
 const styles=StyleSheet.create({
-  bar:{backgroundColor:'#f3f5ef'},
-  row:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:16,gap:8,flexWrap:'wrap'},
-  body:{padding:20,gap:12,paddingBottom:70},
-  title:{fontSize:19,fontWeight:'600',marginTop:8,color:'#20251e'},
-  button:{paddingHorizontal:14,minHeight:44,justifyContent:'center',alignItems:'center',borderRadius:12,backgroundColor:'#f3f5ef'},
-  label:{fontSize:15,fontWeight:'600',color:'#254c33'},
-  input:{borderWidth:1,borderColor:'#c3cabe',borderRadius:12,padding:14,fontSize:16,color:'#20251e'},
-  primary:{backgroundColor:'#254c33'},
+  bar:{backgroundColor:bone},
+  sheet:{flex:1,backgroundColor:bone},
+  header:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:18,paddingVertical:8,backgroundColor:paper},
+  row:{flexDirection:'row',alignItems:'center',gap:8,flexWrap:'wrap'},
+  body:{padding:16,gap:12,paddingBottom:48},
+  card:{padding:16,gap:12,backgroundColor:paper,borderRadius:18},
+  person:{paddingTop:12,borderTopWidth:1,borderColor:mist.DEFAULT,gap:6},
+  title:{fontSize:19,fontWeight:'600',color:ink.DEFAULT},
+  copy:{fontSize:14,lineHeight:20,color:ink.soft},
+  notice:{paddingHorizontal:18,paddingVertical:12,color:ink.DEFAULT},
+  button:{paddingHorizontal:14,minHeight:44,justifyContent:'center',alignItems:'center',borderRadius:12,backgroundColor:bone},
+  option:{flexGrow:1,flexBasis:100},
+  label:{fontSize:15,fontWeight:'600',color:ink.DEFAULT},
+  input:{borderWidth:1,borderColor:mist.DEFAULT,borderRadius:12,padding:14,fontSize:16,color:ink.DEFAULT},
+  primary:{backgroundColor:ink.DEFAULT},
+  disabled:{opacity:0.5},
+  inverse:{color:paper},
+  danger:{color:destructive.DEFAULT},
 });

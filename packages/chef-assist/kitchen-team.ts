@@ -20,6 +20,7 @@ export interface Person {
   email: string;
   role: Kitchen['role'];
   self: boolean;
+  primary?: boolean;
   expiresAt?: string;
 }
 

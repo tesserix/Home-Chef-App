@@ -45,6 +45,7 @@ type teamPerson struct {
 	ID        uuid.UUID  `json:"id"`
 	Email     string     `json:"email"`
 	Role      string     `json:"role"`
+	Primary   bool       `json:"primary"`
 	Self      bool       `json:"self"`
 	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
 }
@@ -77,8 +78,8 @@ func (KitchenTeam) List(c *gin.Context) {
 		if k.Role != "owner" || k.ID.String() != c.Query("teamId") {
 			continue
 		}
-		err = db.Raw(`SELECT u.id,u.email,u.id=? AS self,'owner' AS role FROM users u JOIN chef_profiles p ON p.user_id=u.id WHERE p.id=?
-			UNION ALL SELECT u.id,u.email,u.id=? AS self,m.role FROM users u JOIN kitchen_members m ON u.id=m.user_id WHERE m.kitchen_id=? ORDER BY email`, actor, k.ID, actor, k.ID).Scan(&members).Error
+		err = db.Raw(`SELECT u.id,u.email,u.id=? AS self,true AS "primary",'owner' AS role FROM users u JOIN chef_profiles p ON p.user_id=u.id WHERE p.id=?
+			UNION ALL SELECT u.id,u.email,u.id=? AS self,false,m.role FROM users u JOIN kitchen_members m ON u.id=m.user_id WHERE m.kitchen_id=? ORDER BY email`, actor, k.ID, actor, k.ID).Scan(&members).Error
 		if err != nil {
 			c.AbortWithStatus(503)
 			return
@@ -254,6 +255,19 @@ func (h KitchenTeam) Change(c *gin.Context) {
 			}
 		default:
 			return teamError{400, "Unknown team action."}
+		}
+		// Count the resulting team under the kitchen lock. Acceptance replaces a
+		// reservation and resending extends one, so neither consumes two places.
+		if req.Role == "owner" && (req.Action == "invite" || req.Action == "resend" || req.Action == "accept" || req.Action == "role") {
+			var places int64
+			if err := tx.Raw(`SELECT
+				(SELECT count(*) FROM kitchen_members WHERE kitchen_id=? AND role='owner') +
+				(SELECT count(*) FROM kitchen_invites WHERE kitchen_id=? AND role='owner' AND expires_at>now())`, p.ID, p.ID).Scan(&places).Error; err != nil {
+				return err
+			}
+			if places > 5 {
+				return teamError{409, "All five co-owner places are taken. Revoke an invitation or remove a co-owner first."}
+			}
 		}
 		return tx.Create(&models.KitchenEvent{ID: uuid.New(), KitchenID: p.ID, Actor: actor, Target: req.Target, Action: req.Action, Role: req.Role}).Error
 	})
