@@ -1225,14 +1225,20 @@ func (h *PaymentHandler) handleStripePaymentFailed(obj json.RawMessage) error {
 	if err := json.Unmarshal(obj, &pi); err != nil {
 		return fmt.Errorf("parse stripe payment intent: %w", err)
 	}
-	log.Printf("Stripe payment failed: %s", pi.ID)
+	if strings.TrimSpace(pi.ID) == "" || pi.Currency == "" {
+		return errors.New("missing Stripe payment intent ID or currency")
+	}
+	mode := models.ChefModeTest
+	if pi.Livemode {
+		mode = models.ChefModeLive
+	}
+	match := "stripe_payment_intent_id = ? AND payment_provider = ? AND mode = ? AND currency = ?"
+	args := []any{pi.ID, models.PaymentProviderStripe, mode, strings.ToUpper(pi.Currency)}
 
 	// Guarded: only transition from a non-terminal state (#563 — was UNCONDITIONAL and
 	// could overwrite a completed/refunded order on an out-of-order/duplicate delivery).
 	res := database.DB.Model(&models.Order{}).
-		Where("stripe_payment_intent_id = ? AND payment_status NOT IN ?", pi.ID, []models.PaymentStatus{
-			models.PaymentCompleted, models.PaymentFailed, models.PaymentRefunded,
-		}).
+		Where(match, args...).Where("payment_status = ?", models.PaymentPending).
 		Update("payment_status", models.PaymentFailed)
 	if res.Error != nil {
 		return fmt.Errorf("record stripe payment failure %s: %w", pi.ID, res.Error)
@@ -1241,8 +1247,8 @@ func (h *PaymentHandler) handleStripePaymentFailed(obj json.RawMessage) error {
 	if res.RowsAffected > 0 {
 		var ord models.Order
 		if err := database.DB.Select("id").
-			Where("stripe_payment_intent_id = ?", pi.ID).First(&ord).Error; err == nil {
-			services.NotifyPaymentFailed(database.DB, ord.ID, "card declined")
+			Where(match, args...).First(&ord).Error; err == nil {
+			services.NotifyPaymentFailed(database.DB, ord.ID, "payment failed")
 		}
 	}
 	return nil
