@@ -28,3 +28,15 @@ it('can retry after a script network failure', async () => {
   await retry;
   expect(constructor).toHaveBeenCalledWith('pk_test_au');
 });
+
+it('scopes direct checkout to its kitchen and clears scope on a legacy checkout', async () => {
+  const { loadStripeJs } = await import('./load-stripe');
+  const constructor = vi.fn();
+  window.Stripe = constructor;
+  await loadStripeJs('pk_test_au', 'acct_vendor');
+  await loadStripeJs('pk_test_au');
+  expect(constructor.mock.calls).toEqual([
+    ['pk_test_au', { stripeAccount: 'acct_vendor' }],
+    ['pk_test_au'],
+  ]);
+});
