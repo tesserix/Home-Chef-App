@@ -36,6 +36,46 @@ func vendorPortalBaseURL() string {
 	return "https://vendors.fe3dr.com"
 }
 
+// The workspace is an assertion, never a credential selector. Older clients
+// without this parameter continue to use the kitchen's existing gateway.
+func liveWorkspaceBlocked(c *gin.Context, chef *models.ChefProfile) bool {
+	values, requested := c.Request.URL.Query()["environment"]
+	if !requested {
+		return false
+	}
+	c.Header("Cache-Control", "no-store")
+	country := chef.PayoutCountry
+	var blocker string
+	switch {
+	case len(values) != 1 || values[0] != "live":
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid Stripe environment"})
+		return true
+	case country != "AU" && country != "NZ":
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": "Unsupported Stripe market"})
+		return true
+	case chef.Mode != models.ChefModeLive:
+		blocker = "test_kitchen"
+	case !services.DirectStripeEnabled(country, models.ChefModeLive):
+		blocker = "market_pending"
+	case !services.DirectWebhookConfigured(country, models.ChefModeLive):
+		blocker = "webhook_pending"
+	default:
+		st := services.GetStripeFor(models.ChefModeLive, country)
+		if st == nil || st.IsTestMode() || !strings.HasPrefix(st.GetPublishableKey(), "pk_live_") {
+			blocker = "credentials_pending"
+		}
+	}
+	if blocker == "" {
+		return false
+	}
+	if c.Request.Method == http.MethodGet {
+		c.JSON(http.StatusOK, gin.H{"country": country, "liveBlocker": blocker, "liveAvailable": false})
+	} else {
+		c.JSON(http.StatusConflict, gin.H{"error": "Live Stripe onboarding unavailable", "liveBlocker": blocker})
+	}
+	return true
+}
+
 // CreateStripeConnectAccount creates (or reuses) a Connect account for the
 // chef and returns a one-time onboarding URL. The chef opens that URL,
 // finishes KYC on Stripe's hosted pages, and is redirected back.
@@ -67,6 +107,9 @@ func (h *StripeConnectHandler) CreateStripeConnectAccount(c *gin.Context) {
 		return
 	}
 
+	if liveWorkspaceBlocked(c, &chef) {
+		return
+	}
 	st := services.GetStripeFor(chef.Mode, chef.PayoutCountry)
 	if st == nil || st.IsTestMode() != chef.IsTestMode() {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Stripe gateway not configured by platform admin"})
@@ -146,9 +189,13 @@ func (h *StripeConnectHandler) GetStripeConnectStatus(c *gin.Context) {
 		return
 	}
 
+	if liveWorkspaceBlocked(c, &chef) {
+		return
+	}
 	if chef.StripeAccountID == "" {
 		c.JSON(http.StatusOK, gin.H{
 			"directCharges":    services.DirectStripeEnabled(chef.PayoutCountry, chef.Mode),
+			"liveAvailable":    c.Query("environment") == "live",
 			"connected":        false,
 			"accountId":        "",
 			"chargesEnabled":   false,
@@ -170,6 +217,7 @@ func (h *StripeConnectHandler) GetStripeConnectStatus(c *gin.Context) {
 	if err != nil {
 		log.Printf("Failed to fetch Stripe account %s: %v", chef.StripeAccountID, err)
 		c.JSON(http.StatusOK, gin.H{
+			"liveAvailable":    c.Query("environment") == "live",
 			"connected":        true,
 			"accountId":        chef.StripeAccountID,
 			"chargesEnabled":   chef.StripeChargesEnabled,
@@ -191,6 +239,7 @@ func (h *StripeConnectHandler) GetStripeConnectStatus(c *gin.Context) {
 	})
 
 	c.JSON(http.StatusOK, gin.H{
+		"liveAvailable":    c.Query("environment") == "live",
 		"connected":        true,
 		"accountId":        acct.ID,
 		"chargesEnabled":   acct.Charges,
@@ -216,6 +265,9 @@ func (h *StripeConnectHandler) RefreshStripeOnboardingLink(c *gin.Context) {
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Chef profile not found"})
+		return
+	}
+	if liveWorkspaceBlocked(c, &chef) {
 		return
 	}
 	if chef.StripeAccountID == "" {
