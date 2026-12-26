@@ -371,3 +371,33 @@ func TestPayToHandoffOnlyResumesOwnersUnpaidIntent(t *testing.T) {
 	require.Empty(t, stub.settlements)
 	require.Zero(t, countOutbox(t, db, "orders.paid"))
 }
+
+func TestPayToWebhookAndVerifyShareOneCapture(t *testing.T) {
+	db := setupPayDB(t)
+	customer := payUser(t, db, "customer")
+	chef := payChef(t, db, payUser(t, db, "chef"))
+	order := payOrder(t, db, customer, chef, "pending", 35, "", "")
+	setStripeIntent(t, db, order, "pi_payto")
+	require.NoError(t, db.Exec("UPDATE orders SET currency='AUD', mode='test' WHERE id=?", order).Error)
+	pi := &services.StripePaymentIntent{ID: "pi_payto", Amount: 3500, AmountReceived: 3500, Currency: "aud", Status: "succeeded", PaymentMethodTypes: []string{"card", "payto"}, Method: "payto"}
+	stub := &stripeGatewayStub{intent: pi}
+	event, err := json.Marshal(pi)
+	require.NoError(t, err)
+	h := &PaymentHandler{stripe: stub}
+	for range 2 {
+		require.NoError(t, h.handleStripePaymentSucceeded(t.Context(), event))
+	}
+	response := callPay(customer, http.MethodPost, "/payments/order/"+order.String()+"/verify", func(r *gin.Engine, h *PaymentHandler) {
+		h.stripe = stub
+		regVerify(r, h)
+	}, map[string]string{"stripePaymentIntentId": pi.ID})
+	require.Equal(t, 200, response.Code, response.Body.String())
+	require.Equal(t, "payto", orderColumn(t, db, order, "payment_method"))
+	require.EqualValues(t, 1, countOutbox(t, db, services.SubjectChefNewOrder))
+	require.EqualValues(t, 1, countOutbox(t, db, "orders.paid"))
+	var payload string
+	require.NoError(t, db.Raw("SELECT payload FROM outbox_events WHERE subject='orders.paid'").Scan(&payload).Error)
+	require.Contains(t, payload, `"amountMinor":3500`)
+	require.Contains(t, payload, `"method":"payto"`)
+	require.NotContains(t, payload, "client_secret")
+}

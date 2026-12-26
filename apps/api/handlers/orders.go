@@ -72,6 +72,7 @@ func NewOrderHandler() *OrderHandler {
 
 // CreateOrderRequest represents the order creation payload
 type CreateOrderRequest struct {
+	CheckoutID           *uuid.UUID            `json:"checkoutId,omitempty"`
 	ChefID               uuid.UUID             `json:"chefId" binding:"required"`
 	Items                []CreateOrderItem     `json:"items" binding:"required,min=1"`
 	DeliveryAddressID    *uuid.UUID            `json:"deliveryAddressId"`
@@ -261,6 +262,15 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 	var req CreateOrderRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	claim, err := checkoutClaim(userID, req)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid checkout ID"})
+		return
+	}
+	if claim.replay(c, false) {
 		return
 	}
 
@@ -759,7 +769,20 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 	}
 
 	// Start transaction
-	tx := database.DB.Begin()
+	tx := database.DB.WithContext(c.Request.Context()).Begin()
+	if tx.Error != nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Checkout unavailable"})
+		return
+	}
+	if claim.key != "" {
+		order.ID = uuid.New()
+		won, err := claim.reserve(tx, order.ID)
+		if err != nil || !won {
+			tx.Rollback()
+			claim.replay(c, true)
+			return
+		}
+	}
 
 	if err := tx.Create(&order).Error; err != nil {
 		tx.Rollback()
@@ -873,7 +896,10 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 	// payment confirmation instead — see notifyChefNewOrderTx wired into each
 	// paid-transition path in handlers/payment.go.
 
-	tx.Commit()
+	if err := tx.Commit().Error; err != nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Order not confirmed. Check your orders before retrying."})
+		return
+	}
 
 	// Load the created order with items
 	database.DB.Preload("Items").First(&order, order.ID)

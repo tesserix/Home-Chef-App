@@ -35,6 +35,7 @@ export interface GatewayPaymentData {
   cashfreePaymentSessionId?: string;
   cashfreeOrderId?: string;
   cashfreeEnv?: string;
+  payToAvailable?: boolean;
   stripePaymentIntentId?: string;
   clientSecret?: string;
   publishableKey?: string;
@@ -95,7 +96,7 @@ export async function launchGateway(
         merchantDisplayName: 'Fe3dr',
         paymentIntentClientSecret: data.clientSecret,
         returnURL: `homechef-customer://payment/result?order_id=${encodeURIComponent(orderId)}`,
-        allowsDelayedPaymentMethods: false,
+        allowsDelayedPaymentMethods: data.currency === 'AUD' && data.payToAvailable === true,
         defaultBillingDetails: {
           name: data.prefill?.name,
           email: data.prefill?.email,

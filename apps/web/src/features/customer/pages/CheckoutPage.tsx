@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, Link } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -131,6 +131,7 @@ function slotDayLabel(dateStr: string): string {
 // UUID that the API can actually look up.
 
 export default function CheckoutPage() {
+  const attempt = useRef<{ body: string; id: string } | null>(null);
   const [stripeCheckout, setStripeCheckout] = useState<{ orderId: string; payment: StripeCheckoutPayment } | null>(null);
   const navigate = useNavigate();
   const cart = useCartStore();
@@ -493,7 +494,7 @@ export default function CheckoutPage() {
     try {
       const paymentCredit = checkoutCreditIntent(quote?.paymentProvider, credit);
       // The backend derives the payment gateway from the kitchen market.
-      const order = await apiClient.post<Order>("/orders", {
+      const payload = {
         // Map cart lines to the API item shape, including selected add-ons (#232).
         items: cart.items.map((i) => ({
           menuItemId: i.menuItemId,
@@ -522,7 +523,10 @@ export default function CheckoutPage() {
         // customer picks an address and pays; without this the server would re-read
         // them and could charge a delivery fee this page never displayed.
         surgePin: quote?.surgePin || undefined,
-      });
+      };
+      const body = JSON.stringify(payload);
+      if (attempt.current?.body !== body) attempt.current = { body, id: crypto.randomUUID() };
+      const order = await apiClient.post<Order>("/orders", { ...payload, checkoutId: attempt.current.id });
 
       // Step 2: Ask the backend to prepare a payment. The response shape
       // varies by provider — `provider: "stripe"` returns a PaymentIntent
