@@ -1,0 +1,76 @@
+name: AU NZ direct payment release
+on:
+  workflow_dispatch:
+    inputs:
+      phase:
+        type: choice
+        options: [publish, activate]
+        required: true
+  pull_request:
+    paths: ['infra/aws/production/direct-release/**', '.github/workflows/direct-release.yml']
+permissions:
+  contents: read
+concurrency:
+  group: direct-release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          bash -n infra/aws/production/direct-release/release.sh
+          bash infra/aws/production/direct-release/check.sh
+          git fetch --no-tags --depth=1 origin 583ddae5df16b4b70949dc9dc1d6d39d79ca24a6
+          git diff --exit-code 583ddae5df16b4b70949dc9dc1d6d39d79ca24a6 HEAD -- apps/api apps/web apps/vendor-portal packages pnpm-lock.yaml infra/aws/Dockerfile.api
+  site:
+    if: inputs.phase != 'publish'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        app: [web, vendor-portal]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@v6
+      - env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          VITE_API_URL: /api/v1
+        run: |
+          printf '//npm.pkg.github.com/:_authToken=%s\n' "$NODE_AUTH_TOKEN" >> ~/.npmrc
+          pnpm install --filter "./apps/${{ matrix.app }}..." --frozen-lockfile
+          pnpm --dir apps/${{ matrix.app }} exec vitest run
+          pnpm --dir apps/${{ matrix.app }} build
+      - uses: actions/upload-artifact@v4
+        if: inputs.phase == 'activate'
+        with:
+          name: ${{ matrix.app }}
+          path: apps/${{ matrix.app }}/dist
+          retention-days: 1
+          if-no-files-found: error
+  release:
+    needs: [contracts, site]
+    if: >-
+      always() && !cancelled() && github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' && needs.contracts.result == 'success' &&
+      (inputs.phase == 'publish' || needs.site.result == 'success')
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        if: inputs.phase == 'activate'
+        with:
+          path: ${{ runner.temp }}
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
+        with:
+          role-to-assume: arn:aws:iam::838547582458:role/fe3dr-vendor-release-ci
+          aws-region: ap-south-1
+          allowed-account-ids: '838547582458'
+      - uses: aws-actions/amazon-ecr-login@v2
+        if: inputs.phase == 'publish'
+      - run: bash infra/aws/production/direct-release/release.sh "${{ inputs.phase }}"
