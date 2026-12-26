@@ -37,17 +37,19 @@ func vendorPortalBaseURL() string {
 }
 
 // The workspace is an assertion, never a credential selector. Older clients
-// without this parameter continue to use the kitchen's existing gateway.
+// without this parameter also get the guard for direct live writes.
 func liveWorkspaceBlocked(c *gin.Context, chef *models.ChefProfile) bool {
 	values, requested := c.Request.URL.Query()["environment"]
-	if !requested {
+	directWrite := c.Request.Method != http.MethodGet && chef.Mode == models.ChefModeLive &&
+		services.DirectStripeEnabled(chef.PayoutCountry, chef.Mode)
+	if !requested && !directWrite {
 		return false
 	}
 	c.Header("Cache-Control", "no-store")
 	country := chef.PayoutCountry
 	var blocker string
 	switch {
-	case len(values) != 1 || values[0] != "live":
+	case requested && (len(values) != 1 || values[0] != "live"):
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid Stripe environment"})
 		return true
 	case country != "AU" && country != "NZ":
@@ -57,6 +59,8 @@ func liveWorkspaceBlocked(c *gin.Context, chef *models.ChefProfile) bool {
 		blocker = "test_kitchen"
 	case !services.DirectStripeEnabled(country, models.ChefModeLive):
 		blocker = "market_pending"
+	case !services.PaymentProviderActive(database.DB, country, models.PaymentProviderStripe):
+		blocker = "provider_disabled"
 	case !services.DirectWebhookConfigured(country, models.ChefModeLive):
 		blocker = "webhook_pending"
 	default:
@@ -150,7 +154,7 @@ func (h *StripeConnectHandler) CreateStripeConnectAccount(c *gin.Context) {
 		accountID = acct.ID
 
 		updates := map[string]any{"stripe_account_id": accountID}
-		if c.Query("environment") != "live" {
+		if chef.Mode != models.ChefModeLive || !services.DirectStripeEnabled(country, chef.Mode) {
 			updates["payment_provider"] = models.PaymentProviderStripe
 		}
 		saved := database.DB.WithContext(c.Request.Context()).Model(&models.ChefProfile{}).

@@ -11,6 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/homechef/api/config"
+	"github.com/homechef/api/database"
 	"github.com/homechef/api/models"
 	"github.com/homechef/api/services"
 	"github.com/stretchr/testify/require"
@@ -165,6 +166,16 @@ func TestRegionalStripeLiveWorkspace(t *testing.T) {
 				return w.Body.String()
 			}
 			require.Contains(t, status(), "credentials_pending")
+			tx := db.Begin()
+			require.NoError(t, tx.Error)
+			func() {
+				defer tx.Rollback()
+				original := database.DB
+				database.DB = tx
+				defer func() { database.DB = original }()
+				require.NoError(t, tx.Save(&models.PaymentProviderState{Country: country, Provider: "stripe", State: models.PaymentProviderDisabled}).Error)
+				require.Contains(t, status(), "provider_disabled")
+			}()
 			config.AppConfig.StripeMarkets[country] = config.StripeMarketSlots{
 				Live: config.StripeCredentials{SecretKey: "rk_live_fixture", PublishableKey: "pk_live_fixture"},
 			}

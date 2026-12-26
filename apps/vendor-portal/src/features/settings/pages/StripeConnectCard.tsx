@@ -29,6 +29,7 @@ interface Status {
 const pending: Record<string, string> = {
   test_kitchen: 'This kitchen is in test mode. Ask an administrator to restore live access.',
   market_pending: 'Live direct payments are not enabled for this market yet. You can still test in Sandbox.',
+  provider_disabled: 'Live Stripe payments have been paused for this market. Contact Fe3dr support.',
   webhook_pending: 'Fe3dr needs to finish setting up live Stripe payment notifications.',
   credentials_pending: 'Fe3dr needs to finish connecting live Stripe for this market.',
 };
