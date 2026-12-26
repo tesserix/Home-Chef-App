@@ -245,6 +245,15 @@ type CreateAddressRequest struct {
 	Longitude float64 `json:"longitude"`
 }
 
+// Dishes can be prepared together. Use the kitchen estimate only for a
+// line without its own positive preparation time.
+func orderPrepMinutes(longest, dish int, kitchen string) int {
+	if dish <= 0 {
+		dish = services.ParsePrepMinutes(kitchen)
+	}
+	return max(longest, dish)
+}
+
 // CreateOrder creates a new order
 func (h *OrderHandler) CreateOrder(c *gin.Context) {
 	userID, _ := middleware.GetUserID(c)
@@ -362,6 +371,7 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 	// Get menu items and calculate totals
 	var subtotal float64
 	orderItems := make([]models.OrderItem, len(req.Items))
+	var prepMinutes int
 
 	// Daily-capacity reservations to apply atomically inside the transaction (#48).
 	type capReservation struct {
@@ -395,6 +405,8 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("Menu item %s not found or unavailable", item.MenuItemID)})
 			return
 		}
+
+		prepMinutes = orderPrepMinutes(prepMinutes, menuItem.PrepTime, chef.PrepTime)
 
 		// Validate + price the selected add-on modifiers (#232). The per-unit
 		// price includes the modifier deltas so Price × Quantity == Subtotal.
@@ -728,7 +740,7 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 		ScheduledFor:              req.ScheduledFor,
 		DeliverySlot:              req.DeliverySlot,
 		FulfillmentType:           fulfillment,
-		EstimatedPrepTime:         30, // Default, could be calculated
+		EstimatedPrepTime:         prepMinutes,
 	}
 	// A resolved slot window is authoritative over any client-sent ScheduledFor.
 	if slotScheduledFor != nil {
