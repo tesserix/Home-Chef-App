@@ -18,6 +18,7 @@ export function refundDestinationLine(
   walletRefunded?: number,
   loyaltyRefunded?: number,
   destination?: string,
+  currency?: string | null,
 ): string {
   const total = totalPaise / 100;
   const toWallet = (walletRefunded ?? 0) + (loyaltyRefunded ?? 0);
@@ -26,7 +27,12 @@ export function refundDestinationLine(
   const toCard = Math.min(total, Math.max(0, total - toWallet));
   const gateway = destination === 'wallet' ? 'wallet' : 'original payment method';
 
-  if (toWallet <= 0) return `${formatMoney(total)} refunded to your ${gateway}.`;
-  if (toCard <= 0) return `${formatMoney(total)} refunded to your wallet.`;
-  return `${formatMoney(total)} refunded — ${formatMoney(toCard)} to your ${gateway}, ${formatMoney(toWallet)} to your wallet.`;
+  if (toWallet <= 0) return `${formatMoney(total, currency)} refunded to your ${gateway}.`;
+  if (toCard <= 0) return `${formatMoney(total, currency)} refunded to your wallet.`;
+  return `${formatMoney(total, currency)} refunded — ${formatMoney(toCard, currency)} to your ${gateway}, ${formatMoney(toWallet, currency)} to your wallet.`;
+}
+
+export function refundPending(request?: { status: string; refundExecuted: boolean } | null): boolean {
+  return !!request && !request.refundExecuted &&
+    ['approved', 'auto_refunded', 'resolved'].includes(request.status);
 }

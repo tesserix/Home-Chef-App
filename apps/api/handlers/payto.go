@@ -28,6 +28,7 @@ func (h *PaymentHandler) ResumePayTo(c *gin.Context) {
 		c.AbortWithStatus(http.StatusNotFound)
 		return
 	}
+	useVerifiedTestDestination(db, &order)
 	conflict := func() {
 		c.JSON(http.StatusConflict, gin.H{"error": "Checkout unavailable. Check your order for payment updates."})
 	}

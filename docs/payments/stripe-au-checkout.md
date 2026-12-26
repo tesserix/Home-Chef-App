@@ -30,3 +30,12 @@ The platform admin endpoint accepts a complete matching secret, publishable and 
 The vendor portal can store an optional restricted account key. Only a kitchen owner can save it, and Stripe must confirm its account and country. Express accounts without API keys continue to use hosted onboarding. Vendor keys never replace platform credentials for Connect charges, refunds or webhook verification. The API returns configuration status only. A new Connect account, country or mode gets an independent record.
 
 Before production release, verify ownership, key rejection, paused writes and ciphertext recovery in an isolated test kitchen. Keep request bodies out of proxy logs, traces and analytics. Never paste keys into tickets or chat.
+
+## One customer cancellation rehearsal
+
+Use an Australian test kitchen and an allowlisted customer. Leave the public market switch off. An AU test kitchen with no separate Connect account may use its own successfully paid practice account for test checkout. The practice intent stays private. Customer checkout always requires a new order intent, matching sandbox publishable key and a fresh payment. The kitchen and order must both be in test mode.
+
+1. In the vendor app use Menu and choose an approved dish with the desired service date. Check Capacity & cutoffs for an available dinner window. Daily menu under Tiffin plans is a separate flow. Respect closed days and cutoffs.
+2. In the customer app select the kitchen, date and dish and check out only that date. Complete the Stripe test payment. Confirm one paid order in the vendor queue. Leave it unaccepted.
+3. In the customer order details request cancellation. Check the displayed fee and estimated refund before confirming. The platform fee is retained. Verify the original payment method, refund amount, cancelled timestamp and availability of the released serving. A pending refund must remain unconfirmed until Stripe reports success.
+4. A second cancellation must not submit a second Stripe refund. For an accepted order the kitchen reviews the request. Ready, delivering and delivered orders use the relevant support flows instead.

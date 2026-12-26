@@ -615,6 +615,7 @@ export default function OrderDetailScreen() {
 
         {/* Cancellation with vendor arbitration (#475/#478). */}
         <CancellationSection
+          currency={order.currency}
           orderId={order.id}
           status={order.status}
           paymentStatus={order.paymentStatus}

@@ -226,6 +226,7 @@ func (h *PaymentHandler) createStripePayment(c *gin.Context, order *models.Order
 		return
 	}
 
+	useVerifiedTestDestination(database.DB.WithContext(c.Request.Context()), order)
 	if order.Chef.StripeAccountID == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Chef has not completed Stripe onboarding"})
 		return

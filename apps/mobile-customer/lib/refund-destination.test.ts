@@ -1,6 +1,6 @@
 import { describe, it, expect } from "@jest/globals";
 
-import { refundDestinationLine } from "./refund-destination";
+import { refundDestinationLine, refundPending } from "./refund-destination";
 
 describe("refundDestinationLine", () => {
   // The live case that prompted this: order …14404483 cancelled pre-acceptance.
@@ -48,4 +48,17 @@ describe("refundDestinationLine", () => {
     expect(line).toBe("₹41.07 refunded to your wallet.");
     expect(line).not.toContain("-");
   });
+});
+
+it("reports a Stripe refund in the order currency down to the cent", () => {
+  expect(refundDestinationLine(1250, 0, 0, "original", "AUD")).toBe(
+    "$12.50 refunded to your original payment method.",
+  );
+});
+
+it("keeps polling an approved cancellation until the refund is confirmed", () => {
+  expect(refundPending({ status: "auto_refunded", refundExecuted: false })).toBe(true);
+  expect(refundPending({ status: "approved", refundExecuted: false })).toBe(true);
+  expect(refundPending({ status: "auto_refunded", refundExecuted: true })).toBe(false);
+  expect(refundPending({ status: "pending_vendor", refundExecuted: false })).toBe(false);
 });
