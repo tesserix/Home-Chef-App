@@ -197,3 +197,21 @@ resource "aws_lb_listener_rule" "portal_guest" {
 }
 
 output "edge_origin" { value = aws_lb.edge.dns_name }
+
+resource "aws_lb_listener_rule" "kitchen_images" {
+  listener_arn = aws_lb_listener.https.arn
+  priority     = 32
+  action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.app["api"].arn
+  }
+  condition {
+    host_header { values = ["api.fe3dr.com"] }
+  }
+  condition {
+    path_pattern { values = ["/assets/chefs/*/banner/*", "/assets/chefs/*/menu/*"] }
+  }
+  condition {
+    http_request_method { values = ["GET"] }
+  }
+}
