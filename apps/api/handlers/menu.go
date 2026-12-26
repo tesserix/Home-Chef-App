@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -185,6 +186,15 @@ func (h *MenuHandler) GetMenuItem(c *gin.Context) {
 	c.JSON(http.StatusOK, item)
 }
 
+func menuReviewPrice(country string, price float64) string {
+	code := strings.ToUpper(services.CurrencyForCountry(country))
+	precision := 2
+	if code == "JPY" || code == "KRW" {
+		precision = 0
+	}
+	return fmt.Sprintf("%s %.*f", code, precision, price)
+}
+
 // CreateMenuItem creates a new menu item for the authenticated chef.
 // POST /chef/menu/items
 func (h *MenuHandler) CreateMenuItem(c *gin.Context) {
@@ -258,7 +268,7 @@ func (h *MenuHandler) CreateMenuItem(c *gin.Context) {
 			EntityType:    "menu_item",
 			EntityID:      item.ID,
 			Title:         fmt.Sprintf("New Menu Item: %s", item.Name),
-			Description:   fmt.Sprintf("New item ₹%.0f - %s", item.Price, item.Name),
+			Description:   fmt.Sprintf("New item %s - %s", menuReviewPrice(chef.PayoutCountry, item.Price), item.Name),
 			SubmittedData: string(submittedData),
 		}
 		return tx.Create(&approvalReq).Error
@@ -426,7 +436,7 @@ func (h *MenuHandler) UpdateMenuItem(c *gin.Context) {
 				EntityType:    "menu_item",
 				EntityID:      item.ID,
 				Title:         fmt.Sprintf("Price Change: %s", item.Name),
-				Description:   fmt.Sprintf("₹%.0f → ₹%.0f for %s", oldPrice, *req.Price, item.Name),
+				Description:   fmt.Sprintf("%s → %s for %s", menuReviewPrice(chef.PayoutCountry, oldPrice), menuReviewPrice(chef.PayoutCountry, *req.Price), item.Name),
 				SubmittedData: string(submittedData),
 			}
 			return tx.Create(&approvalReq).Error
