@@ -1,3 +1,4 @@
+import type { DeliverySlotsResponse } from "./delivery-slots";
 import { useState } from "react";
 import { formatRating } from '@/shared/utils/format-rating';
 import { useParams, Link, useNavigate } from "react-router";
@@ -53,13 +54,28 @@ export default function ChefDetailPage() {
     enabled: !!id,
   });
 
-  const { data: menu, isLoading: menuLoading } = useQuery({
-    queryKey: ["chef", id, "menu"],
-    queryFn: () =>
-      apiClient.get<{ categories: MenuCategory[]; items: MenuItem[] }>(
-        `/chefs/${id}/menu`,
-      ),
-    enabled: !!id,
+  const [picked, setPicked] = useState("");
+  const calendar = useQuery({
+    queryKey: ["delivery-slots", chef?.id],
+    queryFn: () => apiClient.get<DeliverySlotsResponse>(`/chefs/${chef!.id}/delivery-slots`),
+    enabled: !!chef?.id,
+    staleTime: 60_000,
+  });
+  const slots = calendar.data?.slots ?? [];
+  const dates = Array.from(new Set(slots.map(s => s.date)));
+  const serviceDate = dates.includes(picked) ? picked : dates[0];
+  const windows = slots.filter(s => s.date === serviceDate);
+  const closed = !!serviceDate && !windows.some(s => s.available);
+  const { data: menu, isLoading: menuLoading, isError: menuError } = useQuery({
+    queryKey: ["chef", chef?.id, "menu", serviceDate],
+    queryFn: async () => {
+      const response = await apiClient.get<{ categories: MenuCategory[]; items: MenuItem[]; serviceDate?: string }>(
+        `/chefs/${chef!.id}/menu` + (serviceDate ? "?date=" + encodeURIComponent(serviceDate) : ""),
+      );
+      if (serviceDate && response.serviceDate !== serviceDate) throw new Error("Date unavailable");
+      return response;
+    },
+    enabled: !!chef?.id && calendar.isSuccess,
   });
 
   const { data: reviews } = useQuery({
@@ -167,7 +183,7 @@ export default function ChefDetailPage() {
   }
 
   const categories = menu?.categories || [];
-  const menuItems = menu?.items || [];
+  const menuItems = (menu?.items ?? []).filter(item => !serviceDate || item.isAvailable);
   const filteredItems = selectedCategory
     ? menuItems.filter((item) => item.categoryId === selectedCategory)
     : menuItems;
@@ -437,7 +453,34 @@ export default function ChefDetailPage() {
 
           {/* Menu Items */}
           <div className="flex-1">
-            {menuLoading ? (
+            {!showReviews && serviceDate && (
+              <section className="mb-5" aria-label="Menu dates">
+                <h2 className="mb-2 font-semibold">Choose a day · one order per day</h2>
+                <div className="grid grid-cols-7 gap-1 sm:gap-2">
+                  {dates.map(date => {
+                    const day = new Date(date + "T12:00:00");
+                    const open = slots.some(s => s.date === date && s.available);
+                    return (
+                      <button key={date} type="button" aria-pressed={date === serviceDate}
+                        aria-label={day.toDateString() + (open ? "" : ", closed")}
+                        onClick={() => { setPicked(date); setSelectedCategory(null); }}
+                        className={`rounded-lg py-2 text-xs sm:text-sm ${date === serviceDate ? "bg-herb text-white" : open ? "bg-bone text-ink" : "bg-mist text-ink-muted"}`}>
+                        {day.toLocaleDateString("en-AU", { weekday: "short" })}
+                        <strong className="block">{day.getDate()}</strong>
+                        {!open && <span className="block text-[10px]">Closed</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="mt-3 font-medium">{new Date(serviceDate + "T12:00:00").toLocaleDateString("en-AU", { weekday: "long", day: "numeric", month: "long" })}</p>
+                {windows.map(w => <p key={w.slot} className="text-sm text-ink-soft">
+                  {w.label} {w.window}{!w.available ? " · Closed" : w.cutoff ? " · Order before " + w.cutoff : ""}
+                </p>)}
+              </section>
+            )}
+            {calendar.isError || menuError ? (
+              <p role="alert">Couldn’t load the menu. Please try again.</p>
+            ) : calendar.isLoading || menuLoading ? (
               <div className="flex items-center justify-center py-12">
                 <Loader2
                   className="h-8 w-8 animate-spin text-herb"
@@ -450,13 +493,13 @@ export default function ChefDetailPage() {
               <div className="space-y-4">
                 {filteredItems.length === 0 ? (
                   <div className="rounded-xl bg-bone p-8 text-center shadow-1">
-                    <p className="text-ink-muted">No items in this category</p>
+                    <p className="text-ink-muted">{serviceDate && !selectedCategory ? "No dishes scheduled for this day. Choose another date." : "No items in this category"}</p>
                   </div>
                 ) : (
                   filteredItems.map((item) => (
                     <MenuItemCard
-                      key={item.id}
-                      item={item}
+                      key={item.id + serviceDate}
+                      item={{ ...item, serviceDate, isAvailable: item.isAvailable && !closed }}
                       chefId={chef.id}
                       profile={dietaryProfile}
                       chefInfo={{
@@ -545,7 +588,7 @@ function MenuItemCard({
   chefInfo,
   profile,
 }: {
-  item: MenuItem;
+  item: MenuItem & { serviceDate?: string };
   chefId?: string;
   profile?: DietaryProfile;
   chefInfo: {
@@ -572,7 +615,7 @@ function MenuItemCard({
     else if (r === "error") toast.error("Could not update your saved dishes");
   };
 
-  const cartItem = cart.items.find((i) => i.menuItemId === item.id);
+  const cartItem = cart.items.find((i) => i.menuItemId === item.id && i.serviceDate === item.serviceDate);
 
   // Add-ons (#232): items with modifier groups open a picker before adding.
   const hasModifiers = (item.modifierGroups?.length ?? 0) > 0;
@@ -602,6 +645,10 @@ function MenuItemCard({
       toast.success(`Added ${item.name} to cart`);
       setQuantity(1);
     } catch (error) {
+      if (error instanceof Error && error.message === "DIFFERENT_DATE") {
+        toast.error("Your cart is for another day. Check out or clear it first.");
+        return;
+      }
       if (error instanceof Error && error.message === "DIFFERENT_CHEF") {
         // Offer the way out instead of naming the obstacle. The previous copy
         // ("Clear cart first") described a task the customer had no control to
@@ -825,13 +872,13 @@ function MenuItemCard({
             item.remainingToday > 0 &&
             !item.soldOut ? (
               <p className="mb-1 text-xs text-ink-muted tabular-nums">
-                {item.remainingToday} left today
+                {item.remainingToday} left
               </p>
             ) : null}
 
             {item.soldOut ? (
               <span className="text-sm font-semibold text-paprika">
-                Sold out today
+                Sold out
               </span>
             ) : item.isAvailable ? (
               <div className="flex items-center gap-2">
@@ -858,7 +905,7 @@ function MenuItemCard({
                 </div>
 
                 <Button variant="primary" size="sm" onClick={handleAddToCart}>
-                  {isBake ? "Customise" : cartItem ? "Add More" : "Add"}
+                  {isBake ? "Customise" : hasModifiers ? (item.modifierGroups?.some(g => /^size$/i.test(g.name.trim())) ? "Choose size" : "Options") : cartItem ? "Add More" : "Add"}
                 </Button>
               </div>
             ) : (
@@ -918,6 +965,7 @@ function MenuItemCard({
                         <button
                           key={o.id}
                           type="button"
+                          aria-pressed={on}
                           disabled={!o.isAvailable}
                           onClick={() => toggleOption(g.id, o.id, single)}
                           className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-sm ${
@@ -928,7 +976,7 @@ function MenuItemCard({
                           <span className="text-ink-muted tabular-nums">
                             {o.priceDelta !== 0
                               ? `${o.priceDelta > 0 ? "+" : ""}${fp(o.priceDelta)}`
-                              : "Free"}
+                              : "Included"}
                           </span>
                         </button>
                       );
@@ -949,8 +997,7 @@ function MenuItemCard({
             >
               Add ·{" "}
               {fp(
-                item.price +
-                  selectedModifiers.reduce((s, m) => s + m.priceDelta, 0),
+                quantity * (item.price + selectedModifiers.reduce((s, m) => s + m.priceDelta, 0)),
               )}
             </Button>
             {!modValid && (

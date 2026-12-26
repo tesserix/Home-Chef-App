@@ -126,8 +126,8 @@ export default function ChefDetailScreen() {
   } = useChef(id ?? "", coords ?? undefined);
   // The route param may be a slug (SEO/universal links, #58) or a UUID. GetChef
   // resolves both; the menu endpoint takes a UUID, so use the resolved chef.id
-  // once it loads (falls back to the raw param for the initial render).
-  const { data: calendar } = useDeliverySlots(chefData?.data?.id);
+  // once it loads. Wait for the kitchen calendar before offering a dish.
+  const { data: calendar, isLoading: calendarLoading, isError: calendarError, refetch: retryCalendar } = useDeliverySlots(chefData?.data?.id);
   const dates = Array.from(new Set((calendar?.slots ?? []).map(s => s.date)));
   const [picked, setPicked] = useState("");
   const serviceDate = dates.includes(picked) ? picked : dates[0];
@@ -137,7 +137,8 @@ export default function ChefDetailScreen() {
     data: menuData,
     isLoading: menuLoading,
     isError: menuError,
-  } = useChefMenu(chefData?.data?.id ?? id ?? "", serviceDate);
+    refetch: retryMenu,
+  } = useChefMenu(calendar ? chefData?.data?.id ?? "" : "", serviceDate);
   // Live open/close, so the badge and the reserve note never go stale under the
   // customer while they read the menu (#970). Keyed on the resolved UUID.
   useChefAvailabilityWS(chefData?.data?.id);
@@ -190,16 +191,12 @@ export default function ChefDetailScreen() {
     chef?.offersDelivery,
     chef?.currency,
   );
-  const menuItems = (menuData?.data ?? []).map(item => {
-    if (!serviceDate) return item;
-    const schedule = item.availableDates?.length
-      ? item.availableDates.join(", ")
-      : item.availableDays?.map(d => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d]).join(", ");
-    const unavailableReason = !item.isAvailable
-      ? "Offered " + (schedule || "on other dates")
-      : !canBook ? "Orders closed for this date" : undefined;
-    return { ...item, serviceDate, unavailableReason };
-  });
+  const menuItems = (menuData?.data ?? [])
+    .filter(item => !serviceDate || item.isAvailable)
+    .map(item => serviceDate ? {
+      ...item, serviceDate,
+      unavailableReason: canBook ? undefined : "Orders closed for this date",
+    } : item);
 
   // Derive unique categories preserving order of first appearance.
   const categories = Array.from(
@@ -338,7 +335,7 @@ export default function ChefDetailScreen() {
 
   // ── Loading state ────────────────────────────────────────────────────────
   const weeklyDates = activeTab === "weekly" && !!serviceDate && !weeklyMenu?.isPublished;
-  if (chefLoading || menuLoading) {
+  if (chefLoading) {
     return (
       <View style={styles.centerFill}>
         <ActivityIndicator size="large" color={customerColors.coral.DEFAULT} />
@@ -347,7 +344,7 @@ export default function ChefDetailScreen() {
   }
 
   // ── Error / not-found state ──────────────────────────────────────────────
-  if (chefError || menuError || !chef) {
+  if (chefError || !chef) {
     return (
       <SafeAreaView style={styles.centerFill} edges={["top"]}>
         {/* Floating back button even on error screen */}
@@ -733,26 +730,46 @@ export default function ChefDetailScreen() {
               <>
               {serviceDate && (
                 <View className="px-4 py-3 gap-2">
-                  <Text className="font-semibold text-charcoal text-lg">Plan your meals</Text>
-                  <Text className="text-charcoal-soft">Reserve ahead so your chef can prepare each meal fresh. Pay for each day separately.</Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                    {dates.map(date => (
-                      <Pressable key={date} accessibilityRole="radio" accessibilityState={{ selected: date === serviceDate }}
-                        onPress={() => setPicked(date)} className={serviceDate === date ? "mr-2 rounded-xl p-3 bg-coral" : "mr-2 rounded-xl p-3 bg-surface-soft"}>
-                        <Text className={serviceDate === date ? "text-white font-semibold" : "text-charcoal"}>
-                          {new Date(date + "T12:00:00").toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" })}
-                        </Text>
-                      </Pressable>
-                    ))}
-                  </ScrollView>
+                  <Text className="font-semibold text-charcoal text-lg">
+                    {new Date(serviceDate + "T12:00:00").toLocaleDateString("en-AU", { weekday: "long", day: "numeric", month: "long" })}
+                  </Text>
+                  <Text className="text-charcoal-soft">Choose a day. Check out each day separately.</Text>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+                    {dates.map(date => {
+                      const day = new Date(date + "T12:00:00");
+                      const selected = date === serviceDate;
+                      const open = calendar?.slots.some(s => s.date === date && s.available);
+                      const color = selected ? customerColors.canvas : open ? customerColors.charcoal.DEFAULT : customerColors.charcoal.soft;
+                      return (
+                        <Pressable key={date} accessibilityRole="radio" accessibilityState={{ selected }}
+                          accessibilityLabel={day.toDateString() + (open ? "" : ", closed")}
+                          onPress={() => { setPicked(date); setActiveCategory(null); }}
+                          style={{ width: "14.285%", padding: 2 }}>
+                          <View className={selected ? "items-center rounded-xl py-2 bg-coral" : "items-center rounded-xl py-2 bg-surface-soft"}>
+                            <Text style={{ color, fontSize: 12 }}>{day.toLocaleDateString("en-AU", { weekday: "short" })}</Text>
+                            <Text style={{ color, fontWeight: "600", textDecorationLine: open ? "none" : "line-through" }}>{day.getDate()}</Text>
+                          </View>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
                   {windows.map(w => (
                     <Text key={w.slot} className="text-charcoal">
-                      {w.label} {w.window}{w.cutoff ? " · Order before " + w.cutoff : ""}{w.available ? "" : " · Closed"}
+                      {w.label} {w.window}{w.available && w.cutoff ? " · Order before " + w.cutoff : ""}{w.available ? "" : " · Closed"}
                     </Text>
                   ))}
-                  {!canBook && <Text className="text-charcoal-soft">Choose a later date to reserve your meal.</Text>}
+                  {!canBook && <Text className="text-charcoal-soft">Orders closed. Choose another day.</Text>}
                 </View>
               )}
+              {calendarError || menuError ? (
+                <Pressable accessibilityRole="button" className="p-4" onPress={() => void (calendarError ? retryCalendar() : retryMenu())}>
+                  <Text className="text-coral">Couldn’t load the menu. Tap to retry.</Text>
+                </Pressable>
+              ) : calendarLoading || menuLoading ? (
+                <ActivityIndicator color={customerColors.coral.DEFAULT} />
+              ) : serviceDate && !menuItems.length ? (
+                <Text className="px-4 py-3 text-charcoal-soft">No dishes scheduled for this day. Choose another date.</Text>
+              ) : (
               <ChefMenuTab key={serviceDate ?? "daily"}
                 currency={chef.currency}
                 chefId={chef.id}
@@ -767,6 +784,7 @@ export default function ChefDetailScreen() {
                 }}
                 onStartGroupOrder={() => startGroupOrder(chef.id)}
               />
+              )}
               </>
             ) : null}
 

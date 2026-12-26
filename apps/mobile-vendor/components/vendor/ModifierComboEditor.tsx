@@ -13,6 +13,7 @@ import { useKitchenMarket } from '../../hooks/useKitchenMarket';
 import { currencySymbol } from '../../lib/format';
 
 interface Props {
+  basePrice: number;
   groups: ModifierGroupInput[];
   setGroups: (g: ModifierGroupInput[]) => void;
   isCombo: boolean;
@@ -25,7 +26,7 @@ interface Props {
 
 const num = (s: string) => parseFloat(s.replace(/[^0-9.-]/g, '')) || 0;
 
-export function ModifierComboEditor({ groups, setGroups, isCombo, setIsCombo, comboItems, setComboItems, menuItems }: Props) {
+export function ModifierComboEditor({ basePrice, groups, setGroups, isCombo, setIsCombo, comboItems, setComboItems, menuItems }: Props) {
   const [picker, setPicker] = useState(false);
   const symbol = currencySymbol(useKitchenMarket()?.currency);
   const nameById = (id: string) => menuItems.find((m) => m.id === id)?.name ?? 'Item';
@@ -56,10 +57,10 @@ export function ModifierComboEditor({ groups, setGroups, isCombo, setIsCombo, co
   return (
     <>
       {/* ADD-ONS */}
-      <Text style={styles.sectionLabel}>ADD-ONS</Text>
+      <Text style={styles.sectionLabel}>SIZES &amp; ADD-ONS</Text>
       <View style={styles.card}>
         <Text style={styles.hint}>
-          Offer choices like “Spice level” (single) or “Extras” (multiple). Customers pick at checkout.
+          For sizes, name the group “Size” and turn on Required and Single choice. Enter the extra cost for each option. Use 0 for the base size.
         </Text>
         {groups.map((g, gi) => {
           const single = g.maxSelect === 1;
@@ -99,6 +100,13 @@ export function ModifierComboEditor({ groups, setGroups, isCombo, setIsCombo, co
                   trackColor={{ true: theme.colors.ink.DEFAULT }}
                 />
               </View>
+              {single && basePrice > 0 && (
+                <Text style={styles.hint}>
+                  {g.options.filter(o => o.name.trim()).map(o =>
+                    `${o.name} ${symbol}${(basePrice + o.priceDelta).toFixed(2)}`
+                  ).join(' · ')}
+                </Text>
+              )}
               {g.options.map((o, oi) => (
                 <View key={oi} style={styles.optionRow}>
                   <TextInput
@@ -111,6 +119,7 @@ export function ModifierComboEditor({ groups, setGroups, isCombo, setIsCombo, co
                   <View style={styles.priceWrap}>
                     <Text style={styles.pricePrefix}>{symbol}</Text>
                     <TextInput
+                      accessibilityLabel={`Extra cost for ${o.name || "option"}`}
                       style={styles.priceInput}
                       placeholder="0"
                       placeholderTextColor={theme.colors.ink.muted}

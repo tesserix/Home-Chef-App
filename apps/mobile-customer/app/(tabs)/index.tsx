@@ -129,7 +129,7 @@ function countActiveFilters(params: {
   return n;
 }
 
-// Skeleton card matching the photo-led 4:3 ChefCard shape.
+// Skeleton card matching the compact ChefCard shape.
 function SkeletonCard() {
   return (
     <View style={styles.skeletonCard}>
@@ -671,7 +671,7 @@ export default function HomeScreen() {
                       .easing(ENTRANCE_EASING)
               }
             >
-              <ChefCard chef={item} />
+              <ChefCard chef={item} compact />
             </Animated.View>
           )}
           refreshControl={
@@ -1267,18 +1267,21 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   skeletonCard: {
-    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
     borderRadius: 12,
     overflow: 'hidden',
     backgroundColor: customerColors.surface.soft,
   },
   skeletonPhoto: {
-    width: '100%',
-    aspectRatio: 16 / 9,
+    width: '30%',
+    maxWidth: 112,
+    aspectRatio: 1,
     borderRadius: 8,
     backgroundColor: customerColors.hairline,
   },
   skeletonBody: {
+    flex: 1,
     padding: 10,
     gap: 6,
   },

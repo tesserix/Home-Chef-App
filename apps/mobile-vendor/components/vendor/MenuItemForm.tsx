@@ -1260,6 +1260,7 @@ export function MenuItemForm({
 
           {/* ADD-ONS + COMBO sections (#52) */}
           <ModifierComboEditor
+          basePrice={Number(price)}
             groups={modifierGroups}
             setGroups={setModifierGroups}
             isCombo={isCombo}

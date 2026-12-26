@@ -1,3 +1,4 @@
+import { dishPrice } from '../dish-price';
 import { PhotoReview, Preview } from '../components/PhotoReview';
 import { comparison, fillBlanks, risk, validReview, type Comparison, type Review } from '../../../../../../packages/chef-assist/menu';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -11,7 +12,6 @@ import {
   ArrowLeft,
   Save,
   Clock,
-  IndianRupee,
   Users,
   UtensilsCrossed,
   Loader2,
@@ -50,7 +50,7 @@ import { ModifierComboEditor } from '../components/ModifierComboEditor';
 
 // --- Zod validation schema ---
 
-const menuItemSchema = z.object({
+const menuItemSchema = (country?: string) => z.object({
   name: z
     .string()
     .min(2, 'Name must be at least 2 characters')
@@ -59,10 +59,7 @@ const menuItemSchema = z.object({
     .string()
     .min(10, 'Description must be at least 10 characters')
     .max(500, 'Description must be under 500 characters'),
-  price: z
-    .number({ error: 'Price is required' })
-    .min(20, 'Minimum price is ₹20')
-    .max(9999.99, 'Price must be under ₹10,000'),
+  price: dishPrice(country),
   categoryId: z.string().min(1, 'Category is required'),
   dietaryTags: z.array(z.string()).min(1, 'Select at least one dietary tag'),
   // Allergen disclosure is mandatory: chefs must either list allergens or
@@ -82,7 +79,7 @@ const menuItemSchema = z.object({
     .max(100, 'Must serve under 100'),
 });
 
-type MenuItemFormValues = z.infer<typeof menuItemSchema>;
+type MenuItemFormValues = z.infer<ReturnType<typeof menuItemSchema>>;
 
 /** Form values plus the add-ons / combo fields sent to the API (#52). */
 type MenuItemSavePayload = MenuItemFormValues & {
@@ -241,6 +238,11 @@ export default function MenuItemFormPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const profile = useQuery({
+    queryKey: ['chef-profile'],
+    queryFn: () => apiClient.get<{ country?: string; currency?: string }>('/chef/profile'),
+  });
+  const currency = profile.data?.currency ?? 'INR';
   const [showNewCategoryDialog, setShowNewCategoryDialog] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState('');
 
@@ -255,7 +257,7 @@ export default function MenuItemFormPage() {
   const isEditMode = Boolean(id);
   const draftKey = isEditMode ? `menu-item-edit-${id}` : 'menu-item-new';
   const { loadDraft, saveDraft, clearDraft } = useDraftForm<MenuItemDraft>(draftKey);
-  const draftLoadedRef = useRef(false);
+  const draftLoadedRef = useRef<string | null>(null);
 
   // Fetch existing item for edit mode
   const {
@@ -321,7 +323,7 @@ export default function MenuItemFormPage() {
     setValue,
     formState: { errors, isDirty },
   } = useForm<MenuItemFormValues>({
-    resolver: zodResolver(menuItemSchema),
+    resolver: zodResolver(menuItemSchema(profile.data?.country)),
     defaultValues: {
       name: '',
       description: '',
@@ -346,8 +348,8 @@ export default function MenuItemFormPage() {
 
   // Restore draft on mount (new items) or populate from existing item (edit mode)
   useEffect(() => {
-    if (draftLoadedRef.current) return;
-    draftLoadedRef.current = true;
+    if (draftLoadedRef.current === draftKey || (isEditMode && !existingItem)) return;
+    draftLoadedRef.current = draftKey;
 
     if (existingItem) {
       // Edit mode: load from server, then overlay any draft edits
@@ -400,7 +402,7 @@ export default function MenuItemFormPage() {
         toast.info('Restored your unsaved draft');
       }
     }
-  }, [existingItem, reset, loadDraft, clearDraft]);
+  }, [draftKey, isEditMode, existingItem, reset, loadDraft, clearDraft]);
 
   // Auto-save draft on form changes — text fields plus the add-ons / combo
   // state that lives outside RHF (#52), so a reload restores both.
@@ -591,12 +593,16 @@ export default function MenuItemFormPage() {
   const watchedDietaryTags = watch('dietaryTags') ?? [];
 
   // Loading state for edit mode
-  if (isEditMode && isLoadingItem) {
+  if (profile.isLoading || (isEditMode && isLoadingItem)) {
     return (
       <div className="flex items-center justify-center py-20">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
+  }
+
+  if (!profile.data || (isEditMode && !existingItem)) {
+    return <p role="alert">Couldn’t load kitchen or dish details. <Link to="/menu">Return to menu</Link></p>;
   }
 
   return (
@@ -755,19 +761,18 @@ export default function MenuItemFormPage() {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                 <Input
-                  label="Price (₹)"
+                  label={`Base price (${currency})`}
                   type="number"
                   step="0.01"
                   min="0"
                   placeholder="0.00"
                   error={errors.price?.message}
-                  leftIcon={<IndianRupee className="h-4 w-4" />}
                   {...register('price', { valueAsNumber: true })}
                 />
 
                 {guide > 0 && formValues.price >= guide && !premium && <p className="text-sm text-muted-foreground">If orders have slowed, compare local prices and review this price.</p>}
                 {premium && <div className="space-y-2 rounded-lg bg-muted p-3 text-sm">
-                  <p>Fe3dr suggests staying below ₹{guide} to encourage repeat orders. This guide is independent of local quotes.</p>
+                  <p>Fe3dr suggests staying below {currency} {guide} to encourage repeat orders. This guide is independent of local quotes.</p>
                   <Textarea label="What justifies this price? (15–400 characters)" maxLength={400}
                     value={reason} placeholder="For example, this family pack serves four adults."
                     onChange={e=>setReason(e.target.value)} />
@@ -1001,6 +1006,8 @@ export default function MenuItemFormPage() {
 
         {/* Add-ons & combos (#52) */}
         <ModifierComboEditor
+          currency={currency}
+          basePrice={Number(formValues.price)}
           groups={modifierGroups}
           setGroups={(g) => {
             setModifierGroups(g);

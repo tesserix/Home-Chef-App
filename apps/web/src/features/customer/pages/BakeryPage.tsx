@@ -215,6 +215,10 @@ function ProductCard({ product }: { product: BakeryProduct }) {
       cart.addItem(product, quantity, undefined, undefined, config);
       toast.success(`Added ${product.name} to cart`);
     } catch (error) {
+      if (error instanceof Error && error.message === "DIFFERENT_DATE") {
+        toast.error("Check out your scheduled order before adding a separate bake.");
+        return;
+      }
       // Each order goes to one kitchen, so adding from a second one is a
       // choice between the two — offer it rather than naming the obstacle.
       if (error instanceof Error && error.message === "DIFFERENT_CHEF") {
