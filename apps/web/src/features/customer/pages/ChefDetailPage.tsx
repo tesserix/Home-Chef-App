@@ -98,9 +98,10 @@ export default function ChefDetailPage() {
     enabled: !!id,
   });
 
-  const fp = useFormatPrice();
+  const fp = useFormatPrice(chef?.currency);
   const cart = useCartStore();
   const cartItemCount = cart.getItemCount();
+  const cartPrice = useFormatPrice(cart.chef?.currency);
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const { isFavorite, toggle } = useFavoritesStore();
@@ -230,6 +231,7 @@ export default function ChefDetailPage() {
                     <h1 className="font-display text-2xl font-semibold text-ink md:text-3xl">
                       {chef.businessName}
                     </h1>
+                    {chef.testMode && <span className="text-sm font-medium text-ink">Test kitchen</span>}
                     {chef.verified && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-herb-tint px-2 py-0.5 text-xs font-medium text-herb">
                         <Check className="h-3 w-3" aria-hidden="true" />
@@ -455,7 +457,7 @@ export default function ChefDetailPage() {
           <div className="flex-1">
             {!showReviews && serviceDate && (
               <section className="mb-5" aria-label="Menu dates">
-                <h2 className="mb-2 font-semibold">Choose a day · one order per day</h2>
+                <h2 className="mb-2 font-semibold">Choose a day · one order per day{chef.currency && ` · ${chef.currency}`}</h2>
                 <div className="grid grid-cols-7 gap-1 sm:gap-2">
                   {dates.map(date => {
                     const day = new Date(date + "T12:00:00");
@@ -508,6 +510,8 @@ export default function ChefDetailPage() {
                         profileImage: chef.profileImage,
                         deliveryFee: chef.deliveryFee,
                         minimumOrder: chef.minimumOrder,
+                        currency: chef.currency,
+                        testMode: chef.testMode,
                       }}
                     />
                   ))
@@ -529,7 +533,7 @@ export default function ChefDetailPage() {
           >
             <Link
               to="/cart"
-              aria-label={`View cart, ${cartItemCount} items, ${fp(cart.getSubtotal())}`}
+              aria-label={`View cart, ${cartItemCount} items, ${cartPrice(cart.getSubtotal())}`}
             >
               <div className="flex items-center gap-3">
                 <ShoppingCart aria-hidden="true" className="h-5 w-5" />
@@ -539,7 +543,7 @@ export default function ChefDetailPage() {
                 <span className="rounded-full bg-bone/20 px-2 py-0.5 text-sm">
                   {cartItemCount} items
                 </span>
-                <span className="font-semibold">{fp(cart.getSubtotal())}</span>
+                <span className="font-semibold">{cartPrice(cart.getSubtotal())}</span>
               </div>
             </Link>
           </Button>
@@ -597,11 +601,13 @@ function MenuItemCard({
     profileImage?: string;
     deliveryFee: number;
     minimumOrder: number;
+    currency?: string;
+    testMode?: boolean;
   };
 }) {
   const [quantity, setQuantity] = useState(1);
   const conflicts = profile ? findItemConflicts(profile, item) : [];
-  const fp = useFormatPrice();
+  const fp = useFormatPrice(chefInfo.currency);
   const cart = useCartStore();
 
   // Favorite dish (#237) — heart in the card header.
@@ -640,7 +646,7 @@ function MenuItemCard({
     qty = quantity,
   ) => {
     try {
-      if (cart.items.length === 0) cart.setChef(chefInfo);
+      if (cart.items.length === 0 || cart.chefId === chefInfo.id) cart.setChef(chefInfo);
       cart.addItem(item, qty, undefined, modifiers, bakery);
       toast.success(`Added ${item.name} to cart`);
       setQuantity(1);
@@ -919,6 +925,7 @@ function MenuItemCard({
       {isBake && (
         <BakeryConfigurator
           item={item}
+          currency={chefInfo.currency}
           open={bakeOpen}
           onOpenChange={setBakeOpen}
           onConfirm={(config, summary, unitPrice, qty) => {
