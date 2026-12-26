@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/homechef/api/config"
 	"github.com/homechef/api/models"
 	"github.com/homechef/api/services"
@@ -400,4 +401,22 @@ func TestPayToWebhookAndVerifyShareOneCapture(t *testing.T) {
 	require.Contains(t, payload, `"amountMinor":3500`)
 	require.Contains(t, payload, `"method":"payto"`)
 	require.NotContains(t, payload, "client_secret")
+}
+
+func TestReaderCannotTakeOverOnlineOrForeignCheckout(t *testing.T) {
+	db := setupPayDB(t)
+	owner := payUser(t, db, "chef")
+	chef := payChef(t, db, owner)
+	buyer := payUser(t, db, "customer")
+	id := payOrderOn(t, db, "stripe", buyer, chef, "pending", 35, "", "")
+	number := orderColumn(t, db, id, "order_number")
+	register := func(r *gin.Engine, h *PaymentHandler) {
+		r.POST("/reader", h.CollectOnReader)
+	}
+	for _, user := range []uuid.UUID{buyer, owner} {
+		res := callPay(user, http.MethodPost, "/reader", register, map[string]string{"orderNumber": number})
+		require.Equal(t, 404, res.Code)
+	}
+	require.Empty(t, orderColumn(t, db, id, "stripe_payment_intent_id"))
+	require.Zero(t, countOutbox(t, db, "orders.paid"))
 }

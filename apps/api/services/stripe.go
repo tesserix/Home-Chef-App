@@ -269,6 +269,7 @@ func (c *StripeClient) FetchConnectAccount(accountID string) (*StripeConnectAcco
 // connected account ID (so funds settle directly), and an application fee
 // for the platform cut.
 type StripePaymentIntentRequest struct {
+	CardPresent         bool
 	IdempotencyKey      string
 	Amount              int
 	Currency            string
@@ -308,7 +309,12 @@ func paymentIntentForm(req *StripePaymentIntentRequest) url.Values {
 	form := url.Values{}
 	form.Set("amount", strconv.Itoa(req.Amount))
 	form.Set("currency", strings.ToLower(req.Currency))
-	form.Set("automatic_payment_methods[enabled]", "true")
+	if req.CardPresent {
+		form.Set("payment_method_types[]", "card_present")
+		form.Set("capture_method", "automatic")
+	} else {
+		form.Set("automatic_payment_methods[enabled]", "true")
+	}
 	if req.ReceiptEmail != "" {
 		form.Set("receipt_email", req.ReceiptEmail)
 	}

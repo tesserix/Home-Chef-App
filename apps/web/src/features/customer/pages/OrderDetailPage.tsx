@@ -597,6 +597,13 @@ export default function OrderDetailPage() {
           </div>
         )}
 
+        {order.paymentMethod === 'stripe_reader' && order.paymentStatus === 'pending' && order.status === 'pending' && (
+          <section role="status" className="rounded-xl bg-bone p-5">
+            <h2 className="font-semibold">Pay at the kitchen reader</h2>
+            <p>Show order {order.orderNumber} to the chef. Check the amount on the reader before tapping. Wait for confirmation here.</p>
+          </section>
+        )}
+
         {/* Payment Summary */}
         <div className="mt-6 rounded-xl bg-bone p-6 shadow-1">
           <h2 className="text-lg font-semibold text-ink">Payment Summary</h2>

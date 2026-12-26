@@ -9,6 +9,7 @@ import { api } from '../lib/api';
 import type { Order } from '../types/customer';
 
 interface CreateOrderPayload {
+  payAtReader?: boolean;
   chefId: string;
   // `notes` is the per-item wire field (apps/api CreateOrderItem.json:"notes").
   // modifierOptionIds are the selected add-ons for the line (#232).

@@ -89,6 +89,10 @@ func (h *PaymentHandler) CreateOrderPayment(c *gin.Context) {
 	// balance and post a rupee amount, so any drift between the two views showed the
 	// customer one figure and charged another. An older build posting a bare
 	// {"walletAmount": N} is read as an explicit wallet request.
+	if order.PaymentMethod == services.StripeReaderMethod {
+		c.JSON(http.StatusConflict, gin.H{"error": "Pay at the kitchen reader for this order"})
+		return
+	}
 	rawBody, _ := io.ReadAll(c.Request.Body)
 	var creditReq services.CreditRequest
 	if len(rawBody) > 0 {
@@ -268,6 +272,7 @@ func (h *PaymentHandler) createStripePayment(c *gin.Context, order *models.Order
 
 	createIntent := func(key string) (*services.StripePaymentIntent, error) {
 		return st.CreatePaymentIntent(c.Request.Context(), &services.StripePaymentIntentRequest{
+			CardPresent:         order.PaymentMethod == services.StripeReaderMethod,
 			IdempotencyKey:      key,
 			Amount:              totalMinor,
 			Currency:            currency,
@@ -347,6 +352,11 @@ func (h *PaymentHandler) createStripePayment(c *gin.Context, order *models.Order
 		return
 	}
 
+	if order.PaymentMethod == services.StripeReaderMethod {
+		processReader(c, st, order, pi)
+		return
+	}
+	c.Header("Cache-Control", "no-store")
 	c.JSON(http.StatusOK, gin.H{
 		"provider":              "stripe",
 		"stripePaymentIntentId": pi.ID,

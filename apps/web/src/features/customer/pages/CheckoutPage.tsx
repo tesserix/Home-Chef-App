@@ -132,6 +132,7 @@ function slotDayLabel(dateStr: string): string {
 
 export default function CheckoutPage() {
   const attempt = useRef<{ body: string; id: string } | null>(null);
+  const [payAtReader, setPayAtReader] = useState(false);
   const [stripeCheckout, setStripeCheckout] = useState<{ orderId: string; payment: StripeCheckoutPayment } | null>(null);
   const navigate = useNavigate();
   const cart = useCartStore();
@@ -495,6 +496,7 @@ export default function CheckoutPage() {
       const paymentCredit = checkoutCreditIntent(quote?.paymentProvider, credit);
       // The backend derives the payment gateway from the kitchen market.
       const payload = {
+        payAtReader: isPickup && quote?.readerAvailable && payAtReader,
         // Map cart lines to the API item shape, including selected add-ons (#232).
         items: cart.items.map((i) => ({
           menuItemId: i.menuItemId,
@@ -528,6 +530,11 @@ export default function CheckoutPage() {
       if (attempt.current?.body !== body) attempt.current = { body, id: crypto.randomUUID() };
       const order = await apiClient.post<Order>("/orders", { ...payload, checkoutId: attempt.current.id });
 
+      if (order.paymentMethod === "stripe_reader") {
+        cart.clearCart();
+        navigate(`/orders/${order.id}`);
+        return;
+      }
       // Step 2: Ask the backend to prepare a payment. The response shape
       // varies by provider — `provider: "stripe"` returns a PaymentIntent
       // clientSecret + publishable key.
@@ -1379,6 +1386,12 @@ export default function CheckoutPage() {
               {orderCurrency === "AUD" ? (
                 <div className="mt-4 space-y-2 rounded-lg border border-mist bg-paper p-4 text-sm">
                   <p className="font-medium text-ink">Secure checkout with Stripe</p>
+                  {isPickup && quote?.readerAvailable && (
+                    <label className="flex items-start gap-3 py-2">
+                      <input type="checkbox" checked={payAtReader} onChange={(event) => setPayAtReader(event.target.checked)} />
+                      Pay at the kitchen reader now. Your chef receives the order after payment.
+                    </label>
+                  )}
                   <p>Choose from the methods available for this order. Wallets and PayTo appear when supported.</p>
                   <Link to="/refund" className="text-herb underline">Refund policy</Link>
                 </div>

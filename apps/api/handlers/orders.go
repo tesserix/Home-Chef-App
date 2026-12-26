@@ -72,6 +72,7 @@ func NewOrderHandler() *OrderHandler {
 
 // CreateOrderRequest represents the order creation payload
 type CreateOrderRequest struct {
+	PayAtReader          bool                  `json:"payAtReader,omitempty"`
 	CheckoutID           *uuid.UUID            `json:"checkoutId,omitempty"`
 	ChefID               uuid.UUID             `json:"chefId" binding:"required"`
 	Items                []CreateOrderItem     `json:"items" binding:"required,min=1"`
@@ -753,6 +754,14 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 		EstimatedPrepTime:         prepMinutes,
 	}
 	// A resolved slot window is authoritative over any client-sent ScheduledFor.
+	if req.PayAtReader {
+		if fulfillment != models.FulfillmentPickup || orderCurrency != "AUD" || services.StripeReaderFor(database.DB, &chef) == "" {
+			c.JSON(http.StatusConflict, gin.H{"error": "Reader unavailable for this pickup"})
+			return
+		}
+		order.PaymentMethod = services.StripeReaderMethod
+		order.PaymentProvider = models.PaymentProviderStripe
+	}
 	if slotScheduledFor != nil {
 		order.ScheduledFor = slotScheduledFor
 	}

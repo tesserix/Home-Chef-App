@@ -99,6 +99,7 @@ export interface DeliveryQuote {
    * else. Absent on an older API, which the UI handles by falling back to
    * neutral wording.
    */
+  readerAvailable?: boolean;
   paymentProvider?: string;
   deliveryFee: number;
   pickupFee: number;
