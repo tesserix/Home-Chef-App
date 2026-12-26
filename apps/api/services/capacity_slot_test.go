@@ -7,6 +7,7 @@ package services
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -18,6 +19,7 @@ import (
 func slotSettings() *models.ChefCapacitySettings {
 	return &models.ChefCapacitySettings{
 		SlotsEnabled:    true,
+		CutoffEnabled:   true,
 		LunchSlotStart:  "12:00",
 		LunchSlotEnd:    "14:00",
 		LunchCutoff:     "10:00",
@@ -94,8 +96,8 @@ func TestResolveSlotSchedule(t *testing.T) {
 	if _, _, err := ResolveSlotSchedule(s, SlotLunch, "2026-06-19", istAt(9, 0)); !errors.Is(err, ErrSlotDateInvalid) {
 		t.Fatalf("past date → ErrSlotDateInvalid, got %v", err)
 	}
-	// Date beyond the 6-day horizon (today 06-20 → max 06-26) → invalid.
-	if _, _, err := ResolveSlotSchedule(s, SlotLunch, "2026-06-27", istAt(9, 0)); !errors.Is(err, ErrSlotDateInvalid) {
+	// Date beyond the 13-day horizon.
+	if _, _, err := ResolveSlotSchedule(s, SlotLunch, "2026-07-04", istAt(9, 0)); !errors.Is(err, ErrSlotDateInvalid) {
 		t.Fatalf("date past horizon → ErrSlotDateInvalid, got %v", err)
 	}
 	// Malformed date → invalid.
@@ -111,11 +113,11 @@ func TestBuildSlotAvailability(t *testing.T) {
 	}
 
 	chefID := uuid.New()
-	// At 09:00 (before both cutoffs): 7 days × 2 uncapped slots = 14 entries,
+	// At 09:00 (before both cutoffs): 14 days × 2 uncapped slots = 28 entries,
 	// today's lunch + dinner both available.
 	got := BuildSlotAvailability(slotSettings(), chefID, istAt(9, 0))
-	if len(got) != 14 {
-		t.Fatalf("expected 14 slot entries (7 days × 2), got %d", len(got))
+	if len(got) != 28 {
+		t.Fatalf("expected 28 slot entries (14 days × 2), got %d", len(got))
 	}
 	if got[0].Slot != SlotLunch || got[0].Date != "2026-06-20" || !got[0].Available {
 		t.Fatalf("first entry should be today's available lunch, got %+v", got[0])
@@ -135,5 +137,28 @@ func TestBuildSlotAvailability(t *testing.T) {
 	}
 	if got2[1].Slot != SlotDinner || !got2[1].Available {
 		t.Fatalf("today's dinner should still be available, got %+v", got2[1])
+	}
+}
+
+func TestDinnerReservationsMelbourne(t *testing.T) {
+	loc, err := time.LoadLocation("Australia/Melbourne")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := slotSettings()
+	s.DinnerCutoff = "15:00"
+	now := time.Date(2026, 9, 26, 15, 0, 0, 0, loc)
+	for date, want := range map[string]error{
+		"2026-09-26": ErrSlotClosed,
+		"2026-10-09": nil, // across daylight saving
+		"2026-10-10": ErrSlotDateInvalid,
+	} {
+		if _, _, err := ResolveSlotSchedule(s, SlotDinner, date, now.UTC(), loc); !errors.Is(err, want) {
+			t.Errorf("%s: got %v want %v", date, err, want)
+		}
+	}
+	s.CutoffEnabled = false
+	if _, _, err := ResolveSlotSchedule(s, SlotDinner, "2026-09-26", now, loc); err != nil {
+		t.Fatal(err)
 	}
 }

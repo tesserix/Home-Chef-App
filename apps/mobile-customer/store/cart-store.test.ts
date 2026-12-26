@@ -307,3 +307,15 @@ it('opens the cart hydration gate when persisted storage is unavailable', async 
  expect(useCartStore.getState().hasHydrated).toBe(true);
  expect(useCartStore.getState().items).toEqual([]);
 });
+
+it('keeps weekly lines separate and clears only the paid reservation', () => {
+  const cart = useCartStore.getState();
+  cart.addItem(item({ serviceDate: '2026-12-28' }), chefA);
+  cart.addItem(item({ serviceDate: '2026-12-29' }), chefA);
+  cart.addItem(item({ serviceDate: '2026-12-28', menuItemId: 'dal' }), chefA);
+  expect(useCartStore.getState().items).toHaveLength(3);
+  cart.markCheckout(chefA.id, '2026-12-28', 'order1');
+  cart.clearPaid(chefA.id, 'order1');
+  cart.clearPaid(chefA.id, 'order1');
+  expect(useCartStore.getState().items.map(i => i.serviceDate)).toEqual(['2026-12-29']);
+});
