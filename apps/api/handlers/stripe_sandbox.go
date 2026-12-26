@@ -58,9 +58,7 @@ func (h *StripeConnectHandler) Sandbox(c *gin.Context) {
 		return
 	}
 	if row.AccountID == "" && action == "connect" {
-		acct, err := st.CreateConnectAccount(&services.StripeConnectAccountRequest{
-			Type: "express", Country: country, IdempotencyKey: "fe3dr-sandbox-"+chef.ID.String()+"-"+country,
-		})
+		acct, err := st.CreatePracticeAccount(c.Request.Context(), chef.ID.String(), country)
 		if err != nil || acct == nil || acct.ID == "" || acct.Country != country {
 			c.JSON(502, gin.H{"error": "Stripe could not create a test account. Check sandbox Connect setup."})
 			return
