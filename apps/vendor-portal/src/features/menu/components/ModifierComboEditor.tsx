@@ -12,6 +12,7 @@ import { SimpleDialog } from '@/shared/components/ui/Dialog';
 import type { ModifierGroupInput, ComboItemInput } from '@/shared/types';
 
 interface Props {
+  currency: string;
   basePrice: number;
   groups: ModifierGroupInput[];
   setGroups: (g: ModifierGroupInput[]) => void;
@@ -55,7 +56,9 @@ function Toggle({
   );
 }
 
-export function ModifierComboEditor({ basePrice,
+export function ModifierComboEditor({
+  currency,
+  basePrice,
   groups,
   setGroups,
   isCombo,
@@ -160,7 +163,7 @@ export function ModifierComboEditor({ basePrice,
                     {single && basePrice > 0 && (
                       <p className="text-sm text-muted-foreground">
                         {g.options.filter(o => o.name.trim()).map(o =>
-                          `${o.name} ${(basePrice + o.priceDelta).toFixed(2)}`
+                          `${o.name} ${currency} ${(basePrice + o.priceDelta).toFixed(2)}`
                         ).join(' · ')}
                       </p>
                     )}
