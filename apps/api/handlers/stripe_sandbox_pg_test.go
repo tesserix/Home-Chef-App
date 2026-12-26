@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -56,10 +57,19 @@ func TestRegionalPrivateStripePractice(t *testing.T) {
 		require.NoError(t, r.ParseForm())
 		var result string
 		switch r.URL.Path {
-		case "/v1/accounts":
-			require.Equal(t, "AU", r.Form.Get("country"))
-			require.Empty(t, r.Form.Get("email"))
-			result = `{"id":"acct_private","country":"AU"}`
+		case "/v2/core/accounts":
+			require.Equal(t, "POST", r.Method)
+			require.Equal(t, "2026-12-16.endive", r.Header.Get("Stripe-Version"))
+			require.Equal(t, "fe3dr-practice-"+chef.String()+"-AU", r.Header.Get("Idempotency-Key"))
+			var payload map[string]any
+			require.NoError(t, json.NewDecoder(r.Body).Decode(&payload))
+			require.Equal(t, "sandbox+"+chef.String()+"-au@example.com", payload["contact_email"])
+			require.Equal(t, "AU", payload["identity"].(map[string]any)["country"])
+			require.Equal(t, "express", payload["dashboard"])
+			configs, err := json.Marshal(payload["configuration"])
+			require.NoError(t, err)
+			require.JSONEq(t, `{"merchant":{"capabilities":{"card_payments":{"requested":true}}},"recipient":{"capabilities":{"stripe_balance":{"stripe_transfers":{"requested":true}}}}}`, string(configs))
+			result = `{"id":"acct_private","identity":{"country":"AU"},"livemode":false}`
 		case "/v1/account_links":
 			require.Equal(t, "acct_private", r.Form.Get("account"))
 			result = `{"url":"https://connect.stripe.com/test"}`

@@ -304,13 +304,9 @@ export default function CheckoutScreen() {
     bakeryLeadHours > 0
       ? earliestBakeryFulfillment(new Date(), bakeryLeadHours)
       : null;
+  const windowChoice = availableSlots.find(s => s.date === selectedSlot?.date && s.slot === selectedSlot.slot);
   const chosenFulfillmentAt = useSlotPicker
-    ? (() => {
-        const s = availableSlots.find(
-          (x) => x.slot === selectedSlot?.slot && x.date === selectedSlot?.date,
-        );
-        return s ? new Date(s.scheduledFor) : null;
-      })()
+    ? (windowChoice ? new Date(windowChoice.scheduledFor) : null)
     : requestedTime;
   const bakeryTimeTooSoon =
     bakeryEarliest !== null &&
@@ -1847,7 +1843,7 @@ export default function CheckoutScreen() {
             className="bg-canvas border-t border-hairline p-4"
           >
             <Text className="text-sm font-medium text-charcoal-soft mb-3">
-              Delivery time
+              {fulfillment === "pickup" ? "Pickup time" : "Delivery time"}
             </Text>
             {bakeryLeadNotice ? (
               <Text className="text-xs text-charcoal-soft mb-3 leading-4">
@@ -2101,7 +2097,8 @@ export default function CheckoutScreen() {
               style={{ marginTop: 1 }}
             />
             <Text className="text-sm text-charcoal-soft flex-1 leading-5">
-              {getEtaLine(fulfillment)}
+              {getEtaLine(fulfillment, chefData?.data?.deliveryTime,
+                windowChoice ? slotDayLabel(windowChoice.date) + " · " + windowChoice.window : undefined)}
             </Text>
           </View>
           <Text className="text-xs text-charcoal-soft leading-5">

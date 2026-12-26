@@ -29,10 +29,14 @@ export function isPickupFulfillment(
 }
 
 /** Checkout's timing promise. Pickup gets no delivery estimate — nobody drives. */
-export function getEtaLine(fulfillment: Order['fulfillmentType']): string {
-  return isPickupFulfillment(fulfillment)
-    ? 'Ready for pickup 30–45 min after the chef accepts.'
-    : 'Estimated delivery 30–45 min after the chef accepts.';
+export function getEtaLine(
+  fulfillment: Order['fulfillmentType'],
+  prep?: string,
+  slot?: string,
+): string {
+  const mode = isPickupFulfillment(fulfillment) ? 'Pickup' : 'Delivery';
+  if (slot) return mode + ' · ' + slot;
+  return prep ? mode + ' · Preparation takes ' + prep + '.' : mode + ' time confirmed by the kitchen.';
 }
 
 const DELIVERY_STEPS = [

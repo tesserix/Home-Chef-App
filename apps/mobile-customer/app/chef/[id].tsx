@@ -337,6 +337,7 @@ export default function ChefDetailScreen() {
   };
 
   // ── Loading state ────────────────────────────────────────────────────────
+  const weeklyDates = activeTab === "weekly" && !!serviceDate && !weeklyMenu?.isPublished;
   if (chefLoading || menuLoading) {
     return (
       <View style={styles.centerFill}>
@@ -728,7 +729,7 @@ export default function ChefDetailScreen() {
             {/* ── MENU TAB (default) ── */}
             {/* Category chips + à-la-carte items + the small group-order row
                 (GROUP_ORDERS_ENABLED gating lives inside ChefMenuTab). */}
-            {activeTab === "menu" ? (
+            {activeTab === "menu" || weeklyDates ? (
               <>
               {serviceDate && (
                 <View className="px-4 py-3 gap-2">
@@ -774,7 +775,7 @@ export default function ChefDetailScreen() {
                 gated: the tab itself only exists while TIFFIN_ENABLED (see
                 DETAIL_TABS). Recurring-subscription signup was removed from
                 this pane in #1035. */}
-            {activeTab === "weekly" && TIFFIN_ENABLED ? (
+            {activeTab === "weekly" && TIFFIN_ENABLED && !weeklyDates ? (
               <ChefWeeklyPlanTab
                 chefId={chef.id}
                 weeklyMenuItems={weeklyMenu?.items ?? []}
@@ -802,7 +803,7 @@ export default function ChefDetailScreen() {
           the need it serves — "I'm deep in a long menu and want to be elsewhere"
           — arises precisely when an in-flow control would be off screen. Sits
           above the cart bar when one is showing. */}
-      {activeTab === "menu" && categories.length > 1 ? (
+      {(activeTab === "menu" || weeklyDates) && categories.length > 1 ? (
         <>
           <MenuPill
             onPress={() => setMenuSheetOpen(true)}
