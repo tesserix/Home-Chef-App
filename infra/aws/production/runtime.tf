@@ -95,6 +95,8 @@ resource "aws_ecs_task_definition" "application" {
         FE3DR_LEGACY_PRICE_CLIENTS  = "true"
         FE3DR_MARKET_SEARCH         = "true"
         FE3DR_PRIVATE_OCR           = "enabled"
+        STRIPE_AU_TEST_DIRECT_CHARGES = "true"
+        STRIPE_NZ_TEST_DIRECT_CHARGES = "true"
         EMAIL_PROVIDER              = "ses"
         FROM_EMAIL                  = "noreply@${local.domain}"
         FROM_NAME                   = "Fe3dr"
@@ -110,7 +112,15 @@ resource "aws_ecs_task_definition" "application" {
         POSTHOG_API_KEY             = "phc_r5ckz2krfR22o73Bq842LHGn9gXLoAMdyFBdNLPqUp9Z",
         CORS_ORIGINS                = join(",", [for host in local.hosts : "https://${host}"])
       } : { name = key, value = value }],
-      secrets = concat(local.stripe_vault_binding, var.stripe_au_test_secret_arn != "" ? local.stripe_test_bindings : local.stripe_au_sandbox ? [{ name = "STRIPE_AU_TEST_SECRET_KEY", valueFrom = "${aws_secretsmanager_secret.runtime.arn}:stripe_au_test_secret_key::" }] : [], [{ name = "CHEF_AGENT_TOKEN", valueFrom = "${aws_secretsmanager_secret.chef_agent.arn}:token::" }, { name = "SLACK_SIGNUP_WEBHOOK", valueFrom = local.signup_parameter_arn }], [for field, env in { db_password = "DB_PASSWORD", bff_hmac_key = "BFF_INTERNAL_HMAC_KEY" } : { name = env, valueFrom = "${aws_secretsmanager_secret.runtime.arn}:${field}::" }])
+      secrets = concat([
+        for env, field in {
+          STRIPE_NZ_TEST_SECRET_KEY             = "stripe_au_test_secret_key"
+          STRIPE_AU_TEST_PUBLISHABLE_KEY        = "stripe_test_publishable_key"
+          STRIPE_NZ_TEST_PUBLISHABLE_KEY        = "stripe_test_publishable_key"
+          STRIPE_AU_TEST_CONNECT_WEBHOOK_SECRET = "stripe_au_test_connect_webhook_secret"
+          STRIPE_NZ_TEST_CONNECT_WEBHOOK_SECRET = "stripe_nz_test_connect_webhook_secret"
+        } : { name = env, valueFrom = "${aws_secretsmanager_secret.runtime.arn}:${field}::" }
+      ], local.stripe_vault_binding, var.stripe_au_test_secret_arn != "" ? local.stripe_test_bindings : local.stripe_au_sandbox ? [{ name = "STRIPE_AU_TEST_SECRET_KEY", valueFrom = "${aws_secretsmanager_secret.runtime.arn}:stripe_au_test_secret_key::" }] : [], [{ name = "CHEF_AGENT_TOKEN", valueFrom = "${aws_secretsmanager_secret.chef_agent.arn}:token::" }, { name = "SLACK_SIGNUP_WEBHOOK", valueFrom = local.signup_parameter_arn }], [for field, env in { db_password = "DB_PASSWORD", bff_hmac_key = "BFF_INTERNAL_HMAC_KEY" } : { name = env, valueFrom = "${aws_secretsmanager_secret.runtime.arn}:${field}::" }])
     },
     {
       # The hosted release role publishes auth-bff tags in the API repository.

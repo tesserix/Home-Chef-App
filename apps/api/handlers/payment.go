@@ -1153,6 +1153,17 @@ func (h *PaymentHandler) StripeWebhook(c *gin.Context) {
 			c.JSON(400, gin.H{"error": "Invalid event object"})
 			return
 		}
+		// The shared Stripe sandbox delivers each event to both signed destinations.
+		// Acknowledge foreign events before looking up any order.
+		if connect && slot == models.ChefModeTest && services.ValidStripeAccount(event.Account) {
+			foreignAccount := event.Type == "account.updated" && object.Country != "" && object.Country != market
+			foreignPayment := event.Type != "account.updated" && object.Currency != "" &&
+				!strings.EqualFold(object.Currency, services.CurrencyForCountry(market))
+			if foreignAccount || foreignPayment {
+				c.JSON(http.StatusOK, gin.H{"status": "ignored"})
+				return
+			}
+		}
 		switch event.Type {
 		case "account.updated":
 			if object.Country != market {

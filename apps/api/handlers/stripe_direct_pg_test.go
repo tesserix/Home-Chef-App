@@ -69,8 +69,8 @@ func checkDirectPayment(t *testing.T, db *gorm.DB, order *models.Order, country 
 	t.Setenv("STRIPE_"+country+"_TEST_CONNECT_WEBHOOK_SECRET","whsec_direct")
 	r := gin.New()
 	r.POST("/hook",NewPaymentHandler().StripeWebhook)
-	send := func(account string) {
-		body := fmt.Sprintf(`{"account":%q,"id":"evt_fixture","type":"payment_intent.succeeded","livemode":false,"data":{"object":%s}}`,account,paid)
+	send := func(account, payload string) {
+		body := fmt.Sprintf(`{"account":%q,"id":"evt_fixture","type":"payment_intent.succeeded","livemode":false,"data":{"object":%s}}`,account,payload)
 		req := httptest.NewRequest("POST","/hook?market="+country+"&mode=test&connect=1",strings.NewReader(body))
 		ts := time.Now().Unix()
 		mac := hmac.New(sha256.New,[]byte("whsec_direct"))
@@ -80,11 +80,16 @@ func checkDirectPayment(t *testing.T, db *gorm.DB, order *models.Order, country 
 		r.ServeHTTP(w,req)
 		require.Equal(t,200,w.Code,w.Body.String())
 	}
-	send("acct_other")
+	otherCurrency := "nzd"
+	if country == "NZ" {
+		otherCurrency = "aud"
+	}
+	send("acct_fixture", strings.Replace(paid, currency, otherCurrency, 1))
+	send("acct_other", paid)
 	require.NoError(t,db.First(order,order.ID).Error)
 	require.Equal(t,models.PaymentPending,order.PaymentStatus)
-	send("acct_fixture")
-	send("acct_fixture")
+	send("acct_fixture", paid)
+	send("acct_fixture", paid)
 	w := callPay(order.CustomerID,"POST",endpoint+"/verify",regVerify,map[string]string{"stripePaymentIntentId":intent})
 	require.Equal(t,200,w.Code,w.Body.String())
 	require.NoError(t,db.First(order,order.ID).Error)
