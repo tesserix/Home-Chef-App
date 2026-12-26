@@ -96,6 +96,10 @@ func recordCancellationRefundLedger(tx *gorm.DB, in cancellationRefundLedgerInpu
 		Actor:             "customer",
 		CompletedAt:       &now,
 	}
+	if provider == models.PaymentProviderStripe {
+		row.ProviderPaymentID = in.Order.StripePaymentIntentID
+		row.ProviderAmount = FromPaise(SplitRefundByFunding(in.Order, ToPaise(row.Amount)).CardPaise)
+	}
 	if err := tx.Create(&row).Error; err != nil {
 		var existing models.RefundTransaction
 		if e := tx.Where("idempotency_key = ?", row.IdempotencyKey).First(&existing).Error; e == nil {

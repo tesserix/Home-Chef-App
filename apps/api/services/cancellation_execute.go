@@ -223,6 +223,13 @@ func ExecuteCancellationRefund(order *models.Order, cr *models.CancellationReque
 		if err := tx.Model(&models.Order{}).Where("id = ?", order.ID).Updates(orderUpdates).Error; err != nil {
 			return err
 		}
+		// Release the scheduled reservation in the same transaction as the
+		// winning refund claim. A replay exits above before touching capacity.
+		if order.ReservedCapacityDay != nil && order.Status != models.OrderStatusCancelled && order.Status != models.OrderStatusRejected {
+			if err := ReleaseOrderCapacity(tx, order); err != nil {
+				return err
+			}
+		}
 		// #940: put this refund on the refund ledger. Written INSIDE the tx so the
 		// row and the money move commit together — a refund that happened but was
 		// never recorded is exactly the state that made cancellation refunds
