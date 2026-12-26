@@ -617,21 +617,18 @@ func (h *ChefHandler) GetChefMenu(c *gin.Context) {
 
 	category := c.Query("category")
 
-	// Only today's scheduled dishes appear — the chef's weekly menu (AvailableDays)
-	// auto-surfaces the right dishes for the day; an empty schedule = every day.
-	// is_approved gate: a dish is invisible to customers until an admin approves its
-	// menu_item_new request (approval flips is_approved → true, auto-surfacing it).
-	// Enforced in all three customer paths — here, SearchDishes, and CreateOrder.
-	//
-	// ChefOwnModeScope is enforced in the same three places, for a different
-	// reason: menu_items is mode-partitioned and CloneChefIntoSession copies the
-	// whole menu into a test session, so an unscoped read returns the live menu
-	// AND the sandbox copy — every dish twice. Without it Saffron Home Kitchen
-	// served customers 32 items where the chef's own app showed 16.
-	schedClause, schedArg := services.MenuScheduleClause(services.TodayWeekday(services.KitchenLocation(chef)))
+	loc := services.KitchenLocation(chef)
+	today := services.CapacityDay(time.Now(), loc)
+	date := c.Query("date")
+	capDay, valid := services.ParseSlotDateIST(date, today, loc)
+	if !valid || capDay.Before(today) || capDay.After(today.AddDate(0, 0, services.BookingHorizonDays)) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Choose a date within the booking window."})
+		return
+	}
+	// Calendar clients show off-day dishes disabled. Keep approval and mode
+	// isolation identical for both calendar and legacy clients.
 	query := database.DB.Where("chef_id = ? AND is_available = ? AND is_approved = ?", chefID, true, true).
 		Scopes(services.ChefOwnModeScope(chefID)).
-		Where(schedClause, schedArg).
 		Preload("Images").
 		// Add-ons + combo composition (#52) so the customer can pick modifiers
 		// and see what a combo includes.
@@ -659,21 +656,24 @@ func (h *ChefHandler) GetChefMenu(c *gin.Context) {
 	database.DB.Where("chef_id = ? AND is_active = ?", chefID, true).
 		Order("sort_order, name").Find(&categories)
 
-	capDay := services.CapacityDay(time.Now(), services.KitchenLocation(chef))
-	responses := make([]models.MenuItemResponse, len(items))
+	responses := make([]models.MenuItemResponse, 0, len(items))
 	for i := range items {
-		// Surface today's remaining count + sold-out for capped dishes (#48).
-		// Set on the model so ToResponse carries it (single source of truth).
+		if date == "" && !items[i].OfferedOn(capDay) {
+			continue
+		}
 		if rem, soldOut := services.RemainingToday(items[i].ID, items[i].DailyCapacity, capDay); rem != nil {
 			items[i].RemainingToday = rem
 			items[i].SoldOut = soldOut
 		}
-		responses[i] = items[i].ToResponse()
+		response := items[i].ToResponse()
+		response.IsAvailable = items[i].OfferedOn(capDay)
+		responses = append(responses, response)
 	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"categories": categories,
 		"items":      responses,
+		"serviceDate": capDay.Format(time.DateOnly),
 	})
 }
 
@@ -1842,7 +1842,7 @@ func (h *ChefHandler) UpdateOrderStatus(c *gin.Context) {
 			}
 		}
 		if releaseCap {
-			capDay := services.CapacityDay(order.CreatedAt, services.OrderLocation(&order))
+			capDay := services.ReservedDay(&order)
 			for _, it := range order.Items {
 				if err := services.ReleaseCapacity(tx, it.MenuItemID, it.Quantity, capDay); err != nil {
 					return err
@@ -2101,6 +2101,20 @@ func (h *ChefHandler) UpdateChefCapacitySettings(c *gin.Context) {
 	if req.DinnerSlotEnd != nil {
 		s.DinnerSlotEnd = *req.DinnerSlotEnd
 	}
+	if s.SlotsEnabled {
+		for _, window := range [][3]string{{s.LunchSlotStart, s.LunchSlotEnd, s.LunchCutoff}, {s.DinnerSlotStart, s.DinnerSlotEnd, s.DinnerCutoff}} {
+			start, end, cutoff := window[0], window[1], window[2]
+			if (start == "") != (end == "") || !slotWindowOrdered(&start, &end) ||
+				(s.CutoffEnabled && !slotWindowOrdered(&cutoff, &start)) {
+				c.JSON(http.StatusBadRequest, gin.H{"error": "Set both window times and place the cutoff before service starts."})
+				return
+			}
+		}
+		if s.LunchSlotStart == "" && s.DinnerSlotStart == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Add at least one service window."})
+			return
+		}
+	}
 	// Capacity: negative is rejected; 0 means "unlimited" (stored as nil).
 	if req.LunchSlotCapacity != nil {
 		if *req.LunchSlotCapacity < 0 {
@@ -2160,7 +2174,18 @@ func (h *ChefHandler) GetChefDeliverySlots(c *gin.Context) {
 		return
 	}
 	s := services.GetChefCapacitySettings(chefID)
-	slots := services.BuildSlotAvailability(s, chefID, time.Now(), services.KitchenLocation(chef))
+	loc := services.KitchenLocation(chef)
+	slots := services.BuildSlotAvailability(s, chefID, time.Now(), loc)
+	if len(slots) > 0 {
+		var schedules []models.ChefSchedule
+		if err := database.DB.Where("chef_id = ?", chefID).Find(&schedules).Error; err != nil {
+			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Unable to check kitchen hours."})
+			return
+		}
+		for i := range slots {
+			slots[i].Available = slots[i].Available && services.ChefOpenAt(schedules, slots[i].ScheduledFor, loc)
+		}
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"slotsEnabled": s.SlotsEnabled,
 		"slots":        slots,

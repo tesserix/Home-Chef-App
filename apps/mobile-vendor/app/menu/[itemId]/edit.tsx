@@ -117,6 +117,7 @@ export default function EditMenuItemScreen() {
           : null,
         preparationTime: item.preparationTime ?? 15,
         hsn: item.hsn ?? '',
+        availableDates: item.availableDates ?? [],
         availableDays: item.availableDays ?? [],
       });
       // Bump key so MenuItemForm re-initialises its useState from the new initialValues
@@ -157,6 +158,7 @@ export default function EditMenuItemScreen() {
           bakery: values.bakery,
           preparationTime: values.preparationTime,
           hsn: values.hsn,
+          availableDates: values.availableDates,
           availableDays: values.availableDays,
         },
       });

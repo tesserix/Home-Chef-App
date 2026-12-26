@@ -82,7 +82,7 @@ var clonedTableColumns = map[string]map[string]syncClass{
 		"total_orders": classCopy, "rating": classCopy, "total_reviews": classCopy,
 		"sort_order": classCopy, "created_at": classCopy, "updated_at": classCopy,
 		"deleted_at": classCopy, "is_veg": classCopy, "hsn": classCopy,
-		"daily_capacity": classCopy, "is_combo": classCopy, "available_days": classCopy,
+		"daily_capacity": classCopy, "is_combo": classCopy, "available_days": classCopy, "available_dates": classCopy,
 		"mode": classPartition, "test_session_id": classPartition, "cloned_from_id": classPartition,
 	},
 	"chef_schedules": {
@@ -142,7 +142,7 @@ var clonedTableColumns = map[string]map[string]syncClass{
 		"delivery_address_line1_enc": classCopy, "delivery_address_line2_enc": classCopy,
 		"delivery_address_country": classCopy,
 		"estimated_prep_time":      classCopy, "estimated_delivery_time": classCopy,
-		"scheduled_for": classCopy, "accepted_at": classCopy, "prepared_at": classCopy,
+		"scheduled_for": classCopy, "reserved_capacity_day": classCopy, "accepted_at": classCopy, "prepared_at": classCopy,
 		"picked_up_at": classCopy, "delivered_at": classCopy, "cancelled_at": classCopy,
 		"cancel_reason": classCopy, "special_instructions": classCopy,
 		// Gateway identifiers — blanked so a replica can never move real money.

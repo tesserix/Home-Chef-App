@@ -1,0 +1,124 @@
+package handlers
+
+import (
+	"errors"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/homechef/api/database"
+	"github.com/homechef/api/middleware"
+	"github.com/homechef/api/models"
+	"github.com/homechef/api/services"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+)
+
+func sandboxPaid(pi *services.StripePaymentIntent, account, currency string, amount int) bool {
+	return pi != nil && !pi.Livemode && pi.ID != "" && account != "" &&
+		pi.OnBehalfOf == account && strings.EqualFold(pi.Currency, currency) &&
+		pi.Amount == amount && pi.AmountReceived == amount && pi.Status == "succeeded"
+}
+
+// Sandbox is owner-scoped by KitchenScope. Neither the merchant nor the
+// credential environment is ever taken from a device.
+func (h *StripeConnectHandler) Sandbox(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	user, ok := middleware.KitchenUserID(c)
+	var chef models.ChefProfile
+	db := database.DB.WithContext(c.Request.Context())
+	if !ok || db.Where("user_id = ?", user).First(&chef).Error != nil {
+		c.AbortWithStatus(http.StatusForbidden)
+		return
+	}
+	country := strings.ToUpper(chef.PayoutCountry)
+	if country != "AU" && country != "NZ" {
+		c.JSON(422, gin.H{"error": "Stripe practice is unavailable for this market."})
+		return
+	}
+	live := services.GetStripeFor(models.ChefModeLive, country)
+	st := services.GetStripeFor(models.ChefModeTest, country)
+	configured := st != nil && st.IsTestMode()
+	status := gin.H{"configured": configured, "country": country, "liveConfigured": live != nil && !live.IsTestMode() && !chef.IsTestMode()}
+	if !configured {
+		if c.Request.Method == http.MethodGet {
+			c.JSON(200, status)
+		} else {
+			c.JSON(503, gin.H{"error": "Stripe sandbox is not configured for this market yet."})
+		}
+		return
+	}
+	action := c.Param("action")
+	var row models.StripeSandbox
+	scope := db.Where("chef_id = ? AND country = ?", chef.ID, country)
+	err := scope.Session(&gorm.Session{}).First(&row).Error
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		c.JSON(503, gin.H{"error": "Cannot load practice account."})
+		return
+	}
+	if row.AccountID == "" && action == "connect" {
+		acct, err := st.CreateConnectAccount(&services.StripeConnectAccountRequest{
+			Type: "express", Country: country, IdempotencyKey: "fe3dr-sandbox-"+chef.ID.String()+"-"+country,
+		})
+		if err != nil || acct == nil || acct.ID == "" || acct.Country != country {
+			c.JSON(502, gin.H{"error": "Stripe could not create a test account. Check sandbox Connect setup."})
+			return
+		}
+		row = models.StripeSandbox{ChefID: chef.ID, Country: country, AccountID: acct.ID}
+		if db.Clauses(clause.OnConflict{DoNothing: true}).Create(&row).Error != nil ||
+			scope.Session(&gorm.Session{}).Where("account_id = ?", acct.ID).First(&row).Error != nil {
+			c.JSON(409, gin.H{"error": "Refresh your practice account and try again."})
+			return
+		}
+	}
+	if row.AccountID == "" {
+		if action == "" {
+			c.JSON(200, status)
+		} else {
+			c.JSON(409, gin.H{"error": "Connect a test account first."})
+		}
+		return
+	}
+	status["connected"] = true
+	status["paid"] = row.PaidAt != nil
+	switch action {
+	case "connect":
+		base := vendorPortalBaseURL() + "/settings?sandbox="
+		link, err := st.CreateAccountLink(row.AccountID, base+"refresh", base+"done")
+		if err != nil || link == nil || !strings.HasPrefix(link.URL, "https://connect.stripe.com/") {
+			c.JSON(502, gin.H{"error": "Unable to open Stripe test onboarding."})
+			return
+		}
+		status["onboardingUrl"] = link.URL
+	case "", "checkout":
+		acct, err := st.FetchConnectAccount(row.AccountID)
+		if err != nil || acct == nil || acct.ID != row.AccountID || acct.Country != country {
+			c.JSON(502, gin.H{"error": "Could not verify the test account with Stripe."})
+			return
+		}
+		status["ready"] = acct.Charges
+		if action == "checkout" && row.PaidAt == nil {
+			if !acct.Charges {
+				c.JSON(409, gin.H{"error": "Stripe has not enabled test payments. Complete test onboarding first."})
+				return
+			}
+			currency := strings.ToUpper(services.CurrencyForCountry(country))
+			pi, err := st.PracticePayment(c.Request.Context(), row.AccountID, currency, 1250)
+			if err != nil || !sandboxPaid(pi, row.AccountID, currency, 1250) {
+				c.JSON(502, gin.H{"error": "Stripe did not confirm the practice payment."})
+				return
+			}
+			if err := scope.Where("paid_at IS NULL AND account_id = ?", row.AccountID).
+				Model(&models.StripeSandbox{}).Updates(map[string]any{"intent_id": pi.ID, "paid_at": time.Now().UTC()}).Error; err != nil {
+				c.JSON(503, gin.H{"error": "Refresh to retry saving your test result."})
+				return
+			}
+			status["paid"] = true
+		}
+	default:
+		c.AbortWithStatus(404)
+		return
+	}
+	c.JSON(200, status)
+}

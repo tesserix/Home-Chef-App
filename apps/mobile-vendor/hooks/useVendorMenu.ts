@@ -30,6 +30,7 @@ export interface MenuItem {
   serves?: number;
   // Weekly-menu schedule: weekdays (0=Sun..6=Sat) the dish is offered. Empty =
   // every day. Drives which dishes auto-show to customers each day.
+  availableDates?: string[];
   availableDays: number[];
   images: MenuItemImage[];
   preparationTime: number;
@@ -150,6 +151,7 @@ export interface CreateMenuItemPayload {
   // Optional HSN — empty string lets the DB default (996331) apply.
   hsn?: string;
   // Weekly-menu schedule (0=Sun..6=Sat). Empty/omitted = every day.
+  availableDates?: string[];
   availableDays?: number[];
   // Add-ons / combos (#52) — replace-all on save, passed straight to the API.
   isCombo?: boolean;
@@ -186,6 +188,7 @@ function normalizeItem(
   item: MenuItem & {
     dietaryTags?: string[] | null;
     allergens?: string[] | null;
+    availableDates?: string[] | null;
     availableDays?: number[] | null;
     prepTime?: number;
     preparationTime?: number;
@@ -202,6 +205,7 @@ function normalizeItem(
     ...item,
     dietaryTags: tags,
     allergens: item.allergens ?? [],
+    availableDates: item.availableDates ?? [],
     availableDays: item.availableDays ?? [],
     isVeg,
     preparationTime: prep,

@@ -817,6 +817,8 @@ func SetupRouter() *gin.Engine {
 			chefDashboard.PUT("/stripe/credentials", stripeConnectHandler.StripeCredentials)
 			chefDashboard.GET("/stripe/reader", paymentHandler.ReaderAvailable)
 			chefDashboard.POST("/stripe/reader", paymentHandler.CollectOnReader)
+			chefDashboard.GET("/stripe/sandbox", stripeConnectHandler.Sandbox)
+			chefDashboard.POST("/stripe/sandbox/:action", stripeConnectHandler.Sandbox)
 			chefDashboard.POST("/stripe/connect", stripeConnectHandler.CreateStripeConnectAccount)
 			chefDashboard.GET("/stripe/status", stripeConnectHandler.GetStripeConnectStatus)
 			chefDashboard.POST("/stripe/onboarding-link", stripeConnectHandler.RefreshStripeOnboardingLink)

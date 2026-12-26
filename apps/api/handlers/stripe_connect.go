@@ -68,7 +68,7 @@ func (h *StripeConnectHandler) CreateStripeConnectAccount(c *gin.Context) {
 	}
 
 	st := services.GetStripeFor(chef.Mode, chef.PayoutCountry)
-	if st == nil {
+	if st == nil || st.IsTestMode() != chef.IsTestMode() {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Stripe gateway not configured by platform admin"})
 		return
 	}
@@ -154,7 +154,7 @@ func (h *StripeConnectHandler) GetStripeConnectStatus(c *gin.Context) {
 	}
 
 	st := services.GetStripeFor(chef.Mode, chef.PayoutCountry)
-	if st == nil {
+	if st == nil || st.IsTestMode() != chef.IsTestMode() {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Stripe gateway not configured"})
 		return
 	}
@@ -214,7 +214,7 @@ func (h *StripeConnectHandler) RefreshStripeOnboardingLink(c *gin.Context) {
 	}
 
 	st := services.GetStripeFor(chef.Mode, chef.PayoutCountry)
-	if st == nil {
+	if st == nil || st.IsTestMode() != chef.IsTestMode() {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Stripe gateway not configured"})
 		return
 	}

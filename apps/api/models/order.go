@@ -266,6 +266,7 @@ type Order struct {
 	// Timing
 	EstimatedPrepTime     int        `gorm:"" json:"estimatedPrepTime"` // minutes
 	EstimatedDeliveryTime int        `gorm:"" json:"estimatedDeliveryTime"`
+	ReservedCapacityDay   *time.Time `gorm:"type:date" json:"-"`
 	ScheduledFor          *time.Time `gorm:"" json:"scheduledFor,omitempty"`
 	// DeliverySlot is the named scheduled-delivery slot this order was placed
 	// for (#51): "" (ASAP / unscheduled), "lunch", or "dinner". When set,

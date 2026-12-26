@@ -200,8 +200,12 @@ function CartItemRow({ item, currency }: { item: CartItem; currency: string }) {
 
 export default function CartScreen() {
   const requireAccount = useRequireAccount();
-  const items = useCartStore((s) => s.items);
-  const total = useCartStore((s) => s.total());
+  const allItems = useCartStore((s) => s.items);
+  const dates = Array.from(new Set(allItems.map(i => i.serviceDate ?? ""))).sort();
+  const [picked, setPicked] = useState("");
+  const date = dates.includes(picked) ? picked : dates[0] ?? "";
+  const items = allItems.filter(i => (i.serviceDate ?? "") === date);
+  const total = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
   const chefName = useCartStore((s) => s.chefName);
   const chefId = useCartStore((s) => s.chefId);
   const { data: chef } = useChef(chefId ?? "");
@@ -308,6 +312,19 @@ export default function CartScreen() {
         </View>
       ) : (
         <View className="flex-1">
+          {dates.some(Boolean) && (
+            <View className="px-4 py-3">
+              <Text className="font-semibold text-charcoal">Check out one day at a time</Text>
+              <View className="flex-row flex-wrap gap-2 mt-2">
+                {dates.map(d => (
+                  <Pressable key={d} accessibilityRole="radio" accessibilityState={{ selected: date === d }}
+                    onPress={() => setPicked(d)} className={date === d ? "rounded-lg p-3 bg-coral" : "rounded-lg p-3 bg-surface-soft"}>
+                    <Text className={date === d ? "text-white" : "text-charcoal"}>{d || "Other items"}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          )}
           <FlatList
             data={items}
             renderScrollComponent={(props) => <KeyboardAwareScrollView {...props} />}
@@ -347,7 +364,7 @@ export default function CartScreen() {
                 // does. This is where App Review 5.1.1(iv)'s "directly relevant"
                 // line actually falls.
                 if (!requireAccount("place an order")) return;
-                router.push("/checkout");
+                router.push({ pathname: "/checkout", params: { serviceDate: date } });
               }}
               accessibilityLabel="Proceed to checkout"
               accessibilityRole="button"
