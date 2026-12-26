@@ -40,6 +40,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"strings"
 	"time"
 
 	"github.com/homechef/api/database"
@@ -167,7 +168,10 @@ func decideStaleOrderAction(hasGatewayOrderID bool, state gatewayPaymentState, g
 //
 // One FetchOrderPayments call answers all three — the captured/in-flight split
 // is made here rather than with a second round-trip.
-func staleOrderPaymentState(order *models.Order) (state gatewayPaymentState, capturedPaymentID string, err error) {
+func staleOrderPaymentState(ctx context.Context, order *models.Order) (state gatewayPaymentState, capturedPaymentID string, err error) {
+	if order.StripePaymentIntentID != "" {
+		return stripeBeforeCancellation(ctx, order)
+	}
 	switch models.NormalizeProvider(order.PaymentProvider) {
 	case models.PaymentProviderCashfree:
 		cf := GetCashfreeFor(order.Mode)
@@ -238,12 +242,12 @@ func runStaleOrderScanWithDB(ctx context.Context, db *gorm.DB, now time.Time) (e
 		}
 		order := stale[i]
 
-		hasGatewayOrderID := order.GatewayOrderID != ""
+		hasGatewayOrderID := order.GatewayOrderID != "" || order.StripePaymentIntentID != ""
 		var state gatewayPaymentState
 		var capturedPaymentID string
 		var gatewayErr error
 		if hasGatewayOrderID {
-			state, capturedPaymentID, gatewayErr = staleOrderPaymentState(&order)
+			state, capturedPaymentID, gatewayErr = staleOrderPaymentState(ctx, &order)
 		}
 
 		switch decideStaleOrderAction(hasGatewayOrderID, state, gatewayErr) {
@@ -271,13 +275,20 @@ func runStaleOrderScanWithDB(ctx context.Context, db *gorm.DB, now time.Time) (e
 				// nothing to ask) that no payment was captured, so nothing to
 				// refund.
 				cancelledAt := now
-				if err := tx.Model(&models.Order{}).Where("id = ?", order.ID).Updates(map[string]interface{}{
-					"status":         models.OrderStatusCancelled,
-					"payment_status": models.PaymentFailed,
-					"cancel_reason":  "payment not completed",
-					"cancelled_at":   cancelledAt,
-				}).Error; err != nil {
-					return err
+				result := tx.Model(&models.Order{}).
+					Where("id = ? AND payment_status = ? AND status = ?", order.ID, models.PaymentPending, order.Status).
+					Where("COALESCE(stripe_payment_intent_id, '') = ? AND COALESCE(gateway_order_id, '') = ?", order.StripePaymentIntentID, order.GatewayOrderID).
+					Updates(map[string]interface{}{
+						"status":         models.OrderStatusCancelled,
+						"payment_status": models.PaymentFailed,
+						"cancel_reason":  "payment not completed",
+						"cancelled_at":   cancelledAt,
+					})
+				if result.Error != nil {
+					return result.Error
+				}
+				if result.RowsAffected != 1 {
+					return fmt.Errorf("order changed during payment check")
 				}
 				// Release the reserved daily capacity — these dishes won't be made.
 				capDay := CapacityDay(order.CreatedAt, OrderLocation(&order))
@@ -301,4 +312,51 @@ func runStaleOrderScanWithDB(ctx context.Context, db *gorm.DB, now time.Time) (e
 		}
 	}
 	return expired, skippedCaptured, skippedInFlight, skippedError
+}
+
+// RetireUnpaidStripeIntent closes the checkout before releasing an order's
+// capacity. A bank approval can outlive the browser that requested it.
+func RetireUnpaidStripeIntent(ctx context.Context, order *models.Order) error {
+	state, _, err := stripeBeforeCancellation(ctx, order)
+	if err != nil {
+		return err
+	}
+	if state != gatewayNoPayment {
+		return fmt.Errorf("Stripe payment already submitted")
+	}
+	return nil
+}
+
+func stripeBeforeCancellation(ctx context.Context, order *models.Order) (gatewayPaymentState, string, error) {
+	if order.PaymentProvider != models.PaymentProviderStripe || order.GatewayOrderID != "" || order.StripePaymentIntentID == "" {
+		return gatewayNoPayment, "", fmt.Errorf("conflicting gateway references")
+	}
+	client := GetStripeFor(order.Mode, StripeMarketForCurrency(order.Currency))
+	if client == nil || client.IsTestMode() != (order.Mode == models.ChefModeTest) {
+		return gatewayNoPayment, "", fmt.Errorf("Stripe account unavailable")
+	}
+	valid := func(pi *StripePaymentIntent) bool {
+		return pi != nil && pi.ID == order.StripePaymentIntentID && pi.Livemode != client.IsTestMode() &&
+			strings.EqualFold(pi.Currency, order.Currency) && pi.Amount == ToMinor(order.Total, order.Currency)
+	}
+	pi, err := client.FetchPaymentIntent(ctx, order.StripePaymentIntentID)
+	if err != nil || !valid(pi) {
+		return gatewayNoPayment, "", fmt.Errorf("cannot verify Stripe intent")
+	}
+	switch pi.Status {
+	case "succeeded":
+		return gatewayCaptured, pi.ID, nil
+	case "requires_payment_method":
+		if pi.AmountReceived != 0 {
+			return gatewayInFlight, "", nil
+		}
+		pi, err = client.CancelPaymentIntent(ctx, pi.ID)
+	case "canceled":
+	default:
+		return gatewayInFlight, "", nil
+	}
+	if err != nil || !valid(pi) || pi.Status != "canceled" || pi.AmountReceived != 0 {
+		return gatewayNoPayment, "", fmt.Errorf("Stripe cancellation unconfirmed")
+	}
+	return gatewayNoPayment, "", nil
 }

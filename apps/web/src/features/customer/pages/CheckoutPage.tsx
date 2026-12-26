@@ -532,6 +532,7 @@ export default function CheckoutPage() {
       // varies by provider — `provider: "stripe"` returns a PaymentIntent
       // clientSecret + publishable key.
       type StripePayment = {
+        submitted?: boolean;
         provider: "stripe";
         paid?: boolean;
         stripePaymentIntentId: string;
@@ -572,6 +573,10 @@ export default function CheckoutPage() {
       }
 
       if (paymentData.provider === "stripe") {
+        if (paymentData.submitted) {
+          navigate(`/orders/${order.id}?stripe_pi=${encodeURIComponent(paymentData.stripePaymentIntentId)}`);
+          return;
+        }
         setStripeCheckout({ orderId: order.id, payment: paymentData });
       } else if (paymentData.provider === "cashfree") {
         await confirmCashfreePayment(order, paymentData);

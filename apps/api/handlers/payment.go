@@ -71,7 +71,7 @@ func (h *PaymentHandler) CreateOrderPayment(c *gin.Context) {
 		return
 	}
 
-	if order.Status == models.OrderStatusCancelled || order.Status == models.OrderStatusRefunded || order.PaymentStatus == models.PaymentRefunded {
+	if order.Status == models.OrderStatusCancelled || order.Status == models.OrderStatusRejected || order.Status == models.OrderStatusRefunded || order.PaymentStatus == models.PaymentRefunded {
 		c.JSON(http.StatusConflict, gin.H{"error": "This order can no longer be paid"})
 		return
 	}
@@ -325,16 +325,14 @@ func (h *PaymentHandler) createStripePayment(c *gin.Context, order *models.Order
 			}
 		}
 	}
-	if pi.Status == "processing" || pi.Status == "succeeded" {
-		c.JSON(http.StatusConflict, gin.H{"error": "Payment already submitted. Check your order before retrying."})
-		return
-	}
 	if pi.Status == "canceled" {
 		c.JSON(http.StatusConflict, gin.H{"error": "This payment was canceled; create a new order"})
 		return
 	}
 
-	result := database.DB.WithContext(c.Request.Context()).Model(&models.Order{}).Where("status NOT IN ? AND payment_status IN ?", []models.OrderStatus{models.OrderStatusCancelled, models.OrderStatusRefunded}, []models.PaymentStatus{models.PaymentPending, models.PaymentFailed}).Where("id = ? AND (COALESCE(stripe_payment_intent_id, '') = ? OR stripe_payment_intent_id = ?)", order.ID, order.StripePaymentIntentID, pi.ID).Updates(map[string]interface{}{
+	result := database.DB.WithContext(c.Request.Context()).Model(&models.Order{}).
+		Where("status NOT IN ? AND payment_status IN ?", []models.OrderStatus{models.OrderStatusCancelled, models.OrderStatusRejected, models.OrderStatusRefunded}, []models.PaymentStatus{models.PaymentPending, models.PaymentFailed}).
+		Where("id = ? AND (COALESCE(stripe_payment_intent_id, '') = ? OR stripe_payment_intent_id = ?)", order.ID, order.StripePaymentIntentID, pi.ID).Updates(map[string]interface{}{
 		"stripe_payment_intent_id": pi.ID,
 		"payment_provider":         "stripe",
 	})
@@ -352,6 +350,7 @@ func (h *PaymentHandler) createStripePayment(c *gin.Context, order *models.Order
 	c.JSON(http.StatusOK, gin.H{
 		"provider":              "stripe",
 		"stripePaymentIntentId": pi.ID,
+		"submitted":             pi.Status == "processing" || pi.Status == "succeeded",
 		"payToAvailable":        pi.OffersPayTo() && pi.Status == "requires_payment_method",
 		"clientSecret":          pi.ClientSecret,
 		"publishableKey":        st.GetPublishableKey(),

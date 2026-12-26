@@ -1071,6 +1071,13 @@ func (h *OrderHandler) CancelOrder(c *gin.Context) {
 	}
 	c.ShouldBindJSON(&req)
 
+	if order.StripePaymentIntentID != "" && (order.PaymentStatus == models.PaymentPending || order.PaymentStatus == models.PaymentFailed) {
+		if err := services.RetireUnpaidStripeIntent(c.Request.Context(), &order); err != nil {
+			c.JSON(http.StatusConflict, gin.H{"error": "Payment status is unresolved. Check your order before cancelling."})
+			return
+		}
+	}
+	priorStatus := order.Status
 	now := time.Now()
 	order.Status = models.OrderStatusCancelled
 	order.CancelledAt = &now
@@ -1081,12 +1088,19 @@ func (h *OrderHandler) CancelOrder(c *gin.Context) {
 	// Targeted Updates (not a full-row Save(&order)) so the persist writes only the
 	// cancel columns and can never clobber the payout-hold columns (#460 race 1).
 	if err := database.DB.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Model(&models.Order{}).Where("id = ?", order.ID).Updates(map[string]any{
-			"status":        order.Status,
-			"cancelled_at":  order.CancelledAt,
-			"cancel_reason": order.CancelReason,
-		}).Error; err != nil {
-			return err
+		result := tx.Model(&models.Order{}).
+			Where("id = ? AND status = ? AND payment_status = ?", order.ID, priorStatus, order.PaymentStatus).
+			Where("COALESCE(stripe_payment_intent_id, '') = ?", order.StripePaymentIntentID).
+			Updates(map[string]any{
+				"status":        order.Status,
+				"cancelled_at":  order.CancelledAt,
+				"cancel_reason": order.CancelReason,
+			})
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected != 1 {
+			return errors.New("order changed while cancelling")
 		}
 		// Release the reserved daily capacity back to the chef (#48), keyed to the
 		// order's original IST day so a next-day cancel doesn't touch today's count.

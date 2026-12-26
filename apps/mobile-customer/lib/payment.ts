@@ -35,6 +35,7 @@ export interface GatewayPaymentData {
   cashfreePaymentSessionId?: string;
   cashfreeOrderId?: string;
   cashfreeEnv?: string;
+  submitted?: boolean;
   payToAvailable?: boolean;
   stripePaymentIntentId?: string;
   clientSecret?: string;
@@ -202,7 +203,7 @@ export async function startOrderPayment(
 
   // Full-wallet order: store credit covered the total, so the server already
   // marked it paid — no gateway sheet. Go straight to the result poller.
-  if (data.provider === 'wallet' || data.paid) {
+  if (data.provider === 'wallet' || data.paid || (data.provider === 'stripe' && data.submitted)) {
     router.replace(`/payment/result?order_id=${orderId}`);
     return;
   }

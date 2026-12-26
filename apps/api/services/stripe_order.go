@@ -34,6 +34,9 @@ func ValidateStripeOrderPayment(order *models.Order, pi *StripePaymentIntent) er
 
 // CompleteStripeOrder is the one path for a verified Stripe payment (verify, webhook, sweep).
 func CompleteStripeOrder(ctx context.Context, db *gorm.DB, order *models.Order, pi *StripePaymentIntent) (bool, error) {
+	if err := ValidateStripeOrderPayment(order, pi); err != nil {
+		return false, err
+	}
 	method := pi.Method
 	if method == "" {
 		if pi.OffersPayTo() {
@@ -52,7 +55,7 @@ func CompleteStripeOrder(ctx context.Context, db *gorm.DB, order *models.Order, 
 		if err := ValidateStripeOrderPayment(&current, pi); err != nil {
 			return err
 		}
-		if current.Status == models.OrderStatusCancelled || current.Status == models.OrderStatusRefunded {
+		if current.Status == models.OrderStatusCancelled || current.Status == models.OrderStatusRejected || current.Status == models.OrderStatusRefunded {
 			return fmt.Errorf("captured funds on closed order %s require review", current.ID)
 		}
 		changed, err := CompleteOrderPaymentTx(tx, &current,
