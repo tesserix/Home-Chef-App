@@ -73,6 +73,10 @@ jobs:
           BUILDER: ${{ inputs.builder }}
         run: |
           if [[ "$PROFILE" == prod-sim ]]; then
+            if [[ "$PLATFORM" == ios ]]; then
+              [[ ( "$APP" == customer || "$APP" == vendor ) && "$BUILDER" == github-ios-simulator && "$SUBMIT" == false ]]
+              exit 0
+            fi
             [[ "$APP" == vendor && "$PLATFORM" == android && "$BUILDER" == github-android && "$SUBMIT" == false ]]
             exit 0
           fi
@@ -247,12 +251,12 @@ jobs:
               fastlane --version
               output="$GITHUB_WORKSPACE/artifacts/mobile-${{ matrix.app }}-simulator.tar.gz"
             fi
-            if [[ "$PROFILE" == prod-sim ]]; then
+            if [[ "$PROFILE" == prod-sim && "$PLATFORM" == android ]]; then
               output="$GITHUB_WORKSPACE/artifacts/fe3dr-vendor-production-test.apk"
             fi
             args+=(--local --output "$output")
             eas "${args[@]}"
-            if [[ "$PROFILE" == prod-sim ]]; then
+            if [[ "$PROFILE" == prod-sim && "$PLATFORM" == android ]]; then
               verifier=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
               "$verifier" verify "$output"
               unzip -p "$output" assets/index.android.bundle > "$RUNNER_TEMP/vendor.bundle"
