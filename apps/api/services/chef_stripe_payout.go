@@ -31,6 +31,9 @@ type chefStripeGateway interface {
 
 // DeferChefTransfer marks an order, before it is charged, as paid to the chef on the weekly run.
 func DeferChefTransfer(db *gorm.DB, order *models.Order, destination, currency string) error {
+	if order.StripeDirectAccount != "" {
+		return fmt.Errorf("cannot defer a direct Stripe payment")
+	}
 	row := models.ChefStripePayout{
 		OrderID: order.ID, ChefID: order.ChefID, Destination: destination,
 		Currency: strings.ToLower(currency), Mode: order.Mode, Status: "held",
@@ -151,6 +154,9 @@ func sendChefTransfer(ctx context.Context, db *gorm.DB, client chefStripeGateway
 	if row.FirstAttemptAt != nil && now.Sub(*row.FirstAttemptAt) >= stripeReplayWindow {
 		log.Printf("ALERT chef payout for order %s needs review", row.OrderID)
 		return update.Update("status", "review_required").Error
+	}
+	if order.StripeDirectAccount != "" {
+		return fmt.Errorf("direct Stripe orders cannot receive a platform transfer")
 	}
 	intent, err := client.FetchPaymentIntent(ctx, order.StripePaymentIntentID)
 	if err != nil || intent.Status != "succeeded" || intent.LatestCharge == "" {

@@ -38,6 +38,8 @@ export interface GatewayPaymentData {
   submitted?: boolean;
   payToAvailable?: boolean;
   stripePaymentIntentId?: string;
+  stripeAccountId?: string;
+  merchantName?: string;
   clientSecret?: string;
   publishableKey?: string;
   amount: number;
@@ -90,6 +92,7 @@ export async function launchGateway(
     await initStripe({
       ...(australian && merchantIdentifier ? { merchantIdentifier } : {}),
       publishableKey: data.publishableKey,
+      stripeAccountId: data.stripeAccountId || undefined,
       urlScheme: 'homechef-customer',
     });
     const subscription = Linking.addEventListener('url', ({ url }) => {
@@ -97,7 +100,7 @@ export async function launchGateway(
     });
     try {
       const { error: setupError } = await initPaymentSheet({
-        merchantDisplayName: 'Fe3dr',
+        merchantDisplayName: (data.stripeAccountId && data.merchantName) || 'Fe3dr',
         ...(australian ? {
           googlePay: { merchantCountryCode: 'AU', testEnv: data.publishableKey.startsWith('pk_test_') },
           ...(merchantIdentifier ? { applePay: { merchantCountryCode: 'AU' } } : {}),

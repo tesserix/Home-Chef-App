@@ -323,6 +323,7 @@ type Order struct {
 	// Gateway ids. Each is covered by a PARTIAL unique index (WHERE col <> '') created in
 	// database.go's postMigrate block (#395·1) — a plain GORM uniqueIndex tag can't be used
 	// because wallet-only/unpaid/Stripe/meal-plan-day-shell orders share the empty default.
+	StripeDirectAccount string `gorm:"default:''" json:"-"` // frozen account for direct charges, empty for platform charges
 	StripePaymentIntentID string     `gorm:"" json:"-"` // Stripe PaymentIntent ID (unique when set)
 	GatewayOrderID        string     `gorm:"" json:"-"` // Gateway order ID (unique when set)
 	GatewayPaymentID      string     `gorm:"" json:"-"` // Gateway payment ID (unique when set)

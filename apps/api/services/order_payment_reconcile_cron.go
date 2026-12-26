@@ -154,7 +154,7 @@ func reconcileOrderPayments(ctx context.Context, db *gorm.DB, now time.Time) int
 }
 
 func settleStripeOrder(ctx context.Context, db *gorm.DB, order *models.Order) (bool, string) {
-	client := GetStripeFor(order.Mode, StripeMarketForCurrency(order.Currency))
+	client := StripeForOrder(order)
 	if client == nil || order.StripePaymentIntentID == "" {
 		return false, ""
 	}

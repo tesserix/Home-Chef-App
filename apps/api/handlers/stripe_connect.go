@@ -78,13 +78,19 @@ func (h *StripeConnectHandler) CreateStripeConnectAccount(c *gin.Context) {
 	// chef anyway, so short-circuit here and just mint a fresh link.
 	accountID := chef.StripeAccountID
 	if accountID == "" {
-		acct, err := st.CreateConnectAccount(&services.StripeConnectAccountRequest{
-			Type:           "express",
-			RequestPayTo:   country == "AU",
-			IdempotencyKey: "fe3dr-chef-" + chef.ID.String() + "-" + models.NormalizeMode(chef.Mode) + "-" + country,
-			Country:        country,
-			Email:          chef.User.Email,
-		})
+		var acct *services.StripeConnectAccountResponse
+		var err error
+		if services.DirectStripeEnabled(country, chef.Mode) {
+			acct, err = st.CreateDirectMerchant(c.Request.Context(), chef.ID.String(), country, chef.User.Email)
+		} else {
+			acct, err = st.CreateConnectAccount(&services.StripeConnectAccountRequest{
+				Type:           "express",
+				RequestPayTo:   country == "AU",
+				IdempotencyKey: "fe3dr-chef-" + chef.ID.String() + "-" + models.NormalizeMode(chef.Mode) + "-" + country,
+				Country:        country,
+				Email:          chef.User.Email,
+			})
+		}
 		if err != nil {
 			log.Printf("Failed to create Stripe Connect account for chef %s: %v", chef.ID, err)
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create Connect account"})
@@ -189,6 +195,8 @@ func (h *StripeConnectHandler) GetStripeConnectStatus(c *gin.Context) {
 		"payToCapability":  acct.Capabilities.PayTo,
 		"payoutsEnabled":   acct.Payouts,
 		"detailsSubmitted": acct.Details,
+		"directCharges": services.DirectStripeEnabled(chef.PayoutCountry, chef.Mode),
+		"directReady": acct.DirectReady(chef.StripeAccountID, chef.PayoutCountry),
 		"country":          acct.Country,
 		"paymentProvider":  chef.PaymentProvider,
 	})

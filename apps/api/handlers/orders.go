@@ -384,10 +384,21 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 	// the chef explicitly offers it; delivery is only allowed when someone can
 	// carry it (chef self-delivers OR a 3PL provider is enabled); unknown modes
 	// are rejected early.
-	fulfillment, err := resolveFulfillment(req, chef, services.ThirdPartyDeliveryEnabled())
+	direct := services.DirectStripeEnabled(chef.PayoutCountry, chef.Mode)
+	fulfillment, err := resolveFulfillment(req, chef, !direct && services.ThirdPartyDeliveryEnabled())
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
+	}
+
+	if direct {
+		if !services.ValidStripeAccount(chef.StripeAccountID) || !chef.StripeChargesEnabled || !chef.StripePayoutsEnabled {
+			c.JSON(http.StatusConflict, gin.H{"error": "This kitchen is still setting up card payments"})
+			return
+		}
+		if fulfillment != models.FulfillmentPickup {
+			fulfillment = models.FulfillmentChefDelivery
+		}
 	}
 
 	// Get menu items and calculate totals
@@ -519,7 +530,7 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 	policy := services.GetPlatformPolicy()
 	deliveryFee := policy.BaseDeliveryFee
 	deliveryFeeSource := models.DeliveryFeeSourcePlatform
-	platformFee := subtotal * (services.PlatformFeePercentFor(database.DB, services.CurrencyForCountry(chef.PayoutCountry), policy.PlatformFeePercent) / 100.0)
+	platformFee := subtotal * (services.CheckoutFeePercent(database.DB, &chef, policy.PlatformFeePercent) / 100.0)
 
 	// Tax is resolved per customer country (and state/region when known)
 	// from the tax_rates table rather than the single global TaxPercent.
@@ -656,7 +667,7 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 	// chef's own reach). If the CHEF lacks coordinates we can't measure — allow it
 	// (a chef-setup edge case; the chef confirms at accept), never punishing the
 	// customer for it.
-	if fulfillment != models.FulfillmentPickup && !services.ThirdPartyDeliveryEnabled() {
+	if fulfillment != models.FulfillmentPickup && (direct || !services.ThirdPartyDeliveryEnabled()) {
 		custHasCoords := deliveryAddr.Latitude != 0 || deliveryAddr.Longitude != 0
 		if !custHasCoords {
 			c.JSON(http.StatusUnprocessableEntity, gin.H{
@@ -761,7 +772,7 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 		EstimatedPrepTime:         prepMinutes,
 	}
 	if req.PayAtReader {
-		if fulfillment != models.FulfillmentPickup || orderCurrency != "AUD" || services.StripeReaderFor(database.DB, &chef) == "" {
+		if direct || fulfillment != models.FulfillmentPickup || orderCurrency != "AUD" || services.StripeReaderFor(database.DB, &chef) == "" {
 			c.JSON(http.StatusConflict, gin.H{"error": "Reader unavailable for this pickup"})
 			return
 		}
@@ -773,6 +784,15 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 		order.ScheduledFor = slotScheduledFor
 	}
 	order.ReservedCapacityDay = &capDay
+	if direct {
+		if discount > chefFundedDiscount {
+			c.JSON(http.StatusUnprocessableEntity, gin.H{"error": "Platform promotions are unavailable for direct payments"})
+			return
+		}
+		order.PaymentProvider = models.PaymentProviderStripe
+		order.StripeDirectAccount = chef.StripeAccountID
+		order.CommissionRate = 0
+	}
 	if req.RequestedFulfillmentAt != nil && slotScheduledFor == nil {
 		t := req.RequestedFulfillmentAt.UTC()
 		order.RequestedFulfillmentAt = &t

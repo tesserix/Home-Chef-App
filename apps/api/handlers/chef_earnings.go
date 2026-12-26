@@ -39,6 +39,7 @@ func NewChefEarningsHandler() *ChefEarningsHandler {
 
 // earningsOrderRow is an intermediate scan target used by the DB query.
 type earningsOrderRow struct {
+	DirectCharge bool `gorm:"column:direct_charge"`
 	Currency           string    `gorm:"column:currency"`
 	TaxInclusive       bool      `gorm:"column:tax_inclusive"`
 	OrderID            uuid.UUID `gorm:"column:id"`
@@ -186,6 +187,7 @@ func chefSettledEarnings(
 		       currency, tax_inclusive, tax_food, tax_service, chef_funded_discount,
 		       delivery_fee, delivery_fee_final, fulfillment_type,
 		       chef_tip, delivery_address_state, commission_rate,
+		       COALESCE(stripe_direct_account, '') <> '' AS direct_charge,
 		       payout_hold_status, COALESCE(gateway_split_paise, 0) AS gateway_split_paise
 		FROM   orders
 		WHERE  chef_id       = ?
@@ -298,6 +300,7 @@ func computeOrderBreakdown(row earningsOrderRow, chefState string, commissionRat
 		fee = *row.DeliveryFeeFinal
 	}
 	e := services.ComputeOrderEarnings(services.EarningsInput{
+		DirectCharge:         row.DirectCharge,
 		Currency:             row.Currency,
 		TaxInclusive:         row.TaxInclusive,
 		OrderID:              row.OrderID,

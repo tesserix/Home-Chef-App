@@ -39,7 +39,7 @@ func (h *PaymentHandler) ResumePayTo(c *gin.Context) {
 		conflict()
 		return
 	}
-	st := h.stripePayments(order.Mode, "AU")
+	st := h.stripePayments(&order)
 	if st == nil || st.IsTestMode() != (order.Mode == models.ChefModeTest) || st.GetPublishableKey() == "" {
 		c.AbortWithStatus(http.StatusServiceUnavailable)
 		return
@@ -50,7 +50,7 @@ func (h *PaymentHandler) ResumePayTo(c *gin.Context) {
 		return
 	}
 	if !pi.OffersPayTo() || pi.ID != order.StripePaymentIntentID || pi.Status != "requires_payment_method" ||
-		pi.Livemode == st.IsTestMode() || pi.OnBehalfOf != order.Chef.StripeAccountID ||
+		pi.Livemode == st.IsTestMode() || (order.StripeDirectAccount == "" && pi.OnBehalfOf != order.Chef.StripeAccountID) || (order.StripeDirectAccount != "" && (pi.OnBehalfOf != "" || order.StripeDirectAccount != order.Chef.StripeAccountID)) ||
 		pi.Amount <= 0 || pi.Amount != services.ToMinor(order.Total, "AUD") || pi.ClientSecret == "" {
 		conflict()
 		return
@@ -63,6 +63,7 @@ func (h *PaymentHandler) ResumePayTo(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{
 		"stripePaymentIntentId": pi.ID, "clientSecret": pi.ClientSecret,
+		"stripeAccountId": order.StripeDirectAccount, "merchantName": order.Chef.BusinessName,
 		"publishableKey": st.GetPublishableKey(), "amount": pi.Amount, "currency": "AUD",
 	})
 }

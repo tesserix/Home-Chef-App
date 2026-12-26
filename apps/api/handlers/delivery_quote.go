@@ -108,7 +108,12 @@ func (h *OrderHandler) QuoteDeliveryFee(c *gin.Context) {
 	// chef picks the carrier later at Mark Ready), so the fee it will be charged
 	// is the delivery-mode fee — NOT chef_delivery. Quoting chef_delivery here
 	// would show a number the order never uses.
-	deliveryFee := services.QuoteOrderDeliveryFeeCtx(chef, models.FulfillmentDelivery, req.Latitude, req.Longitude, req.City, country, chargeSurge)
+	direct := services.DirectStripeEnabled(chef.PayoutCountry, chef.Mode)
+	carrier := models.FulfillmentDelivery
+	if direct {
+		carrier = models.FulfillmentChefDelivery
+	}
+	deliveryFee := services.QuoteOrderDeliveryFeeCtx(chef, carrier, req.Latitude, req.Longitude, req.City, country, chargeSurge)
 	// Pickup is always free — this zero is the saving the app advertises.
 	const pickupFee = 0.0
 
@@ -123,6 +128,9 @@ func (h *OrderHandler) QuoteDeliveryFee(c *gin.Context) {
 	// Skipped as a hard gate when a live 3PL covers the area.
 	reach := services.DeliveryReach(chef, req.Latitude, req.Longitude)
 	deliverable := reach.Deliverable || services.ThirdPartyDeliveryEnabled()
+	if direct {
+		deliverable = chef.OffersSelfDelivery && reach.Deliverable
+	}
 
 	policy := services.GetPlatformPolicy()
 	taxRule := services.ResolveTaxRate(country, req.State)
@@ -141,10 +149,10 @@ func (h *OrderHandler) QuoteDeliveryFee(c *gin.Context) {
 	pricing := models.ComputeOrderPricing(models.PricingInput{
 		Subtotal:    req.Subtotal,
 		DeliveryFee: effectiveDelivery,
-		PlatformFee: req.Subtotal * (services.PlatformFeePercentFor(database.DB, services.CurrencyForCountry(chef.PayoutCountry), policy.PlatformFeePercent) / 100.0),
+		PlatformFee: req.Subtotal * (services.CheckoutFeePercent(database.DB, &chef, policy.PlatformFeePercent) / 100.0),
 		Discount:    req.Discount,
 		Tip:         req.Tip,
-		Rates:       taxRule.ComponentRates(services.DeliveryByPlatform(fulfillmentForTax(req.Fulfillment), services.ThirdPartyDeliveryEnabled())),
+		Rates:       taxRule.ComponentRates(services.DeliveryByPlatform(fulfillmentForTax(req.Fulfillment), !direct && services.ThirdPartyDeliveryEnabled())),
 		Country:     country,
 		IntraState:  services.IsIntraStateSupply(chef.State, req.State),
 	})
@@ -205,7 +213,7 @@ func (h *OrderHandler) QuoteDeliveryFee(c *gin.Context) {
 		return
 	}
 	resp["paymentProvider"] = resolvedProvider
-	resp["readerAvailable"] = services.StripeReaderFor(database.DB, &chef) != ""
+	resp["readerAvailable"] = !direct && services.StripeReaderFor(database.DB, &chef) != ""
 
 	// Credit preview. The checkout screen renders the wallet/loyalty card BEFORE an
 	// order exists, so it cannot use the order-scoped quote endpoint. Running the

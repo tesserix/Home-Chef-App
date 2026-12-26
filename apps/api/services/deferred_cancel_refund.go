@@ -87,7 +87,7 @@ func retryOneDeferredCancelRefund(orderID uuid.UUID) bool {
 		// mode/provider/order-id are part of the routing, not decoration: without them
 		// GatewayRefundAvailable reads a zero provider and every Cashfree order is
 		// skipped forever.
-		if e := lockTx.Select("id", "mode", "refund_id", "payment_provider", "gateway_payment_id", "gateway_order_id", "stripe_payment_intent_id", "currency").
+		if e := lockTx.Select("id", "mode", "refund_id", "payment_provider", "gateway_payment_id", "gateway_order_id", "stripe_payment_intent_id", "stripe_direct_account", "currency").
 			First(&o, "id = ?", orderID).Error; e != nil {
 			return e
 		}

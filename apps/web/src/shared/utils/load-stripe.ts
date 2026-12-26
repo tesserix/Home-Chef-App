@@ -32,7 +32,7 @@ export type StripeInstance = {
   }>;
 };
 
-type StripeConstructor = (publishableKey: string) => StripeInstance;
+type StripeConstructor = (publishableKey: string, options?: { stripeAccount: string }) => StripeInstance;
 
 declare global {
   interface Window {
@@ -43,9 +43,11 @@ declare global {
 const SCRIPT_SRC = 'https://js.stripe.com/v3/';
 let loadPromise: Promise<boolean> | null = null;
 
-export async function loadStripeJs(publishableKey: string): Promise<StripeInstance | null> {
+export async function loadStripeJs(publishableKey: string, stripeAccount?: string): Promise<StripeInstance | null> {
   if (!publishableKey) return null;
-  if (typeof window.Stripe === 'function') return window.Stripe(publishableKey);
+  const initialize = (stripe: StripeConstructor) =>
+    stripeAccount ? stripe(publishableKey, { stripeAccount }) : stripe(publishableKey);
+  if (typeof window.Stripe === 'function') return initialize(window.Stripe);
 
   if (!loadPromise) {
     loadPromise = new Promise<boolean>((resolve) => {
@@ -77,5 +79,5 @@ export async function loadStripeJs(publishableKey: string): Promise<StripeInstan
     return null;
   }
   const constructor = window.Stripe as StripeConstructor | undefined;
-  return constructor?.(publishableKey) ?? null;
+  return constructor ? initialize(constructor) : null;
 }

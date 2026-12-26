@@ -105,10 +105,10 @@ func ResolvePendingStripeRefunds(ctx context.Context, db *gorm.DB, now time.Time
 
 func resolveStripeRefund(ctx context.Context, db *gorm.DB, row models.RefundTransaction, now time.Time) error {
 	var order models.Order
-	if err := db.Select("id", "mode", "currency", "order_number").First(&order, "id = ?", row.OrderID).Error; err != nil {
+	if err := db.Select("id", "mode", "currency", "order_number", "stripe_direct_account").First(&order, "id = ?", row.OrderID).Error; err != nil {
 		return err
 	}
-	client := GetStripeFor(order.Mode, StripeMarketForCurrency(order.Currency))
+	client := StripeForOrder(&order)
 	if client == nil {
 		return fmt.Errorf("stripe gateway not configured")
 	}
