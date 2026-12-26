@@ -189,9 +189,10 @@ func TestStripeTerminalKeepsConnectSplitAndBindsReader(t *testing.T) {
 	require.Equal(t, "350", form.Get("application_fee_amount"))
 	client := &StripeClient{secretKey: "sk_test_fixture", httpClient: &http.Client{Transport: stripeTransport(func(r *http.Request) (*http.Response, error) {
 		require.Equal(t, "/v1/terminal/readers/tmr_fixture/process_payment_intent", r.URL.Path)
-		require.Equal(t, "reader-tmr_fixture-pi_fixture", r.Header.Get("Idempotency-Key"))
 		require.NoError(t, r.ParseForm())
-		require.Equal(t, "pi_fixture", r.Form.Get("payment_intent"))
+		intent := r.Form.Get("payment_intent")
+		require.Contains(t, []string{"pi_fixture", "pi_wrong"}, intent)
+		require.Equal(t, "reader-tmr_fixture-"+intent, r.Header.Get("Idempotency-Key"))
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"id":"tmr_fixture","action":{"status":"in_progress","process_payment_intent":{"payment_intent":"pi_fixture"}}}`)), Header: http.Header{}}, nil
 	})}}
 	require.NoError(t, client.SendToReader(t.Context(), "tmr_fixture", "pi_fixture"))

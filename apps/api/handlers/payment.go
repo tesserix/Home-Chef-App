@@ -1082,19 +1082,25 @@ func (h *PaymentHandler) StripeWebhook(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid Stripe credential slot"})
 		return
 	}
-	body, err := io.ReadAll(c.Request.Body)
+	market := strings.ToUpper(strings.TrimSpace(c.Query("market")))
+	if market != "" && market != "AU" && market != "NZ" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Unsupported Stripe market"})
+		return
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(c.Writer, c.Request.Body, 1<<20))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Failed to read body"})
 		return
 	}
 
 	signature := c.GetHeader("Stripe-Signature")
-	if !services.VerifyStripeWebhookSignatureFor(slot, body, signature, c.Query("market")) {
+	if !services.VerifyStripeWebhookSignatureFor(slot, body, signature, market) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid signature"})
 		return
 	}
 
 	var event struct {
+		Livemode *bool  `json:"livemode"`
 		ID   string `json:"id"`
 		Type string `json:"type"`
 		Data struct {
@@ -1106,10 +1112,9 @@ func (h *PaymentHandler) StripeWebhook(c *gin.Context) {
 		return
 	}
 
-	market := strings.ToUpper(strings.TrimSpace(c.Query("market")))
 	if market != "" {
-		if market != "AU" && market != "NZ" {
-			c.JSON(400, gin.H{"error": "Unsupported Stripe market"})
+		if event.Livemode == nil || *event.Livemode != (slot == models.ChefModeLive) {
+			c.JSON(http.StatusUnprocessableEntity, gin.H{"error": "Stripe event environment mismatch"})
 			return
 		}
 		var object struct {

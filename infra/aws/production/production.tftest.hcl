@@ -263,3 +263,22 @@ run "ocr_runtime_permissions" {
     error_message = "Only invoke the Fe3dr worker and grant it only its own log streams."
   }
 }
+
+run "stripe_test_slot" {
+  command = plan
+  variables {
+    stripe_au_test_secret_arn = "arn:aws:secretsmanager:ap-south-1:838547582458:secret:/fe3dr/production/stripe-au-test-ABC123"
+  }
+  override_data {
+    target = data.aws_ssm_parameter.endpoint
+    values = { value = "prod-postgres.cp20a0gocbpb.ap-south-1.rds.amazonaws.com" }
+  }
+  assert {
+    condition     = length(local.stripe_test_bindings) == 3 && alltrue([for s in local.stripe_test_bindings : startswith(s.name, "STRIPE_AU_TEST_") && startswith(s.valueFrom, var.stripe_au_test_secret_arn)])
+    error_message = "The sandbox may only populate AU test secrets."
+  }
+  assert {
+    condition     = length(aws_lb_listener_rule.stripe_webhook.condition) == 3
+    error_message = "Stripe requires explicit method, host and path conditions."
+  }
+}
