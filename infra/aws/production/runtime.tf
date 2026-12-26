@@ -28,7 +28,7 @@ resource "aws_iam_role" "runtime" {
   assume_role_policy = aws_iam_role.execution.assume_role_policy
 }
 locals {
-  stripe_au_sandbox = false
+  stripe_au_sandbox = true
   assets_arn    = "arn:aws:s3:::${aws_s3_bucket.files["assets"].bucket}"
   documents_arn = "arn:aws:s3:::${aws_s3_bucket.files["documents"].bucket}"
 }
