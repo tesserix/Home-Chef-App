@@ -96,6 +96,10 @@ export default function CapacityScreen() {
       showAlert('Invalid window', 'A slot start time must be before its end time.');
       return;
     }
+    if (slotsEnabled && cutoffEnabled && (!slotWindowOrdered(lunch, lunchStart) || !slotWindowOrdered(dinner, dinnerStart))) {
+      showAlert('Invalid cutoff', 'Close orders before the meal window starts.');
+      return;
+    }
     // Capacity: blank/0 → unlimited (null).
     const toCap = (s: string): number | null => {
       const n = parseInt(s.trim(), 10);
@@ -174,7 +178,7 @@ export default function CapacityScreen() {
             <View style={{ flex: 1 }}>
               <Text style={styles.cardTitle}>Order cutoffs</Text>
               <Text style={styles.caption}>
-                Auto-close ordering once the day's cutoffs pass.
+                Use kitchen local time. Same-day orders close at the cutoff. Customers can still reserve future dates.
               </Text>
             </View>
             <Switch

@@ -28,7 +28,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Link, router, type Href } from "expo-router";
+import { Link, router, useLocalSearchParams, type Href } from "expo-router";
 import * as Haptics from "expo-haptics";
 import {
   AlertTriangle,
@@ -153,7 +153,10 @@ export default function CheckoutScreen() {
   const dialog = useDialog();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
-  const cartStore = useCartStore();
+  const basket = useCartStore();
+  const params = useLocalSearchParams<{ serviceDate?: string }>();
+  const serviceDate = params.serviceDate ?? basket.items[0]?.serviceDate ?? "";
+  const cartStore = { ...basket, items: basket.items.filter(i => (i.serviceDate ?? "") === serviceDate) };
   const createOrder = useCreateOrder();
   const coords = useCustomerCoords();
   const { data: chefData } = useChef(
@@ -274,10 +277,10 @@ export default function CheckoutScreen() {
     slot: string;
     date: string;
   } | null>(null);
-  const availableSlots = (slotsData?.slots ?? []).filter((s) => s.available);
+  const availableSlots = (slotsData?.slots ?? []).filter((s) => s.available && (!serviceDate || s.date === serviceDate));
   // Windowed (restaurant-style) chefs keep the #51 slot picker; everyone else —
   // the home-tiffin default — uses the suggested-time handshake (#709).
-  const useSlotPicker = !!slotsData?.slotsEnabled && availableSlots.length > 0;
+  const useSlotPicker = !!serviceDate || !!slotsData?.slotsEnabled;
 
   // Home-tiffin suggested time (#709): the customer PROPOSES a preferred time and
   // the chef confirms/proposes at accept. null = "as soon as ready" (stays the
@@ -528,6 +531,11 @@ export default function CheckoutScreen() {
       return;
     }
     if (cartStore.items.length === 0 || !cartStore.chefId) return;
+    if ((useSlotPicker || kitchenClosed) && !chosenFulfillmentAt) {
+      setError("Choose an available time or return to the menu for another date.");
+      focusSection(timeSectionRef, timeSectionY.current);
+      return;
+    }
     if (!acceptedTerms) {
       setError(
         "Please accept the Terms of Service and Refund Policy to continue.",
@@ -586,7 +594,7 @@ export default function CheckoutScreen() {
         deliverySlot: selectedSlot?.slot,
         deliveryDate: selectedSlot?.date,
         // Home-tiffin suggested time (#709) — the chef confirms/proposes at accept.
-        requestedFulfillmentAt: requestedTime?.toISOString(),
+        requestedFulfillmentAt: useSlotPicker ? undefined : requestedTime?.toISOString(),
         promoCode: appliedPromo?.code,
         // Omit a zero tip rather than posting 0 — the server default is already 0.
         tip: tip > 0 ? tip : undefined,
@@ -597,6 +605,7 @@ export default function CheckoutScreen() {
       });
 
       const orderId = orderResult.data.id;
+      basket.markCheckout(cartStore.chefId, serviceDate, orderId);
       // Order created — the note is now persisted server-side; drop the backup.
       clearNoteDraft();
 
@@ -639,11 +648,11 @@ export default function CheckoutScreen() {
     !!cartStore.chefId &&
     !isLoading &&
     // A closed kitchen only accepts a reserved slot, so a time is mandatory (#969).
-    (!kitchenClosed || requestedTime !== null) &&
+    (!(useSlotPicker || kitchenClosed) || chosenFulfillmentAt !== null) &&
     !bakeryTimeTooSoon &&
     acceptedTerms;
 
-  const subtotal = cartStore.total();
+  const subtotal = cartStore.items.reduce((sum, i) => sum + i.price * i.quantity, 0);
 
   // The delivery fee the SERVER will charge, previewed so checkout shows the real
   // number and pickup's saving (#pickup-incentive). Keyed to the selected drop
@@ -1839,44 +1848,9 @@ export default function CheckoutScreen() {
               </Text>
             ) : null}
             <View className="flex-row flex-wrap gap-2">
-              {/* ASAP (default) — selected chip = coral fill + white text per spec.
-                  Withheld for a bake: there is no ASAP when it has to be baked. */}
-              {bakeryEarliest !== null ? null : (
-                <Pressable
-                  onPress={() => setSelectedSlot(null)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: selectedSlot === null }}
-                  accessibilityLabel="ASAP, after chef accepts"
-                  android_ripple={{ color: CORAL_RIPPLE, borderless: false }}
-                >
-                  {({ pressed }) => (
-                    <View
-                      className={`px-3 py-2 rounded-xl border justify-center ${
-                        selectedSlot === null
-                          ? "border-coral bg-coral"
-                          : "border-hairline bg-surface-soft"
-                      } ${pressed && Platform.OS === "ios" && selectedSlot !== null ? "bg-hairline" : ""}`}
-                      style={{ minHeight: 44 }}
-                    >
-                      <Text
-                        className={`text-sm font-medium ${
-                          selectedSlot === null
-                            ? "text-canvas"
-                            : "text-charcoal"
-                        }`}
-                      >
-                        ASAP
-                      </Text>
-                      <Text
-                        className={`text-xs ${selectedSlot === null ? "text-canvas/80" : "text-charcoal-soft"}`}
-                      >
-                        After chef accepts
-                      </Text>
-                    </View>
-                  )}
-                </Pressable>
+              {availableSlots.length === 0 && (
+                <Text className="text-charcoal">No available times. Return to the menu to choose another day.</Text>
               )}
-
               {availableSlots.map((s: DeliverySlot) => {
                 const sel =
                   selectedSlot?.slot === s.slot &&

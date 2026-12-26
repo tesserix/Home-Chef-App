@@ -105,6 +105,7 @@ export interface MenuItemFormValues {
   // Weekly-menu schedule: weekdays (0=Sun..6=Sat) this dish is offered. Empty =
   // available every day. Lets the chef set a fixed rotation instead of toggling
   // availability daily — today's dishes auto-show for customers.
+  availableDates?: string[];
   availableDays: number[];
 }
 
@@ -526,6 +527,8 @@ export function MenuItemForm({
   const [bakery, setBakery] = useState<BakerySpecInput | null>(initialValues.bakery ?? null);
   const [preparationTime, setPreparationTime] = useState(initialValues.preparationTime);
   const [hsn, setHsn] = useState(initialValues.hsn);
+  const [dateText, setDateText] = useState((initialValues.availableDates ?? []).join(', '));
+  const exactDates = dateText.split(',').map(d => d.trim()).filter(Boolean);
   const [availableDays, setAvailableDays] = useState<number[]>(initialValues.availableDays ?? []);
 
   const toggleIn = (set: React.Dispatch<React.SetStateAction<string[]>>) => (value: string) =>
@@ -554,6 +557,7 @@ export function MenuItemForm({
       preparationTime,
       hsn,
       availableDays,
+      availableDates: exactDates,
     });
   }, [
     name,
@@ -571,6 +575,7 @@ export function MenuItemForm({
     preparationTime,
     hsn,
     availableDays,
+    dateText,
     onDraftChange,
   ]);
 
@@ -608,6 +613,7 @@ export function MenuItemForm({
     JSON.stringify(comboItems) !== JSON.stringify(initialValues.comboItems ?? []) ||
     preparationTime !== initialValues.preparationTime ||
     hsn !== initialValues.hsn ||
+    dateText !== (initialValues.availableDates ?? []).join(', ') ||
     availableDays.join('|') !== (initialValues.availableDays ?? []).join('|') ||
     localPhotoUris.length > 0 ||
     mode === 'new'; // new form is always "ready to save"
@@ -642,6 +648,12 @@ export function MenuItemForm({
 
   function validate(): boolean {
     const next: Partial<Record<keyof MenuItemFormValues, string>> = {};
+    if ((dateText.trim() && !exactDates.length) || exactDates.length > 90 ||
+        new Set(exactDates).size !== exactDates.length || exactDates.some(d =>
+          !/^\d{4}-\d{2}-\d{2}$/.test(d) || !Number.isFinite(Date.parse(d)) ||
+          new Date(d).toISOString().slice(0, 10) !== d)) {
+      next.availableDates = 'Use unique dates in YYYY-MM-DD format, up to 90.';
+    }
     if (name.trim().length < 3) next.name = 'Name must be at least 3 characters';
     if (description.trim().length < 20) next.description = 'Description must be at least 20 characters';
     const priceNum = Number(price);
@@ -698,7 +710,8 @@ export function MenuItemForm({
           : null,
         preparationTime,
         hsn: hsn.trim(),
-        availableDays: [...availableDays].sort((a, b) => a - b),
+        availableDates: exactDates,
+        availableDays: exactDates.length ? [] : [...availableDays].sort((a, b) => a - b),
       },
       localPhotoUris,
     );
@@ -1281,11 +1294,15 @@ export function MenuItemForm({
           <Text style={styles.sectionLabel}>AVAILABLE DAYS</Text>
           <View style={styles.card}>
             <Text style={styles.allergenHint}>
-              {availableDays.length === 0
+              {exactDates.length ? 'Only the exact dates below apply. Clear them to use weekdays.' : availableDays.length === 0
                 ? 'Available every day. Pick specific days to set a weekly menu.'
-                : 'Only shown to customers on the selected days.'}
+                : 'Orderable only on the selected days.'}
             </Text>
-            <View style={styles.wrapChips}>
+            <FormField label="Exact dates (optional, comma separated)" error={errors.availableDates}>
+              <TextInput value={dateText} onChangeText={setDateText} style={styles.textInput}
+                placeholder="YYYY-MM-DD, YYYY-MM-DD" autoCorrect={false} multiline />
+            </FormField>
+            {!exactDates.length && <View style={styles.wrapChips}>
               {DAY_OPTIONS.map((opt) => (
                 <MultiChip
                   key={opt.value}
@@ -1300,7 +1317,7 @@ export function MenuItemForm({
                   }
                 />
               ))}
-            </View>
+            </View>}
           </View>
 
           {/* HSN — advanced tax code, optional. Defaults to 996331

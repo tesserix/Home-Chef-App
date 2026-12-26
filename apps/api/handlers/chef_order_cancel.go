@@ -219,7 +219,7 @@ func (h *ChefOrderCancelHandler) CancelOrder(c *gin.Context) {
 	}
 	// Release the reserved daily capacity (#48) — these dishes won't be made.
 	// Runs once per cancel (the already-cancelled guard above prevents re-entry).
-	capDay := services.CapacityDay(order.CreatedAt, services.OrderLocation(&order))
+	capDay := services.ReservedDay(&order)
 	for _, it := range order.Items {
 		_ = services.ReleaseCapacity(database.DB, it.MenuItemID, it.Quantity, capDay)
 	}
@@ -520,7 +520,7 @@ func (h *ChefOrderCancelHandler) CancelOrderItem(c *gin.Context) {
 			Update("refund_id", refundResp.RefundID).Error; err != nil {
 			return err
 		}
-		return services.ReleaseCapacity(tx, target.MenuItemID, target.Quantity, services.CapacityDay(order.CreatedAt, services.OrderLocation(&order)))
+		return services.ReleaseCapacity(tx, target.MenuItemID, target.Quantity, services.ReservedDay(&order))
 	})
 	if err != nil {
 		services.CaptureSentryError(c, err)

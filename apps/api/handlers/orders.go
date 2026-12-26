@@ -282,27 +282,67 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 
 	chefLoc := services.KitchenLocation(&chef)
 
-	// A closed kitchen still takes reservations for a future slot inside its own
-	// open hours — that is the tiffin model, and refusing them stranded customers
-	// at the end of a completed checkout. Only an immediate order is refused. (#969)
-	reservedFor := req.ScheduledFor
+	now := time.Now()
+	capSettings := services.GetChefCapacitySettings(req.ChefID)
+	// Scheduled delivery slot (#51): when the customer picks a lunch/dinner slot
+	// the chef offers, resolve the slot window → ScheduledFor and remember the
+	// per-slot daily capacity to reserve inside the order transaction below.
+	var slotScheduledFor *time.Time
+	var slotBookingDay time.Time
+	slotToReserve, slotCap := "", 0
+	if req.DeliverySlot != "" {
+		sf, day, err := services.ResolveSlotSchedule(capSettings, req.DeliverySlot, req.DeliveryDate, now, chefLoc)
+		if err != nil {
+			switch {
+			case errors.Is(err, services.ErrSlotClosed):
+				c.JSON(http.StatusConflict, gin.H{"error": "That delivery slot has closed. Please pick another time."})
+			case errors.Is(err, services.ErrSlotDateInvalid):
+				c.JSON(http.StatusBadRequest, gin.H{"error": "Please choose a valid delivery date."})
+			default: // ErrSlotNotOffered
+				c.JSON(http.StatusBadRequest, gin.H{"error": "This chef doesn't offer that delivery slot."})
+			}
+			return
+		}
+		slotScheduledFor = &sf
+		slotBookingDay = day
+		if capLimit := services.SlotCapacity(capSettings, req.DeliverySlot); capLimit != nil {
+			slotToReserve, slotCap = req.DeliverySlot, *capLimit
+		}
+	}
+
+	reservedFor := slotScheduledFor
+	if reservedFor == nil {
+		reservedFor = req.ScheduledFor
+	}
 	if reservedFor == nil {
 		reservedFor = req.RequestedFulfillmentAt
 	}
-	if !chef.AcceptingOrders {
-		var chefSchedules []models.ChefSchedule
-		database.DB.Where("chef_id = ?", req.ChefID).Find(&chefSchedules)
-		switch {
-		case reservedFor == nil:
-			c.JSON(http.StatusBadRequest, gin.H{"error": "This kitchen is closed right now. Pick a delivery time to reserve a slot."})
+	if (req.DeliverySlot == "" && (req.DeliveryDate != "" || capSettings.SlotsEnabled)) ||
+		(req.ScheduledFor != nil && !req.ScheduledFor.Equal(*reservedFor)) ||
+		(req.RequestedFulfillmentAt != nil && !req.RequestedFulfillmentAt.Equal(*reservedFor)) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Please choose one available service time."})
+		return
+	}
+	today := services.CapacityDay(now, chefLoc)
+	capDay := today
+	if reservedFor != nil {
+		capDay = services.CapacityDay(*reservedFor, chefLoc)
+		if !reservedFor.After(now) || capDay.After(today.AddDate(0, 0, services.BookingHorizonDays)) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Choose a future time within the booking window."})
 			return
-		case !reservedFor.After(time.Now()):
-			c.JSON(http.StatusBadRequest, gin.H{"error": "This kitchen is closed right now. Pick a later delivery time."})
+		}
+		var schedules []models.ChefSchedule
+		if err := database.DB.Where("chef_id = ?", req.ChefID).Find(&schedules).Error; err != nil {
+			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Unable to check kitchen hours."})
 			return
-		case !services.ChefOpenAt(chefSchedules, *reservedFor, chefLoc):
+		}
+		if !services.ChefOpenAt(schedules, *reservedFor, chefLoc) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "This kitchen is closed at that time. Please pick another slot."})
 			return
 		}
+	} else if !chef.AcceptingOrders {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "This kitchen is closed right now. Pick a delivery time to reserve a slot."})
+		return
 	}
 
 	if err := assertMayOrderFromChef(c, &chef); err != nil {
@@ -324,10 +364,7 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 	// Capacity cutoff (#48): a chef can auto-close ordering once their meal
 	// cutoffs have passed (extends pause-receiving).
 	// Today's cutoff says nothing about a slot reserved for a later day. (#969)
-	capSettings := services.GetChefCapacitySettings(req.ChefID)
-	reservedForToday := reservedFor == nil ||
-		services.CapacityDay(*reservedFor, chefLoc).Equal(services.CapacityDay(time.Now(), chefLoc))
-	if reservedForToday && services.IsPastDailyClose(capSettings, time.Now(), chefLoc) {
+	if capDay.Equal(today) && services.IsPastDailyClose(capSettings, now, chefLoc) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "This kitchen has closed ordering for today."})
 		return
 	}
@@ -340,32 +377,6 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
-	}
-
-	// Scheduled delivery slot (#51): when the customer picks a lunch/dinner slot
-	// the chef offers, resolve the slot window → ScheduledFor and remember the
-	// per-slot daily capacity to reserve inside the order transaction below.
-	var slotScheduledFor *time.Time
-	var slotBookingDay time.Time
-	slotToReserve, slotCap := "", 0
-	if req.DeliverySlot != "" {
-		sf, day, err := services.ResolveSlotSchedule(capSettings, req.DeliverySlot, req.DeliveryDate, time.Now(), chefLoc)
-		if err != nil {
-			switch {
-			case errors.Is(err, services.ErrSlotClosed):
-				c.JSON(http.StatusConflict, gin.H{"error": "That delivery slot has closed. Please pick another time."})
-			case errors.Is(err, services.ErrSlotDateInvalid):
-				c.JSON(http.StatusBadRequest, gin.H{"error": "Please choose a valid delivery date."})
-			default: // ErrSlotNotOffered
-				c.JSON(http.StatusBadRequest, gin.H{"error": "This chef doesn't offer that delivery slot."})
-			}
-			return
-		}
-		slotScheduledFor = &sf
-		slotBookingDay = day
-		if capLimit := services.SlotCapacity(capSettings, req.DeliverySlot); capLimit != nil {
-			slotToReserve, slotCap = req.DeliverySlot, *capLimit
-		}
 	}
 
 	// Get menu items and calculate totals
@@ -385,9 +396,6 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 	// The longest advance notice any bakery line on this order needs (#1065).
 	maxBakeryLeadHours := 0
 
-	// Only today's scheduled dishes are orderable — a dish not on the chef's
-	// weekly menu for today (per AvailableDays) can't be ordered even by id.
-	schedClause, schedArg := services.MenuScheduleClause(services.TodayWeekday(chefLoc))
 	for i, item := range req.Items {
 		var menuItem models.MenuItem
 		// is_approved gate: an unapproved dish is never orderable, even via a direct
@@ -400,8 +408,7 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 		// stops a direct API call reaching one.
 		if err := database.DB.Where("id = ? AND chef_id = ? AND is_available = ? AND is_approved = ?",
 			item.MenuItemID, req.ChefID, true, true).
-			Scopes(services.ChefOwnModeScope(req.ChefID)).
-			Where(schedClause, schedArg).First(&menuItem).Error; err != nil {
+			Scopes(services.ChefOwnModeScope(req.ChefID)).First(&menuItem).Error; err != nil || !menuItem.OfferedOn(capDay) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("Menu item %s not found or unavailable", item.MenuItemID)})
 			return
 		}
@@ -746,16 +753,11 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 	if slotScheduledFor != nil {
 		order.ScheduledFor = slotScheduledFor
 	}
-	// Home-tiffin suggested time (#709): record only a sane FUTURE request (within
-	// a week); the chef confirms or proposes a different time at accept. Nil or an
-	// out-of-range value ⇒ "as soon as ready", the chef decides.
-	if req.RequestedFulfillmentAt != nil {
+	order.ReservedCapacityDay = &capDay
+	if req.RequestedFulfillmentAt != nil && slotScheduledFor == nil {
 		t := req.RequestedFulfillmentAt.UTC()
-		now := time.Now().UTC()
-		if t.After(now) && t.Before(now.Add(7*24*time.Hour)) {
-			order.RequestedFulfillmentAt = &t
-			order.FulfillmentTimeStatus = "requested"
-		}
+		order.RequestedFulfillmentAt = &t
+		order.FulfillmentTimeStatus = "requested"
 	}
 
 	// Start transaction
@@ -779,12 +781,11 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 	}
 
 	// Atomically reserve daily capacity for capped dishes (#48) — oversell-safe.
-	capDay := services.CapacityDay(time.Now(), chefLoc)
 	for _, cr := range capReservations {
 		if err := services.ReserveCapacity(tx, req.ChefID, cr.itemID, cr.qty, cr.cap, capDay); err != nil {
 			tx.Rollback()
 			if errors.Is(err, services.ErrSoldOut) {
-				c.JSON(http.StatusConflict, gin.H{"error": fmt.Sprintf("%s is sold out for today", cr.name)})
+				c.JSON(http.StatusConflict, gin.H{"error": fmt.Sprintf("%s is sold out for that date", cr.name)})
 				return
 			}
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to reserve capacity"})
@@ -1064,7 +1065,7 @@ func (h *OrderHandler) CancelOrder(c *gin.Context) {
 		}
 		// Release the reserved daily capacity back to the chef (#48), keyed to the
 		// order's original IST day so a next-day cancel doesn't touch today's count.
-		capDay := services.CapacityDay(order.CreatedAt, services.OrderLocation(&order))
+		capDay := services.ReservedDay(&order)
 		for _, it := range order.Items {
 			if err := services.ReleaseCapacity(tx, it.MenuItemID, it.Quantity, capDay); err != nil {
 				return err

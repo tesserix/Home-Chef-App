@@ -93,6 +93,10 @@ export interface Chef {
 }
 
 export interface MenuItem {
+  serviceDate?: string;
+  unavailableReason?: string;
+  availableDays?: number[];
+  availableDates?: string[];
   id: string;
   chefId: string;
   name: string;
@@ -169,6 +173,8 @@ export interface CartBakeryConfig {
 }
 
 export interface CartItem {
+  serviceDate?: string;
+  checkoutOrderId?: string;
   /** Unique per (menuItemId + modifier selection). Equals menuItemId when no
    *  modifiers are chosen, so the same dish with different add-ons is a separate
    *  line. Cart operations key by this (#232). */

@@ -280,7 +280,7 @@ func runStaleOrderScanWithDB(ctx context.Context, db *gorm.DB, now time.Time) (e
 					return err
 				}
 				// Release the reserved daily capacity — these dishes won't be made.
-				capDay := CapacityDay(order.CreatedAt, OrderLocation(&order))
+				capDay := ReservedDay(&order)
 				for _, it := range order.Items {
 					if err := ReleaseCapacity(tx, it.MenuItemID, it.Quantity, capDay); err != nil {
 						return err

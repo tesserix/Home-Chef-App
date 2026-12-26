@@ -49,7 +49,7 @@ export function MenuItemCard({
   // Read cart state for this item so the quantity control is reactive.
   const cartItems = useCartStore((s) => s.items);
   const updateQty = useCartStore((s) => s.updateQty);
-  const cartEntry = cartItems.find((i) => i.menuItemId === item.id);
+  const cartEntry = cartItems.find((i) => i.menuItemId === item.id && i.serviceDate === item.serviceDate);
   const quantity = cartEntry?.quantity ?? 0;
 
   // Dietary & allergen profile (#41): flag dishes that clash with the customer's
@@ -71,7 +71,7 @@ export function MenuItemCard({
   const toggleFavoriteDish = useToggleFavoriteDish();
 
   const addToCart = (cartItem: CartItem) => {
-    const result = useCartStore.getState().addItem(cartItem, { id: chefId, name: chefName });
+    const result = useCartStore.getState().addItem({ ...cartItem, serviceDate: item.serviceDate }, { id: chefId, name: chefName });
     if (result !== 'ok') {
       showAlert('Cart unavailable', CART_ADD_ERRORS[result]);
       return;
@@ -137,9 +137,9 @@ export function MenuItemCard({
 
   const handleDecrement = () => {
     if (quantity <= 1) {
-      updateQty(item.id, 0); // removes the item
+      updateQty(cartEntry?.lineId ?? item.id, 0); // removes the item
     } else {
-      updateQty(item.id, quantity - 1);
+      updateQty(cartEntry?.lineId ?? item.id, quantity - 1);
     }
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
@@ -148,7 +148,7 @@ export function MenuItemCard({
     if (quantity === 0) {
       handleAdd();
     } else {
-      updateQty(item.id, quantity + 1);
+      updateQty(cartEntry?.lineId ?? item.id, quantity + 1);
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
   };
@@ -241,8 +241,10 @@ export function MenuItemCard({
         ) : null}
 
         {/* Add / quantity control — coral, sits at bottom of text column */}
-        {item.soldOut ? (
-          <Text style={styles.soldOut}>Sold out today</Text>
+        {item.unavailableReason ? (
+          <Text style={styles.soldOut}>{item.unavailableReason}</Text>
+        ) : item.soldOut ? (
+          <Text style={styles.soldOut}>Sold out for this date</Text>
         ) : item.isAvailable ? (
           // Modifier items always show "Add" (it opens the picker); a no-modifier
           // item shows the inline stepper once it's in the cart (#232).
