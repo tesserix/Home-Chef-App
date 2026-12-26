@@ -155,7 +155,11 @@ func regionalWeeklyOrder(t *testing.T, testPayment bool) {
 			require.EqualValues(t, 1, count)
 		}
 	}
-	require.NoError(t, services.ReleaseOrderCapacity(db, &order))
+	if testPayment {
+		checkWeeklyStripeCancellation(t, db, order)
+	} else {
+		require.NoError(t, services.ReleaseOrderCapacity(db, &order))
+	}
 	limit := 1
 	_, sold := services.RemainingToday(dish.ID, &limit, day)
 	require.False(t, sold)
