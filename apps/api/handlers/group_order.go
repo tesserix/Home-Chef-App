@@ -546,8 +546,22 @@ func (h *GroupOrderHandler) LockGroupOrder(c *gin.Context) {
 			ids = append(ids, id)
 		}
 		var menuItems []models.MenuItem
-		database.DB.Where("id IN ?", ids).Find(&menuItems)
+		if g.Chef == nil || database.DB.Where("id IN ? AND chef_id = ? AND is_available AND is_approved", ids, g.ChefID).
+			Scopes(services.ChefOwnModeScope(g.ChefID)).Find(&menuItems).Error != nil || len(menuItems) != len(ids) {
+			c.JSON(http.StatusConflict, gin.H{"error": "Please refresh the group menu."})
+			return
+		}
+		loc := services.KitchenLocation(g.Chef)
+		settings := services.GetChefCapacitySettings(g.ChefID)
+		if settings.SlotsEnabled || services.IsPastDailyClose(settings, now, loc) {
+			c.JSON(http.StatusConflict, gin.H{"error": "Please reserve a time through individual checkout."})
+			return
+		}
 		for _, mi := range menuItems {
+			if !mi.OfferedOn(now.In(loc)) {
+				c.JSON(http.StatusConflict, gin.H{"error": "This dish is unavailable today."})
+				return
+			}
 			nameByItem[mi.ID] = mi.Name
 			if mi.DailyCapacity != nil && *mi.DailyCapacity > 0 {
 				capByItem[mi.ID] = *mi.DailyCapacity

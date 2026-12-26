@@ -1,84 +1,69 @@
 package handlers
 
 import (
-	"strings"
+	"encoding/json"
+	"net/http/httptest"
 	"testing"
+	"time"
 
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/homechef/api/models"
+	"github.com/homechef/api/services"
+	"github.com/stretchr/testify/require"
+	"github.com/lib/pq"
 )
 
-// weekly_menu_test.go — #1. A publishable weekly menu must have "every offered
-// (day × slot) filled" — no holes. validatePublishableGrid enforces that the
-// filled cells form a complete rectangle over the days the chef uses × the slots
-// they use: if any day is missing a slot that another day has, publishing is
-// blocked. Drafts skip this; only publish enforces it.
-
-func cell(day int, slot models.MealSlot, variant models.MealVariant) models.WeeklyMenuItem {
-	return models.WeeklyMenuItem{DayOfWeek: day, Slot: slot, Variant: variant, Name: "Dish"}
+func TestWeeklyMenuDates(t *testing.T) {
+	require.False(t, validMenuDates([]string{"2026-02-29"}))
+	require.False(t, validMenuDates([]string{"2026-12-30", "2026-12-30"}))
+	require.True(t, validMenuDates([]string{"2026-12-30"}))
+	day := time.Date(2026, 12, 30, 0, 0, 0, 0, time.UTC)
+	dish := models.MenuItem{}
+	require.True(t, dish.OfferedOn(day))
+	dish.AvailableDays = pq.Int64Array{4}
+	require.False(t, dish.OfferedOn(day))
+	dish.AvailableDates = pq.StringArray{"2026-12-30"}
+	require.True(t, dish.OfferedOn(day))
+	require.False(t, dish.OfferedOn(day.AddDate(0, 0, 1)))
 }
 
-func TestValidatePublishableGrid(t *testing.T) {
-	const (
-		sun = 0
-		mon = 1
-		tue = 2
-		wed = 3
-	)
-	lunch, dinner := models.MealSlotLunch, models.MealSlotDinner
-	veg, non := models.MealVariantVeg, models.MealVariantNonVeg
-
-	t.Run("empty is rejected", func(t *testing.T) {
-		if err := validatePublishableGrid(nil); err == nil {
-			t.Fatal("expected an error for an empty menu")
-		}
+func TestRegionalWeeklyMenu(t *testing.T) {
+	db := regionalDriverDB(t)
+	user := regionalDriverUser(t, db)
+	chef := uuid.New()
+	loc, err := time.LoadLocation("Australia/Melbourne")
+	require.NoError(t, err)
+	day := services.CapacityDay(time.Now(), loc).AddDate(0, 0, 9)
+	require.NoError(t, db.Exec("INSERT INTO chef_profiles(id,user_id,business_name,is_active,is_verified,timezone) VALUES (?,?,?,true,true,?)", chef, user, chef.String(), loc.String()).Error)
+	t.Cleanup(func() {
+		db.Exec("DELETE FROM menu_items WHERE chef_id=?", chef)
+		db.Exec("DELETE FROM chef_profiles WHERE id=?", chef)
 	})
-
-	t.Run("complete rectangle (2 days × 2 slots) is ok", func(t *testing.T) {
-		cells := []models.WeeklyMenuItem{
-			cell(mon, lunch, veg), cell(mon, dinner, veg),
-			cell(tue, lunch, non), cell(tue, dinner, non),
+	for i, name := range []string{"Thali", "Curry", "Pending"} {
+		require.NoError(t, db.Exec("INSERT INTO menu_items(id,chef_id,name,price,is_available,is_approved,available_dates) VALUES (?,?,?,10,true,?,?)", uuid.New(), chef, name, i != 2, pq.StringArray{day.AddDate(0, 0, i).Format(time.DateOnly)}).Error)
+	}
+	router := gin.New()
+	router.GET("/chefs/:id/menu", (&ChefHandler{}).GetChefMenu)
+	for _, offset := range []int{0, 1, 6} {
+		date := day.AddDate(0, 0, offset).Format(time.DateOnly)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, httptest.NewRequest("GET", "/chefs/"+chef.String()+"/menu?date="+date, nil))
+		if offset == 6 {
+			require.Equal(t, 400, w.Code)
+			continue
 		}
-		if err := validatePublishableGrid(cells); err != nil {
-			t.Fatalf("expected ok, got %v", err)
+		require.Equal(t, 200, w.Code, w.Body.String())
+		var body struct {
+			Items []models.MenuItemResponse
+			ServiceDate string
 		}
-	})
-
-	t.Run("lunch-only across days is ok (slot set is consistent)", func(t *testing.T) {
-		cells := []models.WeeklyMenuItem{
-			cell(mon, lunch, veg), cell(tue, lunch, veg), cell(wed, lunch, veg),
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+		require.Equal(t, date, body.ServiceDate)
+		require.Len(t, body.Items, 2)
+		for _, item := range body.Items {
+			require.NotEqual(t, "Pending", item.Name)
+			require.Equal(t, item.AvailableDates[0] == date, item.IsAvailable)
 		}
-		if err := validatePublishableGrid(cells); err != nil {
-			t.Fatalf("expected ok, got %v", err)
-		}
-	})
-
-	t.Run("single cell is ok", func(t *testing.T) {
-		if err := validatePublishableGrid([]models.WeeklyMenuItem{cell(sun, dinner, veg)}); err != nil {
-			t.Fatalf("expected ok, got %v", err)
-		}
-	})
-
-	t.Run("a hole is rejected and names the missing cell", func(t *testing.T) {
-		// Mon has lunch+dinner, but Tue only has lunch → Tue dinner is a hole.
-		cells := []models.WeeklyMenuItem{
-			cell(mon, lunch, veg), cell(mon, dinner, veg),
-			cell(tue, lunch, veg),
-		}
-		err := validatePublishableGrid(cells)
-		if err == nil {
-			t.Fatal("expected an error for the Tuesday dinner hole")
-		}
-		msg := strings.ToLower(err.Error())
-		if !strings.Contains(msg, "tue") || !strings.Contains(msg, "dinner") {
-			t.Errorf("error should name the missing Tuesday dinner cell, got: %v", err)
-		}
-	})
-
-	t.Run("variant doesn't create a hole (one variant per cell is enough)", func(t *testing.T) {
-		// Mon-lunch is veg, Tue-lunch is nonveg — still a complete lunch-only grid.
-		cells := []models.WeeklyMenuItem{cell(mon, lunch, veg), cell(tue, lunch, non)}
-		if err := validatePublishableGrid(cells); err != nil {
-			t.Fatalf("expected ok (variant is per-cell), got %v", err)
-		}
-	})
+	}
 }

@@ -19,6 +19,8 @@ import {
   useSetItemCapacity,
   useUpdateCapacitySettings,
 } from '../hooks/useCapacity';
+import { useQuery, useMutation } from '@tanstack/react-query';
+import { api } from '../lib/api';
 import { useVendorMenu } from '../hooks/useVendorMenu';
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -264,6 +266,8 @@ export default function CapacityScreen() {
           loading={updateSettings.isPending}
           onPress={saveSettings}
         />
+
+        <ServiceHours />
 
         {/* Per-dish daily caps */}
         <Text style={styles.sectionLabel}>Daily caps per dish</Text>
@@ -520,3 +524,66 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.DEFAULT,
   },
 });
+
+type Hours = Record<string, { open: string; close: string }>;
+const serviceDays = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+
+function ServiceHours() {
+  const { showAlert } = useAlert();
+  const { data, refetch } = useQuery({
+    queryKey: ['chef', 'profile', 'service-hours'],
+    queryFn: () => api.get<{ operatingHours: Hours }>('/chef/profile').then(r => r.data.operatingHours),
+  });
+  const [draft, setDraft] = useState<Hours>();
+  const hours = draft ?? data;
+  const save = useMutation({
+    mutationFn: (operatingHours: Hours) => api.put('/chef/profile', { operatingHours }),
+    onSuccess: async () => {
+      await refetch();
+      setDraft(undefined);
+      showAlert('Saved', 'Kitchen hours updated.');
+    },
+    onError: () => showAlert('Could not save hours', 'Please try again.'),
+  });
+  if (!hours) return null;
+  return (
+    <>
+      <Text style={styles.sectionLabel}>Kitchen hours</Text>
+      <View style={styles.card}>
+        <Text style={styles.caption}>Use local time. A dinner or lunch slot must start during opening hours.</Text>
+        {serviceDays.map(day => {
+          const row = hours[day];
+          return (
+            <View key={day}>
+              <View style={styles.rowBetween}>
+                <Text style={styles.cardTitle}>{day[0]?.toUpperCase()}{day.slice(1)}</Text>
+                <Switch accessibilityLabel={day} value={!!row} onValueChange={enabled => {
+                  const next = { ...hours };
+                  if (enabled) next[day] = { open: '', close: '' };
+                  else delete next[day];
+                  setDraft(next);
+                }} />
+              </View>
+              {row && <View style={styles.rowBetween}>
+                {(['open', 'close'] as const).map(key => (
+                  <TextInput key={key} accessibilityLabel={day + ' ' + key} style={styles.timeInput}
+                    value={row[key]} maxLength={5} placeholder="HH:MM" keyboardType="numbers-and-punctuation"
+                    onChangeText={text => setDraft({ ...hours, [day]: { ...row, [key]: text } })} />
+                ))}
+              </View>}
+            </View>
+          );
+        })}
+        {draft && <Button label="Save kitchen hours" variant="primary" size="lg" loading={save.isPending}
+          onPress={() => {
+            if (!Object.keys(draft).length || Object.values(draft).some(r =>
+              !HHMM.test(r.open) || !HHMM.test(r.close) || r.open >= r.close)) {
+              showAlert('Check hours', 'Open at least one day and enter each start and end time in 24-hour format.');
+              return;
+            }
+            save.mutate(draft);
+          }} />}
+      </View>
+    </>
+  );
+}
