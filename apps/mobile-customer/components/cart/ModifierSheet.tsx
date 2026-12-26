@@ -20,12 +20,13 @@ const CTA_RIPPLE = `${customerColors.canvas}40`;
 
 interface ModifierSheetProps {
   item: MenuItem;
+  currency: string;
   visible: boolean;
   onClose: () => void;
   onConfirm: (modifiers: SelectedModifier[], unitPrice: number, quantity: number) => void;
 }
 
-export function ModifierSheet({ item, visible, onClose, onConfirm }: ModifierSheetProps) {
+export function ModifierSheet({ item, currency, visible, onClose, onConfirm }: ModifierSheetProps) {
   const groups = item.modifierGroups ?? [];
   const [selected, setSelected] = useState<Record<string, string[]>>({});
   const [qty, setQty] = useState(1);
@@ -118,8 +119,8 @@ export function ModifierSheet({ item, visible, onClose, onConfirm }: ModifierShe
                       accessibilityState={{ selected: on, disabled }}
                       accessibilityLabel={
                         o.priceDelta !== 0
-                          ? `${o.name}, ${o.priceDelta > 0 ? '+' : ''}${formatMoney(o.priceDelta)}`
-                          : `${o.name}, free`
+                          ? `${o.name}, ${o.priceDelta > 0 ? '+' : ''}${formatMoney(o.priceDelta, currency)}`
+                          : `${o.name}, included`
                       }
                       android_ripple={disabled ? undefined : { color: OPTION_RIPPLE }}
                     >
@@ -141,10 +142,10 @@ export function ModifierSheet({ item, visible, onClose, onConfirm }: ModifierShe
                           <Text className="flex-1 text-sm text-charcoal">{o.name}</Text>
                           {o.priceDelta !== 0 ? (
                             <Text className="text-sm text-charcoal-soft" style={{ fontVariant: ['tabular-nums'] }}>
-                              {o.priceDelta > 0 ? '+' : ''}{formatMoney(o.priceDelta)}
+                              {o.priceDelta > 0 ? '+' : ''}{formatMoney(o.priceDelta, currency)}
                             </Text>
                           ) : (
-                            <Text className="text-xs text-charcoal-soft">Free</Text>
+                            <Text className="text-xs text-charcoal-soft">Included</Text>
                           )}
                         </View>
                       )}
@@ -214,7 +215,7 @@ export function ModifierSheet({ item, visible, onClose, onConfirm }: ModifierShe
                 }`}
               >
                 <Text className="text-canvas font-semibold text-base tabular-nums">
-                  Add {qty} · {formatMoney((unitPrice * qty))}
+                  Add {qty} · {formatMoney((unitPrice * qty), currency)}
                 </Text>
               </View>
             )}

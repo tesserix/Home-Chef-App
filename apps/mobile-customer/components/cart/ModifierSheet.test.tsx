@@ -7,7 +7,7 @@ jest.mock('react-native-css-interop/jsx-dev-runtime', () => require('react/jsx-d
 jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: 'SafeAreaView' }));
 jest.mock('react-native', () => ({
   Platform: { OS: 'ios' }, Modal: 'Modal', ScrollView: 'ScrollView', View: 'View', Text: 'Text',
-  Pressable: ({ children, ...rest }: any) => React.createElement('Pressable', rest, typeof children === 'function' ? children({ pressed: false }) : children),
+  Pressable: ({ children, ...rest }: any) => require('react').createElement('Pressable', rest, typeof children === 'function' ? children({ pressed: false }) : children),
 }));
 jest.mock('lucide-react-native', () => ({ Check: 'Check', Minus: 'Minus', Plus: 'Plus', X: 'X' }));
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
