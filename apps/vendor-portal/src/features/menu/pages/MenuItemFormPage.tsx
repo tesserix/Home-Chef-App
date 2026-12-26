@@ -1,3 +1,4 @@
+import { dishPrice } from '../dish-price';
 import { PhotoReview, Preview } from '../components/PhotoReview';
 import { comparison, fillBlanks, risk, validReview, type Comparison, type Review } from '../../../../../../packages/chef-assist/menu';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -59,10 +60,7 @@ const menuItemSchema = z.object({
     .string()
     .min(10, 'Description must be at least 10 characters')
     .max(500, 'Description must be under 500 characters'),
-  price: z
-    .number({ error: 'Price is required' })
-    .min(20, 'Minimum price is ₹20')
-    .max(9999.99, 'Price must be under ₹10,000'),
+  price: dishPrice(),
   categoryId: z.string().min(1, 'Category is required'),
   dietaryTags: z.array(z.string()).min(1, 'Select at least one dietary tag'),
   // Allergen disclosure is mandatory: chefs must either list allergens or
