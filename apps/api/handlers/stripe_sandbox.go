@@ -140,6 +140,13 @@ func (h *StripeConnectHandler) Sandbox(c *gin.Context) {
 // useVerifiedTestDestination binds only this in-memory test order. The practice
 // payment itself must never be copied to an order or used as proof of payment.
 func useVerifiedTestDestination(db *gorm.DB, order *models.Order) {
+	if order.StripeDirectAccount != "" {
+		if order.Mode == models.ChefModeTest && order.ChefID == order.Chef.ID &&
+			strings.EqualFold(order.Currency, services.CurrencyForCountry(order.Chef.PayoutCountry)) {
+			useDirectPractice(db, &order.Chef)
+		}
+		return
+	}
 	if order.Mode != models.ChefModeTest || !order.Chef.IsTestMode() ||
 		order.ChefID != order.Chef.ID || order.Chef.StripeAccountID != "" ||
 		order.Currency != "AUD" || order.Chef.PayoutCountry != "AU" ||
@@ -153,4 +160,20 @@ func useVerifiedTestDestination(db *gorm.DB, order *models.Order) {
 	}
 	order.Chef.StripeAccountID = row.AccountID
 	order.Chef.StripeChargesEnabled = true
+}
+
+// A verified practice receipt can supply an account, never payment for a meal.
+func useDirectPractice(db *gorm.DB, chef *models.ChefProfile) {
+	if chef.Mode != models.ChefModeTest || chef.StripeAccountID != "" ||
+		(chef.PayoutCountry != "AU" && chef.PayoutCountry != "NZ") {
+		return
+	}
+	var receipt models.StripeDirectSandbox
+	if err := db.Where("chef_id = ? AND country = ? AND paid_at IS NOT NULL AND intent_id <> ''",
+		chef.ID, chef.PayoutCountry).Take(&receipt).Error; err != nil || !services.ValidStripeAccount(receipt.AccountID) {
+		return
+	}
+	chef.StripeAccountID = receipt.AccountID
+	chef.StripeChargesEnabled = true
+	chef.StripePayoutsEnabled = true
 }

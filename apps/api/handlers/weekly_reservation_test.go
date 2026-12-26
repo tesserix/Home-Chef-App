@@ -43,6 +43,7 @@ func regionalWeeklyOrder(t *testing.T, testPayment bool, direct string) {
 	if direct != "" {
 		country = direct
 		t.Setenv("STRIPE_"+direct+"_TEST_DIRECT_CHARGES", "true")
+		t.Setenv("STRIPE_"+direct+"_TEST_CONNECT_WEBHOOK_SECRET", "whsec_direct")
 	}
 	db := regionalDriverDB(t)
 	user := regionalDriverUser(t, db)
@@ -89,8 +90,15 @@ func regionalWeeklyOrder(t *testing.T, testPayment bool, direct string) {
 		require.NoError(t, db.Exec("UPDATE chef_profiles SET mode='test',payment_provider='stripe',stripe_account_id='',stripe_charges_enabled=false WHERE id=?", chef).Error)
 		now := time.Now()
 		practice := models.StripeSandbox{ChefID: chef, Country: "AU", AccountID: "acct_fixture", IntentID: "pi_practice", PaidAt: &now}
-		require.NoError(t, db.Create(&practice).Error)
-		t.Cleanup(func() { db.Delete(&practice) })
+		if direct != "" {
+			practice.Country = country
+			receipt := models.StripeDirectSandbox(practice)
+			require.NoError(t, db.Create(&receipt).Error)
+			t.Cleanup(func() { db.Delete(&receipt) })
+		} else {
+			require.NoError(t, db.Create(&practice).Error)
+			t.Cleanup(func() { db.Delete(&practice) })
+		}
 		require.NoError(t, db.Exec("UPDATE menu_items SET mode='test' WHERE chef_id=?", chef).Error)
 	}
 	require.NoError(t, db.Exec("UPDATE chef_profiles SET offers_pickup=true, accepting_orders=false, stripe_payouts_enabled=true, payout_country=? WHERE id=?", country, chef).Error)

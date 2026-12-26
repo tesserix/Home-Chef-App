@@ -392,7 +392,8 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 	}
 
 	if direct {
-		if !services.ValidStripeAccount(chef.StripeAccountID) || !chef.StripeChargesEnabled || !chef.StripePayoutsEnabled {
+		useDirectPractice(database.DB.WithContext(c.Request.Context()), &chef)
+		if !services.DirectWebhookConfigured(chef.PayoutCountry, chef.Mode) || !services.ValidStripeAccount(chef.StripeAccountID) || !chef.StripeChargesEnabled || !chef.StripePayoutsEnabled {
 			c.JSON(http.StatusConflict, gin.H{"error": "This kitchen is still setting up card payments"})
 			return
 		}

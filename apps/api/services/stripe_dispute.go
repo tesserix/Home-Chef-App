@@ -31,7 +31,7 @@ func ApplyStripeDispute(db *gorm.DB, d StripeDispute) error {
 		return fmt.Errorf("dispute without id")
 	}
 	var order models.Order
-	if err := db.Select("id", "payout_hold_status").
+	if err := db.Select("id", "payout_hold_status", "stripe_direct_account").
 		Where("stripe_payment_intent_id = ? AND stripe_payment_intent_id <> ''", d.PaymentIntent).
 		Limit(1).Find(&order).Error; err != nil {
 		return err
@@ -58,6 +58,10 @@ func ApplyStripeDispute(db *gorm.DB, d StripeDispute) error {
 			return nil // a late event must not reopen a closed dispute
 		}
 		updates := map[string]any{"status": d.Status}
+		if order.StripeDirectAccount != "" {
+			// Stripe handles the merchant balance. There is no platform transfer to reverse.
+			return tx.Model(&row).Updates(updates).Error
+		}
 		switch {
 		case !closed && (order.PayoutHoldStatus == models.PayoutHoldReleaseEligible || order.PayoutHoldStatus == models.PayoutHoldAwaitingConfirmation):
 			updates["held_from"] = order.PayoutHoldStatus

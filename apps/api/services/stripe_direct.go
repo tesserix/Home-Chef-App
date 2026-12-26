@@ -50,6 +50,10 @@ func (a *StripeConnectAccountResponse) DirectReady(account, country string) bool
 		a.Controller.Dashboard.Type == "full" && a.Controller.Fees.Payer == "account" && a.Controller.Losses.Payments == "stripe"
 }
 
+func DirectWebhookConfigured(country, mode string) bool {
+	return strings.HasPrefix(os.Getenv("STRIPE_"+country+"_"+strings.ToUpper(mode)+"_CONNECT_WEBHOOK_SECRET"), "whsec_")
+}
+
 // Connect destinations have a different endpoint secret from platform events.
 func VerifyConnectSignature(mode, market string, body []byte, signature string) bool {
 	if (market != "AU" && market != "NZ") || (mode != models.ChefModeLive && mode != models.ChefModeTest) {

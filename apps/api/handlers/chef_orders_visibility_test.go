@@ -47,7 +47,7 @@ func setupChefVisDB(t *testing.T) *gorm.DB {
 		accepting_orders INTEGER DEFAULT 1, paused_until DATETIME,
 		created_at DATETIME, updated_at DATETIME
 	)`).Error)
-	require.NoError(t, db.Exec(`CREATE TABLE orders (timezone text DEFAULT '', mode text DEFAULT 'live', test_session_id text, cloned_from_id text, delivery_address_line1_enc text DEFAULT '', delivery_address_line2_enc text DEFAULT '',
+	require.NoError(t, db.Exec(`CREATE TABLE orders (stripe_direct_account text DEFAULT '', timezone text DEFAULT '', mode text DEFAULT 'live', test_session_id text, cloned_from_id text, delivery_address_line1_enc text DEFAULT '', delivery_address_line2_enc text DEFAULT '',
 		id TEXT PRIMARY KEY, order_number TEXT, customer_id TEXT, chef_id TEXT,
 		status TEXT DEFAULT 'pending', payment_status TEXT DEFAULT 'pending',
 		payment_method TEXT DEFAULT '', fulfillment_type TEXT DEFAULT '',
