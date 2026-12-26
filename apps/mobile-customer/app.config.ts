@@ -18,5 +18,14 @@ const { withPreviewRuntime } = require('../../scripts/expo-preview-runtime.cjs')
 // so restriction is what secures it, not secrecy.
 export default ({ config }: ConfigContext): ExpoConfig =>
   withPreviewRuntime(
-    withFirebaseFiles(withMapsKey(config, process.env.GOOGLE_MAPS_API_KEY)),
+    withFirebaseFiles(withMapsKey({
+      ...config,
+      plugins: [
+        ...(config.plugins ?? []),
+        ['@stripe/stripe-react-native', {
+          enableGooglePay: true,
+          merchantIdentifier: process.env.EXPO_PUBLIC_STRIPE_MERCHANT_ID || undefined,
+        }],
+      ],
+    }, process.env.GOOGLE_MAPS_API_KEY)),
   ) as ExpoConfig;

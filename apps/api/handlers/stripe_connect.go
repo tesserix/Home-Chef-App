@@ -80,6 +80,7 @@ func (h *StripeConnectHandler) CreateStripeConnectAccount(c *gin.Context) {
 	if accountID == "" {
 		acct, err := st.CreateConnectAccount(&services.StripeConnectAccountRequest{
 			Type:           "express",
+			RequestPayTo:   country == "AU",
 			IdempotencyKey: "fe3dr-chef-" + chef.ID.String() + "-" + models.NormalizeMode(chef.Mode) + "-" + country,
 			Country:        country,
 			Email:          chef.User.Email,
@@ -185,6 +186,7 @@ func (h *StripeConnectHandler) GetStripeConnectStatus(c *gin.Context) {
 		"connected":        true,
 		"accountId":        acct.ID,
 		"chargesEnabled":   acct.Charges,
+		"payToCapability":  acct.Capabilities.PayTo,
 		"payoutsEnabled":   acct.Payouts,
 		"detailsSubmitted": acct.Details,
 		"country":          acct.Country,

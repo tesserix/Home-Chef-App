@@ -1376,6 +1376,13 @@ export default function CheckoutPage() {
                 <Shield className="h-5 w-5 text-herb" aria-hidden="true" />
                 Payment
               </h2>
+              {orderCurrency === "AUD" ? (
+                <div className="mt-4 space-y-2 rounded-lg border border-mist bg-paper p-4 text-sm">
+                  <p className="font-medium text-ink">Secure checkout with Stripe</p>
+                  <p>Choose from the methods available for this order. Wallets and PayTo appear when supported.</p>
+                  <Link to="/refund" className="text-herb underline">Refund policy</Link>
+                </div>
+              ) : <>
               {/* The aggregator's own glyph was hotlinked here — the wrong
                   processor's logo, fetched from that processor, on a screen
                   Cashfree charges (#933, #1086). The disclosure below names the
@@ -1438,6 +1445,7 @@ export default function CheckoutPage() {
                   </div>
                 </div>
               </div>
+              </>}
             </section>
 
             {/* Tip */}

@@ -85,7 +85,10 @@ export async function launchGateway(
     }
     const { initStripe, initPaymentSheet, presentPaymentSheet, handleURLCallback } =
       require('@stripe/stripe-react-native') as typeof import('@stripe/stripe-react-native');
+    const merchantIdentifier = process.env.EXPO_PUBLIC_STRIPE_MERCHANT_ID;
+    const australian = data.currency === 'AUD';
     await initStripe({
+      ...(australian && merchantIdentifier ? { merchantIdentifier } : {}),
       publishableKey: data.publishableKey,
       urlScheme: 'homechef-customer',
     });
@@ -95,6 +98,10 @@ export async function launchGateway(
     try {
       const { error: setupError } = await initPaymentSheet({
         merchantDisplayName: 'Fe3dr',
+        ...(australian ? {
+          googlePay: { merchantCountryCode: 'AU', testEnv: data.publishableKey.startsWith('pk_test_') },
+          ...(merchantIdentifier ? { applePay: { merchantCountryCode: 'AU' } } : {}),
+        } : {}),
         paymentIntentClientSecret: data.clientSecret,
         returnURL: `homechef-customer://payment/result?order_id=${encodeURIComponent(orderId)}`,
         allowsDelayedPaymentMethods: data.currency === 'AUD' && data.payToAvailable === true,

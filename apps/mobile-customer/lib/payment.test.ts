@@ -91,6 +91,17 @@ describe('Stripe checkout', () => {
     expect(initPaymentSheet).toHaveBeenLastCalledWith(expect.objectContaining({ allowsDelayedPaymentMethods: false }));
   });
 
+  it('keeps Australian wallets in the same environment as the payment', async () => {
+    await launchGateway('order-au', payment);
+    expect(initPaymentSheet).toHaveBeenLastCalledWith(expect.objectContaining({
+      googlePay: { merchantCountryCode: 'AU', testEnv: true },
+    }));
+    await launchGateway('order-au', { ...payment, publishableKey: 'pk_live_fixture' });
+    expect(initPaymentSheet).toHaveBeenLastCalledWith(expect.objectContaining({
+      googlePay: { merchantCountryCode: 'AU', testEnv: false },
+    }));
+  });
+
   it('opens PaymentSheet then verifies through the existing order API', async () => {
     await launchGateway('order-au', payment);
     expect(initStripe).toHaveBeenCalledWith(

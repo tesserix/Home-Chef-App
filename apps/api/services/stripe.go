@@ -158,6 +158,7 @@ func InitStripe() {
 // Uses "express" accounts by default — Stripe hosts the onboarding flow
 // (KYC, bank details) so we don't have to build country-specific forms.
 type StripeConnectAccountRequest struct {
+	RequestPayTo   bool
 	IdempotencyKey string
 	Type           string // express, standard, custom
 	Country        string // ISO-3166 alpha-2 (e.g. "US", "GB")
@@ -166,6 +167,9 @@ type StripeConnectAccountRequest struct {
 }
 
 type StripeConnectAccountResponse struct {
+	Capabilities struct {
+		PayTo string `json:"payto_payments"`
+	} `json:"capabilities"`
 	ID      string `json:"id"`
 	Object  string `json:"object"`
 	Country string `json:"country"`
@@ -200,6 +204,9 @@ func (c *StripeClient) CreateConnectAccount(req *StripeConnectAccountRequest) (*
 	form.Set("business_type", businessType)
 	form.Set("capabilities[transfers][requested]", "true")
 	form.Set("capabilities[card_payments][requested]", "true")
+	if req.RequestPayTo && req.Country == "AU" {
+		form.Set("capabilities[payto_payments][requested]", "true")
+	}
 
 	resp, err := c.doFormRequestContext(context.Background(), "POST", "/accounts", form, req.IdempotencyKey)
 	if err != nil {
@@ -347,12 +354,20 @@ func (c *StripeClient) FetchPaymentIntent(ctx context.Context, id string) (*Stri
 		StripePaymentIntent
 		MethodDetails struct {
 			Type string `json:"type"`
+			Card struct {
+				Wallet struct {
+					Type string `json:"type"`
+				} `json:"wallet"`
+			} `json:"card"`
 		} `json:"payment_method"`
 	}
 	if err := json.Unmarshal(resp, &result); err != nil {
 		return nil, fmt.Errorf("failed to parse payment intent: %w", err)
 	}
 	result.Method = result.MethodDetails.Type
+	if wallet := result.MethodDetails.Card.Wallet.Type; result.Method == "card" && wallet != "" {
+		result.Method = wallet
+	}
 	return &result.StripePaymentIntent, nil
 }
 

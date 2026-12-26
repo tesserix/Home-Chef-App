@@ -1190,10 +1190,10 @@ func (h *PaymentHandler) handleStripePaymentSucceeded(ctx context.Context, obj j
 		return err
 	}
 	// The webhook includes eligible methods, not the method actually charged.
-	if pi.OffersPayTo() {
-		st := h.stripePayments(order.Mode, "AU")
+	if len(pi.PaymentMethodTypes) > 0 {
+		st := h.stripePayments(order.Mode, services.StripeMarketForCurrency(order.Currency))
 		if st == nil {
-			return errors.New("missing AU Stripe gateway")
+			return errors.New("missing Stripe gateway")
 		}
 		current, err := st.FetchPaymentIntent(ctx, pi.ID)
 		if err != nil || current == nil || current.Method == "" {
