@@ -94,3 +94,9 @@ describe('orderSteps', () => {
     });
   });
 });
+
+it('honours kitchen preparation time and explicit windows', () => {
+  expect(getEtaLine('pickup', '60 min')).toContain('60 min');
+  expect(getEtaLine('delivery', '60 min', 'Mon 20:00–21:00')).toContain('Mon 20:00–21:00');
+  expect(getEtaLine('delivery')).not.toMatch(/\d/);
+});
