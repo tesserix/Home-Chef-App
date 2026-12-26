@@ -25,9 +25,10 @@ const HEART_RIPPLE = `${customerColors.canvas}59`;
 
 interface ChefCardProps {
   chef: Chef;
+  compact?: boolean;
 }
 
-export function ChefCard({ chef }: ChefCardProps) {
+export function ChefCard({ chef, compact = false }: ChefCardProps) {
   const reduceMotion = useReducedMotion();
 
   // Derive favorited state from the favorites list by chefId.
@@ -115,12 +116,12 @@ export function ChefCard({ chef }: ChefCardProps) {
             <View
               style={[
                 styles.card,
+                compact && styles.row,
                 pressed && Platform.OS === 'ios' && styles.cardPressed,
                 unorderable && styles.cardUnorderable,
               ]}
             >
-              {/* --- Photo area: 4:3, full-width --- */}
-              <View style={styles.photoContainer}>
+              <View style={[styles.photoContainer, compact && styles.thumbnail]}>
                 {hasImage ? (
                   <Image
                     source={{ uri: chef.imageUrl }}
@@ -175,11 +176,10 @@ export function ChefCard({ chef }: ChefCardProps) {
                 </View>
               </View>
 
-              {/* --- Info block: on white below the photo --- */}
-              <View style={styles.info}>
+              <View style={[styles.info, compact && styles.details]}>
                 {/* Chef name + inline rating on the same line */}
                 <View style={styles.nameRatingRow}>
-                  <Text style={styles.chefName} numberOfLines={1}>
+                  <Text style={styles.chefName} numberOfLines={compact ? 2 : 1}>
                     {chef.name}
                   </Text>
                   {/* Sandbox kitchen. Only accounts on the test-mode allowlist
@@ -211,17 +211,15 @@ export function ChefCard({ chef }: ChefCardProps) {
                   )}
                 </View>
 
-                {/* Cuisine + the numbers a customer actually chooses on, in one
-                    line. Splitting these across four stacked rows was fine in a
-                    two-up grid; at full width it reads as clutter. */}
-                <Text style={styles.cuisine} numberOfLines={1}>
+                {compact && chef.cuisine ? (
+                  <Text style={styles.cuisine} numberOfLines={1}>{chef.cuisine}</Text>
+                ) : null}
+                <Text style={styles.cuisine} numberOfLines={compact ? 2 : 1}>
                   {[
-                    chef.cuisine,
+                    !compact && chef.cuisine,
                     chef.deliveryTime,
                     deliveryFeeLabel(chef.deliveryFee, chef.deliveryFeeFlat, chef.offersDelivery, chef.currency),
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
+                  ].filter(Boolean).join(' · ')}
                 </Text>
 
                 {/* Hygiene / food-safety badge (#35): verified, non-expired FSSAI.
@@ -279,7 +277,7 @@ export function ChefCard({ chef }: ChefCardProps) {
                   <Text style={styles.meta} numberOfLines={1}>
                     {[
                       statusWord,
-                      chef.minimumOrder != null
+                      chef.minimumOrder != null && chef.minimumOrder > 0
                         ? `Min ${formatMoney(chef.minimumOrder, chef.currency)}`
                         : undefined,
                     ]
@@ -339,7 +337,9 @@ const styles = StyleSheet.create({
     opacity: 0.55,
   },
 
-  // --- Photo --- 4:3 aspect ratio
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  thumbnail: { width: '30%', maxWidth: 112, aspectRatio: 1, borderRadius: 14 },
+  details: { flex: 1, paddingTop: 0, paddingBottom: 0 },
   photoContainer: {
     width: '100%',
     aspectRatio: 16 / 9,

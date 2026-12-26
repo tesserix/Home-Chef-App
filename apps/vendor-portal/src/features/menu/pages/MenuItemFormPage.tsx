@@ -1001,6 +1001,7 @@ export default function MenuItemFormPage() {
 
         {/* Add-ons & combos (#52) */}
         <ModifierComboEditor
+          basePrice={Number(formValues.price)}
           groups={modifierGroups}
           setGroups={(g) => {
             setModifierGroups(g);

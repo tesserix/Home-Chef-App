@@ -215,6 +215,10 @@ export default function OrderDetailPage() {
         navigate(`/chefs/${res.chefId}`);
         return;
       }
+      if (cart.items[0]?.serviceDate) {
+        toast.error('Check out or clear your scheduled order before reordering.');
+        return;
+      }
       // Cross-chef: clear first so addItem won't reject with DIFFERENT_CHEF.
       if (cart.chefId && cart.chefId !== res.chefId) {
         cart.clearCart();

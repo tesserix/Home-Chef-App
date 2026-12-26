@@ -6,10 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/shared/services/api-client';
 import CheckoutPage from './CheckoutPage';
 
-const fixture = vi.hoisted(() => ({ country: 'AU', currency: 'AUD', postcode: '3000', savedCountry: '' }));
+const fixture = vi.hoisted(() => ({ country: 'AU', currency: 'AUD', postcode: '3000', savedCountry: '', serviceDate: '' }));
 vi.mock('@/app/store/cart-store', () => ({ useCartStore: () => ({
   chefId: 'chef-1', chef: { businessName: 'Test Kitchen', currency: fixture.currency },
-  items: [{ id: 'item-1', menuItemId: 'menu-1', name: 'Lunch', quantity: 1, price: 25 }],
+  items: [{ id: 'item-1', serviceDate: fixture.serviceDate, menuItemId: 'menu-1', name: 'Lunch', quantity: 1, price: 25 }],
   getSubtotal: () => 25,
 }) }));
 vi.mock('@/shared/utils/format-price', () => ({ useFormatPrice: () => (n: number) => String(n) }));
@@ -28,13 +28,21 @@ afterEach(cleanup);
 beforeEach(() => {
   vi.restoreAllMocks();
   fixture.savedCountry = "";
+  fixture.serviceDate = "";
   vi.spyOn(apiClient, 'get').mockImplementation(async (path) => {
     if (path === '/addresses') return fixture.savedCountry ? [{
       id: 'saved-1', label: 'Home', line1: '10 Test Street', city: 'Test City',
       state: 'Test State', postalCode: '1010', country: fixture.savedCountry,
       latitude: -36.8, longitude: 174.7, isDefault: true,
     }] : [];
-    if (path.includes('delivery-slots')) return { slotsEnabled: false, slots: [] };
+    if (path.includes('delivery-slots')) return {
+      slotsEnabled: !!fixture.serviceDate,
+      slots: fixture.serviceDate ? [
+        { date: fixture.serviceDate, slot: 'dinner', label: 'Dinner', window: '18:00–20:00', available: true },
+        { date: '2027-01-11', slot: 'lunch', label: 'Lunch', window: '12:00–14:00', available: true },
+        { date: fixture.serviceDate, slot: 'lunch', label: 'Lunch', window: '11:00–13:00', available: false },
+      ] : [],
+    };
     if (path.includes('fulfillment-times')) return { times: [] };
     return {};
   });
@@ -88,4 +96,13 @@ describe('checkout prevents cross-market delivery', () => {
       expect(vi.mocked(apiClient.post).mock.calls.filter(([path]) => path === '/addresses')).toHaveLength(0);
     }
   );
+});
+
+it('only offers open windows for the cart date', async () => {
+  fixture.serviceDate = '2027-01-10';
+  renderCheckout();
+  expect(await screen.findByText('18:00–20:00')).toBeTruthy();
+  expect(screen.queryByText('12:00–14:00')).toBeNull();
+  expect(screen.queryByText('11:00–13:00')).toBeNull();
+  expect(screen.queryByRole('radio', { name: /as soon as possible/i })).toBeNull();
 });

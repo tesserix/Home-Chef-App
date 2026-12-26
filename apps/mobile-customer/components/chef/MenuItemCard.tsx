@@ -58,6 +58,8 @@ export function MenuItemCard({
 
   // Add-ons (#232): items with modifier groups open a picker before adding.
   const hasModifiers = (item.modifierGroups?.length ?? 0) > 0;
+  const addLabel = item.modifierGroups?.some(g => /^size$/i.test(g.name.trim()))
+    ? "Choose size" : hasModifiers ? "Options" : "Add";
   const [sheetOpen, setSheetOpen] = useState(false);
 
   // Bakery (#1065): a configurable bake is priced only once it's configured, so
@@ -236,7 +238,7 @@ export function MenuItemCard({
         item.remainingToday > 0 &&
         !item.soldOut ? (
           <Text style={styles.remainingCaption}>
-            {item.remainingToday} left today
+            {item.remainingToday} left
           </Text>
         ) : null}
 
@@ -253,7 +255,7 @@ export function MenuItemCard({
             <View style={styles.addWrapper}>
               <Pressable
                 onPress={handleAdd}
-                accessibilityLabel={`Add ${item.name} to cart`}
+                accessibilityLabel={hasModifiers ? `${addLabel} for ${item.name}` : `Add ${item.name} to cart`}
                 accessibilityRole="button"
                 android_ripple={{ color: ADD_BTN_RIPPLE, borderless: false }}
               >
@@ -272,7 +274,7 @@ export function MenuItemCard({
                       color={customerColors.canvas}
                       strokeWidth={2.5}
                     />
-                    <Text style={styles.addLabel}>Add</Text>
+                    <Text style={styles.addLabel}>{addLabel}</Text>
                   </View>
                 )}
               </Pressable>

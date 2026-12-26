@@ -12,6 +12,7 @@ import { SimpleDialog } from '@/shared/components/ui/Dialog';
 import type { ModifierGroupInput, ComboItemInput } from '@/shared/types';
 
 interface Props {
+  basePrice: number;
   groups: ModifierGroupInput[];
   setGroups: (g: ModifierGroupInput[]) => void;
   isCombo: boolean;
@@ -54,7 +55,7 @@ function Toggle({
   );
 }
 
-export function ModifierComboEditor({
+export function ModifierComboEditor({ basePrice,
   groups,
   setGroups,
   isCombo,
@@ -109,9 +110,9 @@ export function ModifierComboEditor({
       {/* ADD-ONS */}
       <motion.div variants={fadeInUp}>
         <Card>
-          <h2 className="text-lg font-semibold text-foreground">Add-ons</h2>
+          <h2 className="text-lg font-semibold text-foreground">Sizes &amp; add-ons</h2>
           <p className="mb-4 mt-1 text-sm text-muted-foreground">
-            Offer choices like “Spice level” (single) or “Extras” (multiple). Customers pick these at checkout.
+            For sizes, name the group “Size” and turn on Required and Single choice. Enter the extra cost for each option. Use 0 for the base size.
           </p>
 
           <div className="space-y-3">
@@ -156,6 +157,13 @@ export function ModifierComboEditor({
                   </div>
 
                   <div className="mt-3 space-y-2">
+                    {single && basePrice > 0 && (
+                      <p className="text-sm text-muted-foreground">
+                        {g.options.filter(o => o.name.trim()).map(o =>
+                          `${o.name} ${(basePrice + o.priceDelta).toFixed(2)}`
+                        ).join(' · ')}
+                      </p>
+                    )}
                     {g.options.map((o, oi) => (
                       <div key={oi} className="flex items-center gap-2">
                         <input
@@ -165,11 +173,12 @@ export function ModifierComboEditor({
                           onChange={(e) => patchOption(gi, oi, { name: e.target.value })}
                         />
                         <div className="flex h-10 w-24 shrink-0 items-center rounded-lg border border-input bg-background px-2">
-                          <span className="text-sm text-muted-foreground">₹</span>
+                          <span className="text-sm text-muted-foreground">+</span>
                           <input
                             className="w-full bg-transparent px-1 text-center text-sm font-medium focus:outline-none"
                             placeholder="0"
                             inputMode="decimal"
+                            aria-label={`Extra cost for ${o.name || "option"}`}
                             value={o.priceDelta ? String(o.priceDelta) : ''}
                             onChange={(e) => patchOption(gi, oi, { priceDelta: num(e.target.value) })}
                           />

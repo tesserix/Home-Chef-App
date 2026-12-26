@@ -165,6 +165,11 @@ export default function CartPage() {
                   <p className="text-sm text-ink-muted">Order from</p>
                   <h3 className="font-semibold text-ink truncate">
                     {cart.chef.businessName}
+                    {cart.items[0]?.serviceDate && (
+                      <span className="block text-sm font-normal text-ink-soft">
+                        {new Date(cart.items[0].serviceDate + 'T12:00:00').toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'short' })}
+                      </span>
+                    )}
                   </h3>
                 </div>
                 <ChevronRight

@@ -1,3 +1,4 @@
+import type { DeliverySlotsResponse } from "./delivery-slots";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, Link } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -66,22 +67,6 @@ const TIP_PRESETS = [0, 20, 30, 50];
 // A ceiling on the custom field: a fat-fingered 99999 tip is a support ticket,
 // not a generous customer.
 const MAX_TIP = 5000;
-
-// Scheduled delivery slots (#51) — mirrors the API GET /chefs/:id/delivery-slots
-// response (services.SlotAvailability).
-interface DeliverySlot {
-  date: string; // "YYYY-MM-DD" IST
-  slot: "lunch" | "dinner";
-  label: string;
-  window: string; // "12:00–14:00"
-  remaining: number | null; // null = unlimited
-  available: boolean;
-  scheduledFor: string; // the slot's instant, used to gate bakery lead time
-}
-interface DeliverySlotsResponse {
-  slotsEnabled: boolean;
-  slots: DeliverySlot[];
-}
 
 // Dietary conflict check (#41) — mirrors POST /dietary/check.
 interface DietaryWarning {
@@ -183,11 +168,14 @@ export default function CheckoutPage() {
     enabled: Boolean(cart.chefId),
     staleTime: 60_000,
   });
-  const availableSlots = (slotsData?.slots ?? []).filter((s) => s.available);
+  const serviceDate = cart.items[0]?.serviceDate;
+  const availableSlots = (slotsData?.slots ?? []).filter(
+    (s) => s.available && (!serviceDate || s.date === serviceDate),
+  );
   // Windowed (restaurant-style) chefs keep the #51 slot picker; everyone else —
   // the home-tiffin default — gets the suggested-time handshake (#709) below.
   const useSlotPicker =
-    Boolean(slotsData?.slotsEnabled) && availableSlots.length > 0;
+    !!serviceDate || (Boolean(slotsData?.slotsEnabled) && availableSlots.length > 0);
 
   // Home-tiffin suggested time (#709): the customer PROPOSES a preferred time and
   // the chef confirms or counters at accept. null = "as soon as ready", which
@@ -223,6 +211,7 @@ export default function CheckoutPage() {
     : requestedTime
       ? new Date(requestedTime.at)
       : null;
+  const missingWindow = !!serviceDate && !chosenFulfillmentAt;
   const bakeryTimeTooSoon =
     bakeryEarliest !== null &&
     (chosenFulfillmentAt === null ||
@@ -452,6 +441,10 @@ export default function CheckoutPage() {
   };
 
   const handlePlaceOrder = async () => {
+    if (missingWindow) {
+      toast.error("Choose an available time for your menu date.");
+      return;
+    }
     if (!cart.chefId) {
       toast.error("Your cart is empty");
       return;
@@ -1216,11 +1209,15 @@ export default function CheckoutPage() {
 
               {useSlotPicker ? (
                 <div className="mt-4 space-y-3">
-                  {/* ASAP (default) — not offered when a bake needs notice. */}
-                  <label
-                    className={`${
-                      bakeryEarliest !== null ? "hidden" : "flex"
-                    } cursor-pointer items-center gap-3 rounded-lg border p-4 ${
+                  {serviceDate && (
+                    <p role="status" className="text-sm font-medium">
+                      {slotDayLabel(serviceDate)} · {availableSlots.length
+                        ? "Choose a time"
+                        : "No times available. Return to the menu to choose another day."}
+                    </p>
+                  )}
+                  {!serviceDate && !bakeryEarliest && <label
+                    className={`flex cursor-pointer items-center gap-3 rounded-lg border p-4 ${
                       selectedSlot === null
                         ? "border-herb bg-herb-tint"
                         : "border-mist hover:bg-paper"
@@ -1243,7 +1240,7 @@ export default function CheckoutPage() {
                           : "Estimated 30-45 minutes after the chef accepts your order. Actual time depends on chef preparation and the route."}
                       </p>
                     </div>
-                  </label>
+                  </label>}
 
                   {/* Scheduled slots (#51) */}
                   {availableSlots.map((s) => {
@@ -1743,6 +1740,7 @@ export default function CheckoutPage() {
                 isLoading={isProcessing}
                 onClick={handlePlaceOrder}
                 disabled={
+                  missingWindow ||
                   isProcessing ||
                   // Pickup needs no address — requiring one would make the CTA
                   // permanently dead for a customer who has never saved one.

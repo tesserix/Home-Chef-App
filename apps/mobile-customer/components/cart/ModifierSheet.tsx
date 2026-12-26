@@ -73,8 +73,10 @@ export function ModifierSheet({ item, currency, visible, onClose, onConfirm }: M
   }
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <SafeAreaView className="flex-1 bg-canvas" edges={['top', 'left', 'right']}>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.35)' }}>
+      <Pressable accessible={false} style={{ flex: 1 }} onPress={onClose} />
+      <SafeAreaView className="bg-canvas rounded-t-3xl" style={{ maxHeight: '90%' }} edges={['bottom', 'left', 'right']}>
         <View className="flex-row items-center justify-between px-4 pt-3 pb-2">
           <Text className="text-lg font-bold text-charcoal font-display flex-1" numberOfLines={1}>
             {item.name}
@@ -94,7 +96,7 @@ export function ModifierSheet({ item, currency, visible, onClose, onConfirm }: M
           </Pressable>
         </View>
 
-        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
+        <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ padding: 16 }}>
           {groups.map((g) => {
             const single = g.maxSelect === 1;
             const picks = selected[g.id] ?? [];
@@ -225,6 +227,7 @@ export function ModifierSheet({ item, currency, visible, onClose, onConfirm }: M
           ) : null}
         </View>
       </SafeAreaView>
+      </View>
     </Modal>
   );
 }

@@ -4,6 +4,7 @@ import { capture } from '@/lib/posthog';
 import type { MenuItem, Chef, SelectedModifier, BakeryLineInput } from '@/shared/types';
 
 export interface CartItem {
+  serviceDate?: string;
   id: string;
   menuItemId: string;
   name: string;
@@ -70,7 +71,7 @@ interface CartState {
 
 interface CartActions {
   addItem: (
-    item: MenuItem,
+    item: MenuItem & { serviceDate?: string },
     quantity: number,
     notes?: string,
     modifiers?: SelectedModifier[],
@@ -111,6 +112,10 @@ export const useCartStore = create<CartStore>()(
           throw new Error('DIFFERENT_CHEF');
         }
 
+        if (items.length && items[0]?.serviceDate !== item.serviceDate) {
+          throw new Error('DIFFERENT_DATE');
+        }
+
         capture('cart_item_added', { chef_id: item.chefId, quantity });
 
         // Merge by line key so the same dish with different add-ons is a
@@ -140,6 +145,7 @@ export const useCartStore = create<CartStore>()(
           const newItem: CartItem = {
             id: `cart-${Date.now()}-${Math.round(item.price)}`,
             menuItemId: item.id,
+            serviceDate: item.serviceDate,
             name: item.name,
             description: item.description || '',
             price: unitPrice,
