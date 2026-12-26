@@ -152,7 +152,7 @@ func refundUnacceptedOrders(ctx context.Context, db *gorm.DB, now time.Time) int
 
 			// Release the reserved capacity + slot — these dishes will not be made,
 			// and holding them means the chef cannot sell that cover to anyone else.
-			capDay := CapacityDay(order.CreatedAt, OrderLocation(&order))
+			capDay := ReservedDay(&order)
 			for _, it := range order.Items {
 				if err := ReleaseCapacity(tx, it.MenuItemID, it.Quantity, capDay); err != nil {
 					return err

@@ -77,6 +77,8 @@ interface CartState {
   removeItem: (lineId: string) => void;
   updateQty: (lineId: string, quantity: number) => void;
   setInstructions: (lineId: string, instructions: string) => void;
+  markCheckout: (chefId: string, date: string, orderId: string) => void;
+  clearPaid: (chefId: string, orderId: string) => void;
   clearCart: (chefId?: string) => void;
   total: () => number;
   totalCount: () => number;
@@ -147,7 +149,8 @@ export const useCartStore = create<CartState>()(persist((set, get) => {
         state.locationKey === null || b.locationKey === state.locationKey || state.eligibleChefIds?.includes(b.chefId)).length;
       if (!baskets[chef.id] && localCount >= MAX_LOCAL_CARTS) return 'cart-limit';
       const items = baskets[chef.id]?.items ?? [];
-      const lineId = item.lineId || makeLineId(item.menuItemId, item.modifiers, item.bakery);
+      const key = item.lineId || makeLineId(item.menuItemId, item.modifiers, item.bakery);
+      const lineId = item.serviceDate ? item.serviceDate + '/' + key : key;
       const existing = items.some(i => i.lineId === lineId);
       const next = existing ? items.map(i => i.lineId === lineId ? { ...i, quantity: i.quantity + item.quantity } : i)
         : [...items, { ...item, lineId }];
@@ -160,6 +163,21 @@ export const useCartStore = create<CartState>()(persist((set, get) => {
     removeItem: id => updateItems(get().items.filter(i => i.lineId !== id)),
     updateQty: (id, quantity) => quantity <= 0 ? get().removeItem(id) : updateItems(get().items.map(i => i.lineId === id ? { ...i, quantity } : i)),
     setInstructions: (id, value) => updateItems(get().items.map(i => i.lineId === id ? { ...i, instructions: value.trim() || undefined } : i)),
+    markCheckout: (chefId, date, orderId) => {
+      const state = get();
+      const basket = state.baskets[chefId];
+      if (!basket) return;
+      const items = basket.items.map(i => (i.serviceDate ?? '') === date ? { ...i, checkoutOrderId: orderId } : i);
+      set({ baskets: { ...state.baskets, [chefId]: { ...basket, items } }, ...(state.chefId === chefId ? { items } : {}) });
+    },
+    clearPaid: (chefId, orderId) => {
+      const state = get();
+      const basket = state.baskets[chefId];
+      if (!basket || !orderId) return;
+      const items = basket.items.filter(i => i.checkoutOrderId !== orderId);
+      if (!items.length) return get().clearCart(chefId);
+      set({ baskets: { ...state.baskets, [chefId]: { ...basket, items } }, ...(state.chefId === chefId ? { items } : {}) });
+    },
     clearCart: (chefId = get().chefId ?? undefined) => {
       if (!chefId) return;
       const state = get();

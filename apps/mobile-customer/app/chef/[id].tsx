@@ -39,6 +39,7 @@ import { customerColors, customerTheme } from "@homechef/mobile-shared/theme";
 import { ChefAudienceBar } from "../../components/chef/ChefAudienceBar";
 import { useChefAudience } from "../../hooks/useChefAudience";
 import { useChefGuestActions } from "../../hooks/useChefGuestActions";
+import { useDeliverySlots } from "../../hooks/useDeliverySlots";
 import { useChef, useChefMenu } from "../../hooks/useChefs";
 import { useCustomerCoords } from "../../hooks/useCustomerCoords";
 import { useChefAvailabilityWS } from "../../hooks/useChefAvailabilityWS";
@@ -126,11 +127,17 @@ export default function ChefDetailScreen() {
   // The route param may be a slug (SEO/universal links, #58) or a UUID. GetChef
   // resolves both; the menu endpoint takes a UUID, so use the resolved chef.id
   // once it loads (falls back to the raw param for the initial render).
+  const { data: calendar } = useDeliverySlots(chefData?.data?.id);
+  const dates = Array.from(new Set((calendar?.slots ?? []).map(s => s.date)));
+  const [picked, setPicked] = useState("");
+  const serviceDate = dates.includes(picked) ? picked : dates[0];
+  const windows = calendar?.slots.filter(s => s.date === serviceDate) ?? [];
+  const canBook = windows.some(s => s.available);
   const {
     data: menuData,
     isLoading: menuLoading,
     isError: menuError,
-  } = useChefMenu(chefData?.data?.id ?? id ?? "");
+  } = useChefMenu(chefData?.data?.id ?? id ?? "", serviceDate);
   // Live open/close, so the badge and the reserve note never go stale under the
   // customer while they read the menu (#970). Keyed on the resolved UUID.
   useChefAvailabilityWS(chefData?.data?.id);
@@ -183,7 +190,16 @@ export default function ChefDetailScreen() {
     chef?.offersDelivery,
     chef?.currency,
   );
-  const menuItems = menuData?.data ?? [];
+  const menuItems = (menuData?.data ?? []).map(item => {
+    if (!serviceDate) return item;
+    const schedule = item.availableDates?.length
+      ? item.availableDates.join(", ")
+      : item.availableDays?.map(d => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d]).join(", ");
+    const unavailableReason = !item.isAvailable
+      ? "Offered " + (schedule || "on other dates")
+      : !canBook ? "Orders closed for this date" : undefined;
+    return { ...item, serviceDate, unavailableReason };
+  });
 
   // Derive unique categories preserving order of first appearance.
   const categories = Array.from(
@@ -713,7 +729,30 @@ export default function ChefDetailScreen() {
             {/* Category chips + à-la-carte items + the small group-order row
                 (GROUP_ORDERS_ENABLED gating lives inside ChefMenuTab). */}
             {activeTab === "menu" ? (
-              <ChefMenuTab
+              <>
+              {serviceDate && (
+                <View className="px-4 py-3 gap-2">
+                  <Text className="font-semibold text-charcoal text-lg">Plan your meals</Text>
+                  <Text className="text-charcoal-soft">Reserve ahead so your chef can prepare each meal fresh. Pay for each day separately.</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                    {dates.map(date => (
+                      <Pressable key={date} accessibilityRole="radio" accessibilityState={{ selected: date === serviceDate }}
+                        onPress={() => setPicked(date)} className={serviceDate === date ? "mr-2 rounded-xl p-3 bg-coral" : "mr-2 rounded-xl p-3 bg-surface-soft"}>
+                        <Text className={serviceDate === date ? "text-white font-semibold" : "text-charcoal"}>
+                          {new Date(date + "T12:00:00").toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" })}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </ScrollView>
+                  {windows.map(w => (
+                    <Text key={w.slot} className="text-charcoal">
+                      {w.label} {w.window}{w.cutoff ? " · Order before " + w.cutoff : ""}{w.available ? "" : " · Closed"}
+                    </Text>
+                  ))}
+                  {!canBook && <Text className="text-charcoal-soft">Choose a later date to reserve your meal.</Text>}
+                </View>
+              )}
+              <ChefMenuTab key={serviceDate ?? "daily"}
                 currency={chef.currency}
                 chefId={chef.id}
                 chefName={chef.name}
@@ -727,6 +766,7 @@ export default function ChefDetailScreen() {
                 }}
                 onStartGroupOrder={() => startGroupOrder(chef.id)}
               />
+              </>
             ) : null}
 
             {/* ── WEEKLY PLAN TAB ── */}

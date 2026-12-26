@@ -213,6 +213,10 @@ func (h *MenuHandler) CreateMenuItem(c *gin.Context) {
 		return
 	}
 
+	if !validMenuDates(req.AvailableDates) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Choose up to 90 unique dates in YYYY-MM-DD format"})
+		return
+	}
 	review, ok := checkPrice(c, *chef, req.Price, req.PriceReview)
 	if !ok {
 		return
@@ -233,6 +237,7 @@ func (h *MenuHandler) CreateMenuItem(c *gin.Context) {
 		SpiceLevel:    req.SpiceLevel,
 		IsVeg:         req.IsVeg,
 		IsAvailable:   true,
+		AvailableDates: pq.StringArray(req.AvailableDates),
 		AvailableDays: sanitizeWeekdays(req.AvailableDays),
 		IsFeatured:    req.IsFeatured,
 		HSN:           req.HSN,
@@ -368,6 +373,13 @@ func (h *MenuHandler) UpdateMenuItem(c *gin.Context) {
 	}
 	if req.IsFeatured != nil {
 		updates["is_featured"] = *req.IsFeatured
+	}
+	if req.AvailableDates != nil {
+		if !validMenuDates(*req.AvailableDates) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Choose up to 90 unique dates in YYYY-MM-DD format"})
+			return
+		}
+		updates["available_dates"] = pq.StringArray(*req.AvailableDates)
 	}
 	if req.AvailableDays != nil {
 		updates["available_days"] = pq.Int64Array(sanitizeWeekdays(*req.AvailableDays))
@@ -881,6 +893,7 @@ type CreateMenuItemRequest struct {
 	HSN string `json:"hsn"`
 	// AvailableDays is the weekly-menu schedule (0=Sun..6=Sat). Empty/omitted =
 	// available every day. Invalid values are dropped server-side.
+	AvailableDates []string `json:"availableDates"`
 	AvailableDays []int `json:"availableDays"`
 	// Add-ons / combos (#52). ModifierGroups + ComboItems replace-all on save.
 	IsCombo        bool                 `json:"isCombo"`
@@ -964,6 +977,7 @@ type UpdateMenuItemRequest struct {
 	IsFeatured  *bool   `json:"isFeatured"`
 	// AvailableDays: send the weekly-menu schedule (0=Sun..6=Sat) to replace it;
 	// an empty array clears it (back to "every day"). Omit to leave unchanged.
+	AvailableDates *[]string `json:"availableDates"`
 	AvailableDays *[]int `json:"availableDays"`
 	// Add-ons / combos (#52) — when present, replace-all the item's groups/combo.
 	IsCombo        *bool                 `json:"isCombo"`
@@ -1157,4 +1171,18 @@ func claimMenuItemImageSlot(db *gorm.DB, itemID uuid.UUID, url string) (models.M
 		return nil
 	})
 	return img, err
+}
+
+func validMenuDates(dates []string) bool {
+	if len(dates) > 90 {
+		return false
+	}
+	seen := make(map[string]bool)
+	for _, date := range dates {
+		if _, err := time.Parse(time.DateOnly, date); err != nil || seen[date] {
+			return false
+		}
+		seen[date] = true
+	}
+	return true
 }

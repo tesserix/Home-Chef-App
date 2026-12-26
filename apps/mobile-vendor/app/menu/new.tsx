@@ -82,6 +82,7 @@ export default function NewMenuItemScreen() {
         bakery: values.bakery,
         preparationTime: values.preparationTime,
         hsn: values.hsn || undefined,
+        availableDates: values.availableDates,
         availableDays: values.availableDays,
       });
 

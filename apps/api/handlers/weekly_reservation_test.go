@@ -1,0 +1,115 @@
+package handlers
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+	"github.com/homechef/api/models"
+	"github.com/homechef/api/services"
+	"github.com/stretchr/testify/require"
+	"github.com/lib/pq"
+)
+
+func TestWeeklyMenuDates(t *testing.T) {
+	require.False(t, validMenuDates([]string{"2026-02-29"}))
+	require.False(t, validMenuDates([]string{"2026-12-30", "2026-12-30"}))
+	require.True(t, validMenuDates([]string{"2026-12-30"}))
+	day := time.Date(2026, 12, 30, 0, 0, 0, 0, time.UTC)
+	dish := models.MenuItem{}
+	require.True(t, dish.OfferedOn(day))
+	dish.AvailableDays = pq.Int64Array{4}
+	require.False(t, dish.OfferedOn(day))
+	dish.AvailableDates = pq.StringArray{"2026-12-30"}
+	require.True(t, dish.OfferedOn(day))
+	require.False(t, dish.OfferedOn(day.AddDate(0, 0, 1)))
+}
+
+func TestRegionalWeeklyMenu(t *testing.T) {
+	db := regionalDriverDB(t)
+	user := regionalDriverUser(t, db)
+	chef := uuid.New()
+	loc, err := time.LoadLocation("Australia/Melbourne")
+	require.NoError(t, err)
+	day := services.CapacityDay(time.Now(), loc).AddDate(0, 0, 9)
+	require.NoError(t, db.Exec("INSERT INTO chef_profiles(id,user_id,business_name,is_active,is_verified,timezone) VALUES (?,?,?,true,true,?)", chef, user, chef.String(), loc.String()).Error)
+	t.Cleanup(func() {
+		db.Exec("DELETE FROM menu_items WHERE chef_id=?", chef)
+		db.Exec("DELETE FROM chef_profiles WHERE id=?", chef)
+	})
+	for i, name := range []string{"Thali", "Curry", "Pending"} {
+		require.NoError(t, db.Exec("INSERT INTO menu_items(id,chef_id,name,price,is_available,is_approved,available_dates) VALUES (?,?,?,10,true,?,?)", uuid.New(), chef, name, i != 2, pq.StringArray{day.AddDate(0, 0, i).Format(time.DateOnly)}).Error)
+	}
+	router := gin.New()
+	router.GET("/chefs/:id/menu", (&ChefHandler{}).GetChefMenu)
+	for _, offset := range []int{0, 1, 6} {
+		date := day.AddDate(0, 0, offset).Format(time.DateOnly)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, httptest.NewRequest("GET", "/chefs/"+chef.String()+"/menu?date="+date, nil))
+		if offset == 6 {
+			require.Equal(t, 400, w.Code)
+			continue
+		}
+		require.Equal(t, 200, w.Code, w.Body.String())
+		var body struct {
+			Items []models.MenuItemResponse
+			ServiceDate string
+		}
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+		require.Equal(t, date, body.ServiceDate)
+		require.Len(t, body.Items, 2)
+		for _, item := range body.Items {
+			require.NotEqual(t, "Pending", item.Name)
+			require.Equal(t, item.AvailableDates[0] == date, item.IsAvailable)
+		}
+	}
+
+	// A closed kitchen can take a future reservation, but must reject that
+	// same dish on another date and must reserve only the selected day.
+	customer := regionalDriverUser(t, db)
+	require.NoError(t, db.Exec("UPDATE chef_profiles SET offers_pickup=true, accepting_orders=false, payout_country='AU' WHERE id=?", chef).Error)
+	settings := models.ChefCapacitySettings{ChefID: chef, SlotsEnabled: true, CutoffEnabled: true,
+		DinnerSlotStart: "20:00", DinnerSlotEnd: "21:00", DinnerCutoff: "00:00"}
+	require.NoError(t, db.Create(&settings).Error)
+	t.Cleanup(func() {
+		db.Exec("DELETE FROM outbox_events WHERE aggregate_id IN (SELECT id::text FROM orders WHERE chef_id=?)", chef)
+		db.Exec("DELETE FROM order_items WHERE order_id IN (SELECT id FROM orders WHERE chef_id=?)", chef)
+		db.Exec("DELETE FROM orders WHERE chef_id=?", chef)
+		db.Exec("DELETE FROM menu_item_daily_sales WHERE chef_id=?", chef)
+		db.Delete(&settings)
+	})
+	var dish models.MenuItem
+	require.NoError(t, db.Where("chef_id=? AND name='Thali'", chef).First(&dish).Error)
+	require.NoError(t, db.Model(&dish).Update("daily_capacity", 1).Error)
+	router.POST("/orders", func(c *gin.Context) {
+		c.Set("userID", customer)
+		(&OrderHandler{}).CreateOrder(c)
+	})
+	place := func(date string, want int) {
+		payload, err := json.Marshal(CreateOrderRequest{ChefID: chef, DeliveryDate: date, DeliverySlot: "dinner", FulfillmentType: "pickup",
+			Items: []CreateOrderItem{{MenuItemID: dish.ID, Quantity: 1}}})
+		require.NoError(t, err)
+		req := httptest.NewRequest("POST", "/orders", bytes.NewReader(payload))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		require.Equal(t, want, w.Code, w.Body.String())
+	}
+	place(time.Now().In(loc).Format(time.DateOnly), 409)
+	place(day.AddDate(0, 0, 1).Format(time.DateOnly), 400)
+	place(day.Format(time.DateOnly), 201)
+	place(day.Format(time.DateOnly), 409)
+	var order models.Order
+	require.NoError(t, db.Where("chef_id=?", chef).First(&order).Error)
+	require.Equal(t, day.Format(time.DateOnly), services.ReservedDay(&order).Format(time.DateOnly))
+	require.Equal(t, "AUD", order.Currency)
+	require.Equal(t, 20, order.ScheduledFor.In(loc).Hour())
+	require.NoError(t, services.ReleaseOrderCapacity(db, &order))
+	limit := 1
+	_, sold := services.RemainingToday(dish.ID, &limit, day)
+	require.False(t, sold)
+}

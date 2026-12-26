@@ -210,9 +210,9 @@ const (
 	// SlotLunch / SlotDinner are the only two slot identifiers.
 	SlotLunch  = "lunch"
 	SlotDinner = "dinner"
-	// slotMaxHorizonDays bounds how far ahead a customer can schedule (and how
+	// BookingHorizonDays bounds how far ahead a customer can schedule (and how
 	// many days the availability endpoint enumerates). Today = day 0.
-	slotMaxHorizonDays = 6
+	BookingHorizonDays = 13
 )
 
 var (
@@ -267,6 +267,9 @@ func SlotCapacity(s *models.ChefCapacitySettings, slot string) *int {
 // slotCutoff returns the order cutoff "HH:MM" for a slot (reuses the #48 meal
 // cutoffs). "" = no cutoff.
 func slotCutoff(s *models.ChefCapacitySettings, slot string) string {
+	if !s.CutoffEnabled {
+		return ""
+	}
 	switch slot {
 	case SlotLunch:
 		return s.LunchCutoff
@@ -302,7 +305,7 @@ func ParseSlotDateIST(s string, now time.Time, locations ...*time.Location) (tim
 
 // slotOpenForDay reports whether a slot can still be ordered for the given IST
 // delivery day: future days are always open; today is open only while `now` is
-// before the slot's cutoff (if set) AND before the slot's window end.
+// before the slot's cutoff (if set) AND before its scheduled start.
 func slotOpenForDay(s *models.ChefCapacitySettings, slot string, day, now time.Time, locations ...*time.Location) bool {
 	loc := schedulingLocation(locations)
 	today := CapacityDay(now, loc)
@@ -312,15 +315,12 @@ func slotOpenForDay(s *models.ChefCapacitySettings, slot string, day, now time.T
 	if day.Before(today) {
 		return false
 	}
-	// Same IST day — gate on cutoff then on the window end.
+	// Same kitchen day. Checkout cannot book a start in the past.
 	if IsPastCutoff(slotCutoff(s, slot), now, loc) {
 		return false
 	}
-	_, end, _ := SlotWindow(s, slot)
-	if _, _, ok := ParseCutoff(end); ok {
-		return now.In(loc).Before(slotDateAt(day, end, loc))
-	}
-	return true
+	start, _, offered := SlotWindow(s, slot)
+	return offered && now.Before(slotDateAt(day, start, loc))
 }
 
 // ResolveSlotSchedule validates a requested slot + delivery date against the
@@ -343,7 +343,7 @@ func ResolveSlotSchedule(s *models.ChefCapacitySettings, slot, dateStr string, n
 		return time.Time{}, time.Time{}, ErrSlotDateInvalid
 	}
 	today := CapacityDay(now, loc)
-	maxDay := today.AddDate(0, 0, slotMaxHorizonDays)
+	maxDay := today.AddDate(0, 0, BookingHorizonDays)
 	if day.Before(today) || day.After(maxDay) {
 		return time.Time{}, time.Time{}, ErrSlotDateInvalid
 	}
@@ -443,7 +443,7 @@ func BuildSlotAvailability(s *models.ChefCapacitySettings, chefID uuid.UUID, now
 	}
 	today := CapacityDay(now, loc)
 	labels := map[string]string{SlotLunch: "Lunch", SlotDinner: "Dinner"}
-	for d := 0; d <= slotMaxHorizonDays; d++ {
+	for d := 0; d <= BookingHorizonDays; d++ {
 		day := today.AddDate(0, 0, d)
 		for _, slot := range []string{SlotLunch, SlotDinner} {
 			start, end, ok := SlotWindow(s, slot)
@@ -479,7 +479,7 @@ func ReleaseOrderCapacity(tx *gorm.DB, order *models.Order) error {
 	if err := tx.Where("order_id = ?", order.ID).Find(&items).Error; err != nil {
 		return err
 	}
-	day := CapacityDay(order.CreatedAt, OrderLocation(order))
+	day := ReservedDay(order)
 	for _, it := range items {
 		if err := ReleaseCapacity(tx, it.MenuItemID, it.Quantity, day); err != nil {
 			return err
@@ -489,4 +489,13 @@ func ReleaseOrderCapacity(tx *gorm.DB, order *models.Order) error {
 		return ReleaseSlot(tx, order.ChefID, order.DeliverySlot, 1, CapacityDay(*order.ScheduledFor, OrderLocation(order)))
 	}
 	return nil
+}
+
+// ReservedDay preserves the original counter key even after a reschedule.
+// Legacy orders always reserved against creation day.
+func ReservedDay(order *models.Order) time.Time {
+	if order.ReservedCapacityDay != nil {
+		return *order.ReservedCapacityDay
+	}
+	return CapacityDay(order.CreatedAt, OrderLocation(order))
 }

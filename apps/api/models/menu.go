@@ -53,6 +53,7 @@ type MenuItem struct {
 	// compatible for existing dishes). Resolved on read — GetChefMenu and order
 	// creation only surface a dish when today's IST weekday is in this set (or it's
 	// empty). Lets a chef set a fixed weekly rotation instead of toggling daily.
+	AvailableDates pq.StringArray `gorm:"type:text[]" json:"availableDates"`
 	AvailableDays pq.Int64Array `gorm:"type:integer[]" json:"availableDays"`
 	// DailyCapacity caps how many of this dish the chef will make per day (#48).
 	// nil or <= 0 means unlimited. Remaining/sold-out are derived from the
@@ -133,6 +134,7 @@ type MenuItemResponse struct {
 	IsVeg       *bool `json:"isVeg,omitempty"`
 	IsAvailable bool  `json:"isAvailable"`
 	// AvailableDays is the weekly-menu schedule (0=Sun..6=Sat). Empty = every day.
+	AvailableDates []string `json:"availableDates"`
 	AvailableDays []int64 `json:"availableDays"`
 	IsFeatured    bool    `json:"isFeatured"`
 	Rating        float64 `json:"rating"`
@@ -194,6 +196,7 @@ func (m *MenuItem) ToResponse() MenuItemResponse {
 		SpiceLevel:     m.SpiceLevel,
 		IsVeg:          m.IsVeg,
 		IsAvailable:    m.IsAvailable,
+		AvailableDates: m.AvailableDates,
 		AvailableDays:  ensureInt64Array(m.AvailableDays),
 		IsFeatured:     m.IsFeatured,
 		Rating:         m.Rating,
@@ -247,6 +250,19 @@ func (m *MenuItem) IsAvailableOn(weekday int) bool {
 	}
 	for _, d := range m.AvailableDays {
 		if int(d) == weekday {
+			return true
+		}
+	}
+	return false
+}
+
+// OfferedOn uses the service day in kitchen time. Exact dates replace recurrence.
+func (m *MenuItem) OfferedOn(day time.Time) bool {
+	if len(m.AvailableDates) == 0 {
+		return m.IsAvailableOn(int(day.Weekday()))
+	}
+	for _, date := range m.AvailableDates {
+		if date == day.Format(time.DateOnly) {
 			return true
 		}
 	}

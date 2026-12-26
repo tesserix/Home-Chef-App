@@ -83,6 +83,8 @@ interface ApiMenuItem {
   dietaryTags?: string[];
   allergens?: string[];
   isVeg?: boolean | null;
+  availableDays?: number[];
+  availableDates?: string[];
   isAvailable?: boolean;
   rating?: number;
   totalReviews?: number;
@@ -147,6 +149,8 @@ export function mapMenuItem(
     price: m.price,
     imageUrl: firstNonEmpty(m.imageUrl, m.images?.[0]?.url),
     category: m.categoryId ? categoryNames.get(m.categoryId) : undefined,
+    availableDays: m.availableDays,
+    availableDates: m.availableDates,
     isAvailable: m.isAvailable ?? true,
     dietaryTags: m.dietaryTags,
     allergens: m.allergens,
@@ -203,12 +207,13 @@ export function useChef(id: string, coords?: { lat: number; lng: number }) {
   });
 }
 
-export function useChefMenu(chefId: string) {
+export function useChefMenu(chefId: string, date?: string) {
   return useQuery<{ data: MenuItem[] }>({
-    queryKey: ['chef-menu', chefId],
+    queryKey: date ? ['chef-menu', chefId, date] : ['chef-menu', chefId],
     queryFn: async () => {
       // Menu endpoint returns { categories: [...], items: [...] }.
-      const r = await api.get(`/v1/chefs/${chefId}/menu`);
+      const r = await api.get(`/v1/chefs/${chefId}/menu` + (date ? '?date=' + encodeURIComponent(date) : ''));
+      if (date && r.data?.serviceDate !== date) throw new Error('Date unavailable');
       const body = r.data as {
         categories?: { id: string; name: string }[];
         items?: ApiMenuItem[];
