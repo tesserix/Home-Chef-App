@@ -20,9 +20,15 @@ git diff --exit-code "$source_commit" HEAD -- apps/api apps/vendor-portal packag
 active() {
   aws ecs describe-services --cluster "$cluster" --services "$cluster" --query 'services[0].taskDefinition' --output text
 }
-[[ $(active) == "$old" ]]
 enabled=$(sed -n 's/^  stripe_au_sandbox *= \(true\|false\)$/\1/p' infra/aws/production/runtime.tf)
 [[ $enabled == true || $enabled == false ]]
+if [[ $enabled == true ]]; then
+  # Attach only a provisioned secret reference to the existing sandbox image.
+  [[ $digest == sha256:4128be5ca9d62d1d0a7d90046b190b08b5400c997c667e62699ee8c49215402a ]]
+  previous=$digest
+  old=arn:aws:ecs:ap-south-1:838547582458:task-definition/fe3dr-production:22
+fi
+[[ $(active) == "$old" ]]
 aws ecs describe-task-definition --task-definition "$old" --query taskDefinition |
   jq -e --argjson enabled "$enabled" --arg image "$repo@$digest" --arg old "$repo@$previous" -f "$folder/task.jq" > "$RUNNER_TEMP/task.json"
 task=$(aws ecs register-task-definition --cli-input-json "file://$RUNNER_TEMP/task.json" --query taskDefinition.taskDefinitionArn --output text)
