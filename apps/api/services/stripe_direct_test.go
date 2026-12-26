@@ -51,3 +51,22 @@ func TestDirectStripeIsolation(t *testing.T) {
 	_,err=base.FetchPaymentIntent(context.Background(),"pi_legacy")
 	require.NoError(t,err)
 }
+
+func TestMerchantRefundTotals(t *testing.T) {
+	order := &models.Order{StripePaymentIntentID: "pi_1", Currency: "NZD", Total: 10, StripeDirectAccount: "acct_nz", Mode: models.ChefModeTest}
+	response := `{"data":[{"id":"re_2","payment_intent":"pi_1","currency":"nzd","status":"pending","amount":700},{"id":"re_1","payment_intent":"pi_1","currency":"nzd","status":"succeeded","amount":300}]}`
+	client := &StripeClient{secretKey: "sk_test_fixture", httpClient: &http.Client{Transport: directTransport(func(r *http.Request) (*http.Response, error) {
+		require.Equal(t, "acct_nz", r.Header.Get("Stripe-Account"))
+		require.Equal(t, "pi_1", r.URL.Query().Get("payment_intent"))
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(response))}, nil
+	})}}
+	for range 2 {
+		total, id, err := client.ForOrder(order).MerchantRefundTotal(context.Background(), order)
+		require.NoError(t, err)
+		require.Equal(t, 300, total)
+		require.Equal(t, "re_1", id)
+	}
+	response = strings.ReplaceAll(response, "pi_1", "pi_wrong")
+	_, _, err := client.ForOrder(order).MerchantRefundTotal(context.Background(), order)
+	require.Error(t, err)
+}

@@ -625,6 +625,8 @@ function StripeConnectCard() {
         ) : null}
       </div>
 
+      {data?.country && <DirectPractice country={data.country} />}
+
       {data?.directCharges && (
         <p className="mt-4 text-sm text-ink">
           Customers pay your Stripe account directly. Stripe deducts its fees. Fe3dr takes no commission.
@@ -741,6 +743,56 @@ function StripeConnectCard() {
         </div>
       )}
     </motion.div>
+  );
+}
+
+interface PracticeStatus {
+  directCharges: boolean;
+  configured: boolean;
+  country: string;
+  connected?: boolean;
+  ready?: boolean;
+  paid?: boolean;
+  onboardingUrl?: string;
+}
+
+function DirectPractice({ country }: { country: string }) {
+  const practice = useQuery({
+    queryKey: ['chef-stripe-practice', country],
+    queryFn: () => apiClient.get<PracticeStatus>('/chef/stripe/sandbox'),
+    refetchOnMount: 'always',
+    retry: false,
+  });
+  const start = useMutation({
+    mutationFn: (action: 'connect' | 'checkout') =>
+      apiClient.post<PracticeStatus>('/chef/stripe/sandbox/' + action, {}),
+    onSuccess: (result) => {
+      if (result.onboardingUrl?.startsWith('https://connect.stripe.com/')) {
+        window.location.assign(result.onboardingUrl);
+      } else {
+        void practice.refetch();
+      }
+    },
+    onError: () => toast.error('Practice checkout failed. Refresh your Stripe status and try again.'),
+  });
+  const test = practice.data;
+  if (!test?.directCharges || test.country !== country) return null;
+  const amount = country === 'NZ' ? 'NZD 12.50' : 'AUD 12.50';
+  return (
+    <section className="mt-4 space-y-2 rounded-lg border border-mist bg-paper p-4 text-sm">
+      <h3 className="font-semibold text-ink">Test direct payments</h3>
+      <p className="text-ink-soft">Use Stripe test details only. This sample meal won’t create a kitchen order or move real money.</p>
+      {!test.configured ? (
+        <p>Stripe sandbox setup is pending for {country}.</p>
+      ) : test.paid ? (
+        <p className="text-herb">Practice payment confirmed · {amount}</p>
+      ) : (
+        <Button size="sm" isLoading={start.isPending || practice.isFetching}
+          onClick={() => start.mutate(test.ready ? 'checkout' : 'connect')}>
+          {test.ready ? 'Pay ' + amount + ' with a test card' : test.connected ? 'Resume test onboarding' : 'Connect a test account'}
+        </Button>
+      )}
+    </section>
   );
 }
 

@@ -25,13 +25,6 @@ func checkDirectPayment(t *testing.T, db *gorm.DB, order *models.Order, country 
 	require.Zero(t, order.CommissionRate)
 	require.Zero(t, order.PlatformFee)
 	require.Equal(t, services.ToMinor(order.Total, order.Currency), 1000)
-	config.AppConfig.StripeWeeklyPayouts = true
-	config.AppConfig.StripeMarkets = map[string]config.StripeMarketSlots{
-		country: {Test: config.StripeCredentials{SecretKey:"sk_test_fixture", PublishableKey:"pk_test_fixture"}},
-	}
-	services.InvalidateStripe()
-	original := http.DefaultTransport
-	t.Cleanup(func(){ http.DefaultTransport = original; services.InvalidateStripe() })
 	currency := strings.ToLower(order.Currency)
 	intent := "pi_direct_" + country
 	paid := fmt.Sprintf(`{"id":%q,"amount":1000,"amount_received":1000,"currency":%q,"status":"succeeded","payment_method":{"type":"card"}}`,intent,currency)
@@ -42,7 +35,7 @@ func checkDirectPayment(t *testing.T, db *gorm.DB, order *models.Order, country 
 		body := fmt.Sprintf(`{"id":%q,"amount":1000,"currency":%q,"status":"requires_payment_method","client_secret":"fixture"}`,intent,currency)
 		if r.URL.Path == "/v1/accounts/acct_fixture" {
 			require.Empty(t,r.Header.Get("Stripe-Account"))
-			body = fmt.Sprintf(`{"id":"acct_fixture","country":%q,"charges_enabled":true,"payouts_enabled":true,"controller":{"fees":{"payer":"account"},"losses":{"payments":"stripe"},"stripe_dashboard":{"type":"full"}}}`,country)
+			body = directAccountFixture(country)
 		} else {
 			require.Equal(t,order.StripeDirectAccount,r.Header.Get("Stripe-Account"))
 			switch r.URL.Path {
@@ -99,4 +92,24 @@ func checkDirectPayment(t *testing.T, db *gorm.DB, order *models.Order, country 
 	var count int64
 	require.NoError(t,db.Model(&models.OutboxEvent{}).Where("aggregate_id=? AND subject=?",order.ID.String(),services.SubjectChefNewOrder).Count(&count).Error)
 	require.EqualValues(t,1,count)
+}
+
+func directAccountFixture(country string) string {
+	return fmt.Sprintf(`{"id":"acct_fixture","country":%q,"charges_enabled":true,"payouts_enabled":true,"controller":{"fees":{"payer":"account"},"losses":{"payments":"stripe"},"stripe_dashboard":{"type":"full"}}}`,country)
+}
+
+func prepareDirectCheckout(t *testing.T, country string) {
+	t.Helper()
+	config.AppConfig.StripeWeeklyPayouts = true
+	config.AppConfig.StripeMarkets = map[string]config.StripeMarketSlots{
+		country: {Test: config.StripeCredentials{SecretKey:"sk_test_fixture", PublishableKey:"pk_test_fixture"}},
+	}
+	services.InvalidateStripe()
+	original := http.DefaultTransport
+	t.Cleanup(func(){ http.DefaultTransport = original; services.InvalidateStripe() })
+	http.DefaultTransport = regionalStripeTransport(func(r *http.Request) (*http.Response, error) {
+		require.Equal(t, "https://api.stripe.com/v1/accounts/acct_fixture", r.URL.String())
+		require.Empty(t, r.Header.Get("Stripe-Account"))
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(directAccountFixture(country)))}, nil
+	})
 }

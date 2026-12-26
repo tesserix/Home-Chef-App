@@ -270,17 +270,9 @@ func (h *PaymentHandler) createStripePayment(c *gin.Context, order *models.Order
 			c.JSON(http.StatusConflict, gin.H{"error": "This order no longer matches the kitchen payment setup"})
 			return
 		}
-		if order.StripePaymentIntentID == "" {
-			platform := services.GetStripeFor(order.Mode, order.Chef.PayoutCountry)
-			if platform == nil {
-				c.JSON(503, gin.H{"error": "Stripe account verification unavailable"})
-				return
-			}
-			acct, err := platform.FetchConnectAccount(order.StripeDirectAccount)
-			if err != nil || !acct.DirectReady(order.StripeDirectAccount, order.Chef.PayoutCountry) {
-				c.JSON(409, gin.H{"error": "This kitchen is not ready for direct Stripe payments"})
-				return
-			}
+		if order.StripePaymentIntentID == "" && !services.DirectMerchantReady(&order.Chef) {
+			c.JSON(409, gin.H{"error": "This kitchen is not ready for direct Stripe payments"})
+			return
 		}
 	}
 	if !direct && config.AppConfig != nil && config.AppConfig.StripeWeeklyPayouts && order.StripePaymentIntentID == "" {
@@ -1193,7 +1185,7 @@ func (h *PaymentHandler) StripeWebhook(c *gin.Context) {
 
 	switch event.Type {
 	case "payment_intent.succeeded":
-		if err := h.handleStripePaymentSucceeded(c.Request.Context(), event.Data.Object); err != nil {
+		if err := h.confirmStripeEvent(c.Request.Context(), event.Account, event.Data.Object); err != nil {
 			log.Printf("Stripe webhook %s failed: %v", event.ID, err)
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Payment event could not be processed"})
 			return
@@ -1205,6 +1197,13 @@ func (h *PaymentHandler) StripeWebhook(c *gin.Context) {
 			return
 		}
 	case "charge.refunded", "refund.created", "refund.updated", "refund.failed":
+		if connect {
+			if err := syncMerchantRefund(c.Request.Context(), database.DB, event.Account, event.Data.Object); err != nil {
+				c.AbortWithStatus(http.StatusInternalServerError)
+				return
+			}
+			break
+		}
 		handle := h.handleStripeRefund
 		if event.Type == "charge.refunded" {
 			handle = h.handleStripeChargeRefunded
@@ -1239,7 +1238,12 @@ func (h *PaymentHandler) StripeWebhook(c *gin.Context) {
 }
 
 func (h *PaymentHandler) handleStripePaymentSucceeded(ctx context.Context, obj json.RawMessage) error {
-	var pi services.StripePaymentIntent
+	return h.confirmStripeEvent(ctx, "", obj)
+}
+
+func (h *PaymentHandler) confirmStripeEvent(ctx context.Context, account string, obj json.RawMessage) error {
+	// Stripe signs the account on the event envelope, outside data.object.
+	pi := services.StripePaymentIntent{AccountContext: account}
 	if err := json.Unmarshal(obj, &pi); err != nil {
 		return fmt.Errorf("parse stripe payment intent: %w", err)
 	}

@@ -62,7 +62,7 @@ func (h *StripeConnectHandler) CreateStripeConnectAccount(c *gin.Context) {
 	country := strings.ToUpper(strings.TrimSpace(chef.PayoutCountry))
 	market, supported := markets.Lookup(country)
 	requested := strings.ToUpper(strings.TrimSpace(req.Country))
-	if !supported || market.PaymentProvider != models.PaymentProviderStripe || (requested != "" && requested != country) {
+	if (country != "AU" && country != "NZ") || !supported || market.PaymentProvider != models.PaymentProviderStripe || (requested != "" && requested != country) {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": "Stripe onboarding must match your registered AU or NZ country", "code": "market_provider_mismatch"})
 		return
 	}

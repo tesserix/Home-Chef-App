@@ -1,6 +1,9 @@
 package handlers
 
 import (
+	"context"
+	"errors"
+	"time"
 	"encoding/json"
 	"strings"
 
@@ -43,4 +46,36 @@ func stripeEventOwner(db *gorm.DB, kind, account, slot, market string, raw json.
 	}
 	return account == "" || (order.PaymentProvider == models.PaymentProviderStripe &&
 		order.Mode == slot && strings.EqualFold(order.Currency, services.CurrencyForCountry(market))), nil
+}
+
+func syncMerchantRefund(ctx context.Context, db *gorm.DB, account string, raw json.RawMessage) error {
+	var event stripeRefundEvent
+	if err := json.Unmarshal(raw, &event); err != nil {
+		return err
+	}
+	var order models.Order
+	db = db.WithContext(ctx)
+	if err := db.First(&order, "stripe_direct_account = ? AND stripe_payment_intent_id = ?", account, event.PaymentIntent).Error; err != nil {
+		return err
+	}
+	total, id, err := services.StripeForOrder(&order).MerchantRefundTotal(ctx, &order)
+	if err != nil {
+		return err
+	}
+	if total == 0 {
+		if event.Status == "succeeded" {
+			return errors.New("refund not visible yet")
+		}
+		return nil
+	}
+	// A larger local reservation may be in flight. Its command owns release.
+	amount := services.FromMinor(total, order.Currency)
+	updates := map[string]any{"refund_amount": amount, "refund_id": id}
+	if total == services.ToMinor(order.Total, order.Currency) {
+		updates["refunded_at"] = gorm.Expr("COALESCE(refunded_at, ?)", time.Now().UTC())
+		updates["payment_status"] = models.PaymentRefunded
+	}
+	return db.Model(&models.Order{}).
+		Where("id = ? AND stripe_direct_account = ? AND stripe_payment_intent_id = ? AND COALESCE(refund_amount, 0) <= ?",
+			order.ID, account, event.PaymentIntent, amount).Updates(updates).Error
 }

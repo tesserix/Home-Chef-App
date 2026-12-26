@@ -91,6 +91,7 @@ func regionalWeeklyOrder(t *testing.T, testPayment bool, direct string) {
 		now := time.Now()
 		practice := models.StripeSandbox{ChefID: chef, Country: "AU", AccountID: "acct_fixture", IntentID: "pi_practice", PaidAt: &now}
 		if direct != "" {
+			prepareDirectCheckout(t, country)
 			practice.Country = country
 			receipt := models.StripeDirectSandbox(practice)
 			require.NoError(t, db.Create(&receipt).Error)

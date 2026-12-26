@@ -1,6 +1,10 @@
 package services
 
 import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/url"
 	"os"
 	"strings"
 
@@ -42,7 +46,14 @@ func (c *StripeClient) ForOrder(order *models.Order) *StripeClient {
 }
 
 func StripeForOrder(order *models.Order) *StripeClient {
-	return GetStripeFor(order.Mode, StripeMarketForCurrency(order.Currency)).ForOrder(order)
+	if order == nil || (order.StripeDirectAccount != "" && order.Mode != models.ChefModeTest && order.Mode != models.ChefModeLive) {
+		return nil
+	}
+	client := GetStripeFor(order.Mode, StripeMarketForCurrency(order.Currency)).ForOrder(order)
+	if order.StripeDirectAccount != "" && client != nil && client.IsTestMode() != (order.Mode == models.ChefModeTest) {
+		return nil
+	}
+	return client
 }
 
 func (a *StripeConnectAccountResponse) DirectReady(account, country string) bool {
@@ -61,4 +72,63 @@ func VerifyConnectSignature(mode, market string, body []byte, signature string) 
 	}
 	secret := os.Getenv("STRIPE_" + market + "_" + strings.ToUpper(mode) + "_CONNECT_WEBHOOK_SECRET")
 	return strings.HasPrefix(secret, "whsec_") && (&StripeClient{webhookSecret: secret}).verifyWebhookSignature(body, signature)
+}
+
+// MerchantRefundTotal includes Dashboard refunds, which have no local command.
+// Re-read Stripe so duplicate and out-of-order events cannot add money twice.
+func (c *StripeClient) MerchantRefundTotal(ctx context.Context, order *models.Order) (int, string, error) {
+	invalid := errors.New("unverified merchant refund")
+	if c == nil || c.connectedAccount == "" || c.connectedAccount != order.StripeDirectAccount ||
+		order.StripePaymentIntentID == "" || c.IsTestMode() != (order.Mode == models.ChefModeTest) {
+		return 0, "", invalid
+	}
+	query := url.Values{"payment_intent": {order.StripePaymentIntentID}, "limit": {"100"}}
+	total, latest := 0, ""
+	for {
+		raw, err := c.doFormRequestContext(ctx, "GET", "/refunds?"+query.Encode(), nil, "")
+		if err != nil {
+			return 0, "", err
+		}
+		var page struct {
+			Data []StripeRefund `json:"data"`
+			More bool           `json:"has_more"`
+		}
+		if json.Unmarshal(raw, &page) != nil || page.Data == nil {
+			return 0, "", invalid
+		}
+		for _, refund := range page.Data {
+			if refund.ID == "" || refund.PaymentIntent != order.StripePaymentIntentID ||
+				!strings.EqualFold(refund.Currency, order.Currency) || refund.Amount <= 0 {
+				return 0, "", invalid
+			}
+			if refund.Status == "succeeded" {
+				if latest == "" {
+					latest = refund.ID
+				}
+				total += refund.Amount
+				if total > ToMinor(order.Total, order.Currency) {
+					return 0, "", invalid
+				}
+			}
+		}
+		if !page.More {
+			return total, latest, nil
+		}
+		if len(page.Data) == 0 || page.Data[len(page.Data)-1].ID == query.Get("starting_after") {
+			return 0, "", invalid
+		}
+		query.Set("starting_after", page.Data[len(page.Data)-1].ID)
+	}
+}
+
+func DirectMerchantReady(chef *models.ChefProfile) bool {
+	if !ValidStripeAccount(chef.StripeAccountID) || !DirectWebhookConfigured(chef.PayoutCountry, chef.Mode) {
+		return false
+	}
+	client := GetStripeFor(chef.Mode, chef.PayoutCountry)
+	if client == nil || client.IsTestMode() != chef.IsTestMode() || client.GetPublishableKey() == "" {
+		return false
+	}
+	account, err := client.FetchConnectAccount(chef.StripeAccountID)
+	return err == nil && account.DirectReady(chef.StripeAccountID, chef.PayoutCountry)
 }

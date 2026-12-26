@@ -618,7 +618,7 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 	// Which delivery rule applies is decided ONCE, here, and frozen on the order —
 	// the chef only picks the carrier at Mark Ready, and a later switch must not
 	// restate a tax invoice already issued (services/gst.go).
-	deliveryByPlatform := services.DeliveryByPlatform(fulfillment, services.ThirdPartyDeliveryEnabled())
+	deliveryByPlatform := services.DeliveryByPlatform(fulfillment, !direct && services.ThirdPartyDeliveryEnabled())
 	rates := taxRule.ComponentRates(deliveryByPlatform)
 	pricing := models.ComputeOrderPricing(models.PricingInput{
 		Subtotal:    subtotal,
@@ -798,6 +798,12 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 		t := req.RequestedFulfillmentAt.UTC()
 		order.RequestedFulfillmentAt = &t
 		order.FulfillmentTimeStatus = "requested"
+	}
+
+	// Verify the account before reserving scarce kitchen capacity.
+	if direct && !services.DirectMerchantReady(&chef) {
+		c.JSON(http.StatusConflict, gin.H{"error": "This kitchen cannot accept direct payments yet"})
+		return
 	}
 
 	// Start transaction
