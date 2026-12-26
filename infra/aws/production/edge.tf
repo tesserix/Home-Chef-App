@@ -215,3 +215,9 @@ resource "aws_lb_listener_rule" "kitchen_images" {
     http_request_method { values = ["GET"] }
   }
 }
+
+# Adopt the scoped rule created by production operations.
+import {
+  to = aws_lb_listener_rule.kitchen_images
+  id = "arn:aws:elasticloadbalancing:ap-south-1:838547582458:listener-rule/app/fe3dr-production/6e9af38fd85e3397/21059e287c249164/2e1fdcc1d94ecf24"
+}
