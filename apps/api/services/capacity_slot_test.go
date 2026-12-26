@@ -161,4 +161,7 @@ func TestDinnerReservationsMelbourne(t *testing.T) {
 	if _, _, err := ResolveSlotSchedule(s, SlotDinner, "2026-09-26", now, loc); err != nil {
 		t.Fatal(err)
 	}
+	if _, _, err := ResolveSlotSchedule(s, SlotDinner, "2026-09-26", now.Add(4*time.Hour), loc); !errors.Is(err, ErrSlotClosed) {
+		t.Fatal("must not schedule a past start")
+	}
 }

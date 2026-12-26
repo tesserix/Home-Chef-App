@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http/httptest"
 	"testing"
@@ -66,4 +67,49 @@ func TestRegionalWeeklyMenu(t *testing.T) {
 			require.Equal(t, item.AvailableDates[0] == date, item.IsAvailable)
 		}
 	}
+
+	// A closed kitchen can take a future reservation, but must reject that
+	// same dish on another date and must reserve only the selected day.
+	customer := regionalDriverUser(t, db)
+	require.NoError(t, db.Exec("UPDATE chef_profiles SET offers_pickup=true, accepting_orders=false, payout_country='AU' WHERE id=?", chef).Error)
+	settings := models.ChefCapacitySettings{ChefID: chef, SlotsEnabled: true, CutoffEnabled: true,
+		DinnerSlotStart: "20:00", DinnerSlotEnd: "21:00", DinnerCutoff: "00:00"}
+	require.NoError(t, db.Create(&settings).Error)
+	t.Cleanup(func() {
+		db.Exec("DELETE FROM outbox_events WHERE aggregate_id IN (SELECT id::text FROM orders WHERE chef_id=?)", chef)
+		db.Exec("DELETE FROM order_items WHERE order_id IN (SELECT id FROM orders WHERE chef_id=?)", chef)
+		db.Exec("DELETE FROM orders WHERE chef_id=?", chef)
+		db.Exec("DELETE FROM menu_item_daily_sales WHERE chef_id=?", chef)
+		db.Delete(&settings)
+	})
+	var dish models.MenuItem
+	require.NoError(t, db.Where("chef_id=? AND name='Thali'", chef).First(&dish).Error)
+	require.NoError(t, db.Model(&dish).Update("daily_capacity", 1).Error)
+	router.POST("/orders", func(c *gin.Context) {
+		c.Set("userID", customer)
+		(&OrderHandler{}).CreateOrder(c)
+	})
+	place := func(date string, want int) {
+		payload, err := json.Marshal(CreateOrderRequest{ChefID: chef, DeliveryDate: date, DeliverySlot: "dinner", FulfillmentType: "pickup",
+			Items: []CreateOrderItem{{MenuItemID: dish.ID, Quantity: 1}}})
+		require.NoError(t, err)
+		req := httptest.NewRequest("POST", "/orders", bytes.NewReader(payload))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		require.Equal(t, want, w.Code, w.Body.String())
+	}
+	place(time.Now().In(loc).Format(time.DateOnly), 409)
+	place(day.AddDate(0, 0, 1).Format(time.DateOnly), 400)
+	place(day.Format(time.DateOnly), 201)
+	place(day.Format(time.DateOnly), 409)
+	var order models.Order
+	require.NoError(t, db.Where("chef_id=?", chef).First(&order).Error)
+	require.Equal(t, day.Format(time.DateOnly), services.ReservedDay(&order).Format(time.DateOnly))
+	require.Equal(t, "AUD", order.Currency)
+	require.Equal(t, 20, order.ScheduledFor.In(loc).Hour())
+	require.NoError(t, services.ReleaseOrderCapacity(db, &order))
+	limit := 1
+	_, sold := services.RemainingToday(dish.ID, &limit, day)
+	require.False(t, sold)
 }

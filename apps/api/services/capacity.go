@@ -305,7 +305,7 @@ func ParseSlotDateIST(s string, now time.Time, locations ...*time.Location) (tim
 
 // slotOpenForDay reports whether a slot can still be ordered for the given IST
 // delivery day: future days are always open; today is open only while `now` is
-// before the slot's cutoff (if set) AND before the slot's window end.
+// before the slot's cutoff (if set) AND before its scheduled start.
 func slotOpenForDay(s *models.ChefCapacitySettings, slot string, day, now time.Time, locations ...*time.Location) bool {
 	loc := schedulingLocation(locations)
 	today := CapacityDay(now, loc)
@@ -315,15 +315,12 @@ func slotOpenForDay(s *models.ChefCapacitySettings, slot string, day, now time.T
 	if day.Before(today) {
 		return false
 	}
-	// Same IST day — gate on cutoff then on the window end.
+	// Same kitchen day. Checkout cannot book a start in the past.
 	if IsPastCutoff(slotCutoff(s, slot), now, loc) {
 		return false
 	}
-	_, end, _ := SlotWindow(s, slot)
-	if _, _, ok := ParseCutoff(end); ok {
-		return now.In(loc).Before(slotDateAt(day, end, loc))
-	}
-	return true
+	start, _, offered := SlotWindow(s, slot)
+	return offered && now.Before(slotDateAt(day, start, loc))
 }
 
 // ResolveSlotSchedule validates a requested slot + delivery date against the

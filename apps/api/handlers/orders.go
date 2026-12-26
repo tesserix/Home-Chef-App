@@ -364,7 +364,7 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 	// Capacity cutoff (#48): a chef can auto-close ordering once their meal
 	// cutoffs have passed (extends pause-receiving).
 	// Today's cutoff says nothing about a slot reserved for a later day. (#969)
-	if capDay.Equal(today) && services.IsPastDailyClose(capSettings, now, chefLoc) {
+	if slotScheduledFor == nil && capDay.Equal(today) && services.IsPastDailyClose(capSettings, now, chefLoc) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "This kitchen has closed ordering for today."})
 		return
 	}
