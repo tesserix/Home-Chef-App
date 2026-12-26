@@ -71,6 +71,8 @@ func TestRegionalWeeklyMenu(t *testing.T) {
 	// A closed kitchen can take a future reservation, but must reject that
 	// same dish on another date and must reserve only the selected day.
 	customer := regionalDriverUser(t, db)
+	require.NoError(t, db.Exec("UPDATE chef_profiles SET mode='test',payment_provider='stripe',stripe_account_id='acct_fixture',stripe_charges_enabled=true WHERE id=?", chef).Error)
+	require.NoError(t, db.Exec("UPDATE menu_items SET mode='test' WHERE chef_id=?", chef).Error)
 	require.NoError(t, db.Exec("UPDATE chef_profiles SET offers_pickup=true, accepting_orders=false, payout_country='AU' WHERE id=?", chef).Error)
 	settings := models.ChefCapacitySettings{ChefID: chef, SlotsEnabled: true, CutoffEnabled: true,
 		DinnerSlotStart: "20:00", DinnerSlotEnd: "21:00", DinnerCutoff: "00:00"}
@@ -87,6 +89,7 @@ func TestRegionalWeeklyMenu(t *testing.T) {
 	require.NoError(t, db.Model(&dish).Update("daily_capacity", 1).Error)
 	router.POST("/orders", func(c *gin.Context) {
 		c.Set("userID", customer)
+		c.Set("userEmail", services.DefaultTestModePolicy().ViewerEmails[0])
 		(&OrderHandler{}).CreateOrder(c)
 	})
 	place := func(date string, want int) {
@@ -108,6 +111,40 @@ func TestRegionalWeeklyMenu(t *testing.T) {
 	require.Equal(t, day.Format(time.DateOnly), services.ReservedDay(&order).Format(time.DateOnly))
 	require.Equal(t, "AUD", order.Currency)
 	require.Equal(t, 20, order.ScheduledFor.In(loc).Hour())
+	require.Equal(t, models.ChefModeTest, order.Mode)
+	amount := services.ToMinor(order.Total, order.Currency)
+	stub := &stripeGatewayStub{intent: &services.StripePaymentIntent{
+		ID: "pi_weekly_fixture", OnBehalfOf: "acct_fixture", Amount: amount,
+		Currency: "aud", Status: "requires_payment_method", ClientSecret: "fixture",
+	}}
+	endpoint := "/payments/order/" + order.ID.String()
+	created := callPay(customer, "POST", endpoint+"/create", func(r *gin.Engine, h *PaymentHandler) {
+		h.stripe = stub
+		regCreate(r, h)
+	}, nil)
+	require.Equal(t, 200, created.Code)
+	require.Len(t, stub.created, 1)
+	require.Equal(t, amount, stub.created[0].Amount)
+	require.Equal(t, order.ID.String(), stub.created[0].Metadata["order_id"])
+	verify := func(want int) {
+		w := callPay(customer, "POST", endpoint+"/verify", func(r *gin.Engine, h *PaymentHandler) {
+			h.stripe = stub
+			regVerify(r, h)
+		}, map[string]string{"stripePaymentIntentId": stub.intent.ID})
+		require.Equal(t, want, w.Code, w.Body.String())
+	}
+	verify(400)
+	stub.intent.Status = "succeeded"
+	stub.intent.AmountReceived = amount
+	verify(200)
+	verify(200)
+	require.NoError(t, db.First(&order, order.ID).Error)
+	require.Equal(t, models.PaymentCompleted, order.PaymentStatus)
+	for _, subject := range []string{services.SubjectChefNewOrder, "orders.paid"} {
+		var count int64
+		require.NoError(t, db.Model(&models.OutboxEvent{}).Where("aggregate_id=? AND subject=?", order.ID.String(), subject).Count(&count).Error)
+		require.EqualValues(t, 1, count)
+	}
 	require.NoError(t, services.ReleaseOrderCapacity(db, &order))
 	limit := 1
 	_, sold := services.RemainingToday(dish.ID, &limit, day)
