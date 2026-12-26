@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
 	"os"
@@ -383,5 +384,56 @@ func TestCognitoLoginKeepsCallbackAndStateOnRequestedRegisteredHost(t *testing.T
 		require.NoError(t, err)
 		require.Equal(t, "https://"+host+"/auth/callback", target.Query().Get("redirect_uri"))
 		require.Equal(t, "https://admin.example.test/auth/callback", h.OAuthByApp["admin-portal"].RedirectURL)
+	}
+}
+
+func TestLoginCallbackBrowserCookiePath(t *testing.T) {
+	for _, prefix := range []string{"/bff", ""} {
+		t.Run("public"+prefix, func(t *testing.T) {
+			const origin = "https://vendors.fe3dr.com"
+			callback := prefix + "/auth/callback"
+			path := filepath.Join(t.TempDir(), "products.json")
+			require.NoError(t, os.WriteFile(path, []byte(`{"products":[{"apps":[{"name":"vendor","hosts":["vendors.fe3dr.com"],"callbackPath":"`+callback+`"}]}]}`), 0600))
+			h := newHandlers(t, &fakeAPI{})
+			var err error
+			h.Registry, err = productregistry.Load(path)
+			require.NoError(t, err)
+			h.StateManager, err = NewBrowserStateManager(stateTestKey(t), true)
+			require.NoError(t, err)
+			h.OAuthByApp["vendor"] = h.OAuthByApp["admin-portal"]
+			h.OAuthByApp["vendor"].RedirectURL = origin + callback
+			router := gin.New()
+			h.Register(router)
+			login := httptest.NewRecorder()
+			router.ServeHTTP(login, httptest.NewRequest("GET", origin+"/auth/login", nil))
+			require.Equal(t, http.StatusFound, login.Code)
+			target, err := login.Result().Location()
+			require.NoError(t, err)
+			publicURL, err := url.Parse(target.Query().Get("redirect_uri"))
+			require.NoError(t, err)
+			require.Equal(t, origin+callback, publicURL.String())
+			jar, err := cookiejar.New(nil)
+			require.NoError(t, err)
+			start, err := url.Parse(origin + prefix + "/auth/login")
+			require.NoError(t, err)
+			jar.SetCookies(start, login.Result().Cookies())
+			require.Empty(t, jar.Cookies(start))
+			require.Len(t, jar.Cookies(publicURL), 1)
+			// The load balancer removes /bff after the browser chooses cookies.
+			visit := func() *httptest.ResponseRecorder {
+				req := httptest.NewRequest("GET", origin+"/auth/callback?state="+target.Query().Get("state"), nil)
+				for _, cookie := range jar.Cookies(publicURL) {
+					req.AddCookie(cookie)
+				}
+				w := httptest.NewRecorder()
+				router.ServeHTTP(w, req)
+				jar.SetCookies(publicURL, w.Result().Cookies())
+				return w
+			}
+			// No external provider in this fixture. A valid state reaches configuration lookup.
+			require.Contains(t, visit().Body.String(), "no_oauth_config")
+			require.Empty(t, jar.Cookies(publicURL))
+			require.Contains(t, visit().Body.String(), "bad_state")
+		})
 	}
 }
