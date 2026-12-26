@@ -53,7 +53,7 @@ locals {
   images = {
     api        = "sha256:aa2f67b2933c36a52de5b8f5ce0b7fd90bcd490a8ef999cc2c3e73b83c97f542"
     chef-agent = "sha256:d7bc39b9881f2a81d9d2cd15a1e380f54ae43b74c1a4e9d435309657358fc6b9"
-    auth-bff   = "sha256:6b18e523ea0345f022918480aac270009482eb9708744ca84a9b810173e225ed"
+    auth-bff   = "sha256:33718d70f0a4f48b461c54ea2d9007f56639d7d1f5e2c10c9763b3c1f5783311"
   }
   signup_parameter_arn = "arn:aws:ssm:ap-south-1:838547582458:parameter/fe3dr/production/slack/signup-webhook"
   issuer               = "https://${aws_cognito_user_pool.users.endpoint}"
@@ -113,7 +113,8 @@ resource "aws_ecs_task_definition" "application" {
       secrets = concat(local.stripe_au_sandbox ? [{ name = "STRIPE_AU_TEST_SECRET_KEY", valueFrom = "${aws_secretsmanager_secret.runtime.arn}:stripe_au_test_secret_key::" }] : [], [{ name = "CHEF_AGENT_TOKEN", valueFrom = "${aws_secretsmanager_secret.chef_agent.arn}:token::" }, { name = "SLACK_SIGNUP_WEBHOOK", valueFrom = local.signup_parameter_arn }], [for field, env in { db_password = "DB_PASSWORD", bff_hmac_key = "BFF_INTERNAL_HMAC_KEY" } : { name = env, valueFrom = "${aws_secretsmanager_secret.runtime.arn}:${field}::" }])
     },
     {
-      name              = "auth-bff", image = "${aws_ecr_repository.images["auth-bff"].repository_url}@${local.images["auth-bff"]}", essential = true,
+      # The hosted release role publishes auth-bff tags in the API repository.
+      name              = "auth-bff", image = "${aws_ecr_repository.images["api"].repository_url}@${local.images["auth-bff"]}", essential = true,
       memoryReservation = 128, portMappings = [{ containerPort = 8081 }], logConfiguration = local.log_configuration,
       environment = [for key, value in {
         HOMECHEF_ADMIN_ALLOWED_EMAILS  = "samyak.rout@gmail.com"
