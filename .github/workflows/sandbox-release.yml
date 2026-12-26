@@ -29,6 +29,7 @@ jobs:
       - run: |
           bash -n infra/aws/production/sandbox-release/deploy.sh
           bash -n infra/aws/production/sandbox-release/publish.sh
+      - run: bash infra/aws/production/sandbox-release/check-reference.sh
       - run: bash infra/aws/production/sandbox-release/prepare.sh
         if: always()
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
