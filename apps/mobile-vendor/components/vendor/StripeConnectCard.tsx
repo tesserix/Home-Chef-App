@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { api } from '../../lib/api';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { CheckCircle2, ChevronDown, ChevronUp, Globe, TriangleAlert } from 'lucide-react-native';
@@ -20,9 +22,36 @@ import {
 // verification, and poll the status afterwards since the redirect lands on the
 // web portal, never back in the app.
 
+interface PracticeStatus {
+  configured: boolean;
+  liveConfigured: boolean;
+  connected?: boolean;
+  ready?: boolean;
+  paid?: boolean;
+  onboardingUrl?: string;
+}
+
 export function StripeConnectCard({ country, currency }: { country: string; currency: string }) {
   const { showAlert } = useAlert();
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
+  const practice = useQuery({
+    queryKey: ['chef', 'stripe-sandbox', country],
+    queryFn: () => api.get<PracticeStatus>('/chef/stripe/sandbox').then(r => r.data),
+    refetchOnMount: 'always',
+    retry: false,
+  });
+  const runPractice = useMutation({
+    mutationFn: (action: 'connect' | 'checkout') =>
+      api.post<PracticeStatus>('/chef/stripe/sandbox/' + action, {}).then(r => r.data),
+    onSuccess: async result => {
+      if (result.onboardingUrl?.startsWith('https://connect.stripe.com/')) {
+        await WebBrowser.openBrowserAsync(result.onboardingUrl);
+      }
+      await practice.refetch();
+    },
+    onError: e => showAlert('Practice checkout', getServerErrorMessage(e, 'Please try again later.')),
+  });
+  const test = practice.data;
 
   const { data, isLoading, refetch } = useStripeConnectStatus(open);
   const createAccount = useCreateStripeAccount();
@@ -64,6 +93,28 @@ export function StripeConnectCard({ country, currency }: { country: string; curr
 
   return (
     <View style={styles.card}>
+      <Text style={styles.title}>Stripe sandbox</Text>
+      <Text style={styles.para}>Practise with a test account. Use Stripe test details only. No real money moves and no meal is sent to the kitchen.</Text>
+      {practice.isLoading ? <ActivityIndicator /> : practice.isError ? (
+        <Text style={styles.para}>Could not retrieve your test account.</Text>
+      ) : !test?.configured ? (
+        <Text style={styles.para}>Sandbox setup is pending for {country}. Contact Fe3dr support.</Text>
+      ) : test.paid ? (
+        <Text style={styles.title}>Practice payment confirmed · {currency} 12.50</Text>
+      ) : (
+        <>
+          {test.ready && <Text style={styles.para}>One sample meal · {currency} 12.50 · Stripe test card</Text>}
+          <PrimaryButton
+            label={test.ready ? 'Pay for practice order' : test.connected ? 'Continue test onboarding' : 'Set up a test account'}
+            loading={runPractice.isPending}
+            disabled={runPractice.isPending || practice.isFetching}
+            onPress={() => runPractice.mutate(test.ready ? 'checkout' : 'connect')}
+          />
+        </>
+      )}
+      <Pressable accessibilityRole="button" onPress={() => void practice.refetch()} style={styles.headerRow}>
+        <Text style={styles.para}>Refresh account status</Text>
+      </Pressable>
       <Pressable
         onPress={() => setOpen((v) => !v)}
         accessibilityRole="button"
@@ -75,9 +126,9 @@ export function StripeConnectCard({ country, currency }: { country: string; curr
             <View style={styles.headerLeft}>
               <Globe size={18} color={theme.colors.ink.soft} />
               <View style={{ flex: 1 }}>
-                <Text style={styles.title}>Stripe payouts</Text>
+                <Text style={styles.title}>Live Stripe payouts</Text>
                 <Text style={styles.caption}>
-                  Earnings settle to your bank in {currency} through Stripe.
+                  Set up real payouts separately in {currency}. Test details are never promoted.
                 </Text>
               </View>
             </View>
@@ -104,14 +155,16 @@ export function StripeConnectCard({ country, currency }: { country: string; curr
               </View>
             ) : null}
 
-            {!connected ? (
+            {!connected && test?.liveConfigured === false ? (
+              <Text style={styles.para}>Live onboarding is not enabled for your kitchen yet.</Text>
+            ) : !connected ? (
               <>
                 <Text style={styles.para}>
                   Stripe verifies your identity and bank account on their own pages. Have your
                   photo ID and bank details ready.
                 </Text>
                 <PrimaryButton
-                  label={busy ? 'Opening Stripe…' : 'Set up Stripe payouts'}
+                  label={busy ? 'Opening Stripe…' : 'Set up live Stripe payouts'}
                   disabled={busy}
                   loading={busy}
                   onPress={onStart}

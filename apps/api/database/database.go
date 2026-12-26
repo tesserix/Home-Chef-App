@@ -276,6 +276,7 @@ func Migrate() error {
 		// Chef capacity & cutoff controls (#48)
 		&models.MenuItemDailySales{},
 		&models.ChefCapacitySettings{},
+		&models.StripeSandbox{},
 
 		// Scheduled delivery slots (#51)
 		&models.ChefSlotDailyBookings{},
