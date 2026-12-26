@@ -353,7 +353,7 @@ func (h *PaymentHandler) createStripePayment(c *gin.Context, order *models.Order
 	}
 
 	if order.PaymentMethod == services.StripeReaderMethod {
-		processReader(c, st, order, pi)
+		processReader(c, st, order, pi, false)
 		return
 	}
 	c.Header("Cache-Control", "no-store")

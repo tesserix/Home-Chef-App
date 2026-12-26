@@ -753,7 +753,6 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 		FulfillmentType:           fulfillment,
 		EstimatedPrepTime:         prepMinutes,
 	}
-	// A resolved slot window is authoritative over any client-sent ScheduledFor.
 	if req.PayAtReader {
 		if fulfillment != models.FulfillmentPickup || orderCurrency != "AUD" || services.StripeReaderFor(database.DB, &chef) == "" {
 			c.JSON(http.StatusConflict, gin.H{"error": "Reader unavailable for this pickup"})
@@ -762,6 +761,7 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 		order.PaymentMethod = services.StripeReaderMethod
 		order.PaymentProvider = models.PaymentProviderStripe
 	}
+	// A resolved slot window is authoritative over any client-sent ScheduledFor.
 	if slotScheduledFor != nil {
 		order.ScheduledFor = slotScheduledFor
 	}

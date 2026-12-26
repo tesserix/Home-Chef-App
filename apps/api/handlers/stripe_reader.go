@@ -19,7 +19,8 @@ func (h *PaymentHandler) CollectOnReader(c *gin.Context) {
 	actor, ok := middleware.GetUserID(c)
 	kitchen, _ := middleware.KitchenUserID(c)
 	var req struct {
-		Number string `json:"orderNumber" binding:"required,max=80"`
+		CheckOnly bool   `json:"checkOnly"`
+		Number    string `json:"orderNumber" binding:"required,max=80"`
 	}
 	if !ok || actor != kitchen || c.ShouldBindJSON(&req) != nil {
 		c.AbortWithStatus(http.StatusForbidden)
@@ -44,10 +45,24 @@ func (h *PaymentHandler) CollectOnReader(c *gin.Context) {
 		c.AbortWithStatus(http.StatusConflict)
 		return
 	}
+	if req.CheckOnly {
+		client := h.stripePayments(order.Mode, "AU")
+		if client == nil || order.StripePaymentIntentID == "" || client.IsTestMode() != (order.Mode == models.ChefModeTest) {
+			c.AbortWithStatus(http.StatusConflict)
+			return
+		}
+		pi, err := client.FetchPaymentIntent(c.Request.Context(), order.StripePaymentIntentID)
+		if err != nil || pi == nil || pi.ID != order.StripePaymentIntentID || pi.Livemode == client.IsTestMode() {
+			c.AbortWithStatus(http.StatusBadGateway)
+			return
+		}
+		processReader(c, client, &order, pi, true)
+		return
+	}
 	h.createStripePayment(c, &order, order.CustomerID)
 }
 
-func processReader(c *gin.Context, st stripePayments, order *models.Order, pi *services.StripePaymentIntent) {
+func processReader(c *gin.Context, st stripePayments, order *models.Order, pi *services.StripePaymentIntent, checkOnly bool) {
 	client, ok := st.(interface {
 		SendToReader(context.Context, string, string) error
 	})
@@ -64,7 +79,7 @@ func processReader(c *gin.Context, st stripePayments, order *models.Order, pi *s
 		c.JSON(http.StatusOK, gin.H{"status": "completed"})
 		return
 	}
-	if pi.Status == "requires_payment_method" {
+	if !checkOnly && pi.Status == "requires_payment_method" {
 		reader := services.StripeReaderFor(database.DB, &order.Chef)
 		if err := client.SendToReader(c.Request.Context(), reader, pi.ID); err != nil {
 			c.JSON(http.StatusBadGateway, gin.H{"error": "Check the reader and order before retrying"})

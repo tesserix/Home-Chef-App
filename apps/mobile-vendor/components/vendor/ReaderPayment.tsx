@@ -16,9 +16,9 @@ export function ReaderPayment() {
     retry: false,
   });
   const payment = useMutation({
-    mutationFn: async () => (await api.post<ReaderResult>('/chef/stripe/reader', { orderNumber: number.trim() })).data,
+    mutationFn: async (checkOnly: boolean) => (await api.post<ReaderResult>('/chef/stripe/reader', { orderNumber: number.trim(), checkOnly })).data,
     onSuccess: (result) => {
-      if (result.status === 'completed') void cache.invalidateQueries({ queryKey: ['vendor-orders'] });
+      if (result.status === 'completed') void cache.invalidateQueries({ queryKey: ['chef', 'orders'] });
     },
     onSettled: () => { sending.current = false; },
     retry: false,
@@ -37,7 +37,7 @@ export function ReaderPayment() {
           style={{ borderWidth: 1, borderColor: '#878781', borderRadius: 8, padding: 12 }} />
         <Pressable accessibilityRole="button" disabled={!number.trim() || payment.isPending}
           onPress={() => {
-            if (!sending.current) { sending.current = true; payment.mutate(); }
+            if (!sending.current) { sending.current = true; payment.mutate(Boolean(payment.data)); }
           }} style={{ paddingVertical: 12 }}>
           <Text style={{ fontWeight: '600' }}>{payment.isPending ? 'Checking…' : payment.data ? 'Check payment' : 'Send to reader'}</Text>
         </Pressable>

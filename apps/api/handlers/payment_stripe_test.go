@@ -420,3 +420,51 @@ func TestReaderCannotTakeOverOnlineOrForeignCheckout(t *testing.T) {
 	require.Empty(t, orderColumn(t, db, id, "stripe_payment_intent_id"))
 	require.Zero(t, countOutbox(t, db, "orders.paid"))
 }
+
+type kitchenReaderStub struct {
+	stripeGatewayStub
+	readers []string
+}
+
+func (s *kitchenReaderStub) SendToReader(_ context.Context, reader, intent string) error {
+	s.readers = append(s.readers, reader+"/"+intent)
+	return nil
+}
+
+func TestKitchenReaderChargesOnceAndRechecksBeforeFulfilment(t *testing.T) {
+	db := setupPayDB(t)
+	owner := payUser(t, db, "chef")
+	chef := payChef(t, db, owner)
+	buyer := payUser(t, db, "customer")
+	id := payOrderOn(t, db, "stripe", buyer, chef, "pending", 35, "", "")
+	require.NoError(t, db.Exec("ALTER TABLE orders ADD COLUMN fulfillment_type TEXT DEFAULT 'pickup'").Error)
+	require.NoError(t, db.Exec("UPDATE chef_profiles SET mode='test', payout_country='AU', stripe_account_id='acct_au', stripe_charges_enabled=1 WHERE id=?", chef).Error)
+	require.NoError(t, db.Exec("UPDATE orders SET mode='test', currency='AUD', payment_method='stripe_reader', commission_rate=10 WHERE id=?", id).Error)
+	require.NoError(t, db.Exec("INSERT INTO platform_settings(key,value) VALUES (?,?)", "stripe.AU.reader.test."+chef.String(), "tmr_kitchen").Error)
+	stub := &kitchenReaderStub{}
+	stub.intent = &services.StripePaymentIntent{ID: "pi_reader", OnBehalfOf: "acct_au", Amount: 3500, Currency: "aud", Status: "requires_payment_method", PaymentMethodTypes: []string{"card_present"}, ClientSecret: "do_not_expose"}
+	register := func(r *gin.Engine, h *PaymentHandler) {
+		h.stripe = stub
+		r.POST("/reader", h.CollectOnReader)
+	}
+	body := map[string]any{"orderNumber": orderColumn(t, db, id, "order_number"), "readerId": "tmr_other", "amount": 1}
+	require.Equal(t, 404, callPay(buyer, http.MethodPost, "/reader", register, body).Code)
+	res := callPay(owner, http.MethodPost, "/reader", register, body)
+	require.Equal(t, 202, res.Code, res.Body.String())
+	require.NotContains(t, res.Body.String(), "do_not_expose")
+	require.Len(t, stub.created, 1)
+	require.True(t, stub.created[0].CardPresent)
+	require.Equal(t, 3500, stub.created[0].Amount)
+	body["checkOnly"] = true
+	require.Equal(t, 202, callPay(owner, http.MethodPost, "/reader", register, body).Code)
+	require.Equal(t, []string{"tmr_kitchen/pi_reader"}, stub.readers)
+	require.Zero(t, countOutbox(t, db, "orders.paid"))
+	stub.intent.Status, stub.intent.Method, stub.intent.AmountReceived = "succeeded", "card_present", 3500
+	for range 2 {
+		res = callPay(owner, http.MethodPost, "/reader", register, body)
+		require.Equal(t, 200, res.Code, res.Body.String())
+	}
+	require.Len(t, stub.created, 1)
+	require.EqualValues(t, 1, countOutbox(t, db, "orders.paid"))
+	require.EqualValues(t, 1, countOutbox(t, db, services.SubjectChefNewOrder))
+}
