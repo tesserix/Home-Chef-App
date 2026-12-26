@@ -65,7 +65,7 @@ func (h *Handlers) Login(c *gin.Context) {
 		return
 	}
 	pkce := oauth2.GenerateVerifier()
-	state, err := h.StateManager.Begin(c.Writer, StateEntry{
+	state, err := h.StateManager.Begin(c.Writer, app.PublicCallbackPath(), StateEntry{
 		AppName:          app.Name,
 		Nonce:            nonce,
 		ReturnTo:         safeReturnTo(c.Query("return_to")),
@@ -93,7 +93,7 @@ func (h *Handlers) Callback(c *gin.Context) {
 		return
 	}
 	state := c.Query("state")
-	entry, ok := h.StateManager.Take(c.Writer, c.Request, state)
+	entry, ok := h.StateManager.Take(c.Writer, c.Request, app.PublicCallbackPath(), state)
 	if !ok {
 		c.JSON(http.StatusForbidden, gin.H{"error": "bad_state"})
 		return

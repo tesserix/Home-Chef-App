@@ -55,7 +55,7 @@ type recordingStateManager struct {
 	err   error
 }
 
-func (s *recordingStateManager) Begin(_ http.ResponseWriter, entry StateEntry) (string, error) {
+func (s *recordingStateManager) Begin(_ http.ResponseWriter, _ string, entry StateEntry) (string, error) {
 	s.entry = entry
 	if s.err != nil {
 		return "", s.err
@@ -64,7 +64,7 @@ func (s *recordingStateManager) Begin(_ http.ResponseWriter, entry StateEntry) (
 	return s.state, nil
 }
 
-func (s *recordingStateManager) Take(http.ResponseWriter, *http.Request, string) (StateEntry, bool) {
+func (s *recordingStateManager) Take(http.ResponseWriter, *http.Request, string, string) (StateEntry, bool) {
 	return StateEntry{}, false
 }
 
