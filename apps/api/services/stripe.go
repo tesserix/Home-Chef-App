@@ -13,6 +13,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -58,6 +59,13 @@ var (
 )
 
 func fetchStripeFor(ctx context.Context, mode string, countries ...string) (*StripeClient, error) {
+	bundle, found, err := platformStripeBundle(ctx, mode, countries...)
+	if err != nil {
+		return nil, err
+	}
+	if found {
+		return &StripeClient{secretKey: bundle.SecretKey, publishableKey: bundle.PublishableKey, webhookSecret: bundle.WebhookSecret, keyID: bundle.KeyID, fetchedAt: time.Now()}, nil
+	}
 	skName, pkName, whName, idName := StripeSecretNames(mode, countries...)
 	sk, skErr := GetPlatformSecret(ctx, skName)
 	pk, _ := GetPlatformSecret(ctx, pkName)
@@ -157,6 +165,7 @@ func InitStripe() {
 // Uses "express" accounts by default — Stripe hosts the onboarding flow
 // (KYC, bank details) so we don't have to build country-specific forms.
 type StripeConnectAccountRequest struct {
+	RequestPayTo   bool
 	IdempotencyKey string
 	Type           string // express, standard, custom
 	Country        string // ISO-3166 alpha-2 (e.g. "US", "GB")
@@ -165,6 +174,9 @@ type StripeConnectAccountRequest struct {
 }
 
 type StripeConnectAccountResponse struct {
+	Capabilities struct {
+		PayTo string `json:"payto_payments"`
+	} `json:"capabilities"`
 	ID      string `json:"id"`
 	Object  string `json:"object"`
 	Country string `json:"country"`
@@ -199,6 +211,9 @@ func (c *StripeClient) CreateConnectAccount(req *StripeConnectAccountRequest) (*
 	form.Set("business_type", businessType)
 	form.Set("capabilities[transfers][requested]", "true")
 	form.Set("capabilities[card_payments][requested]", "true")
+	if req.RequestPayTo && req.Country == "AU" {
+		form.Set("capabilities[payto_payments][requested]", "true")
+	}
 
 	resp, err := c.doFormRequestContext(context.Background(), "POST", "/accounts", form, req.IdempotencyKey)
 	if err != nil {
@@ -261,6 +276,7 @@ func (c *StripeClient) FetchConnectAccount(accountID string) (*StripeConnectAcco
 // connected account ID (so funds settle directly), and an application fee
 // for the platform cut.
 type StripePaymentIntentRequest struct {
+	CardPresent         bool
 	IdempotencyKey      string
 	Amount              int
 	Currency            string
@@ -274,7 +290,14 @@ type StripePaymentIntentRequest struct {
 	DeferTransfer bool
 }
 
+// OffersPayTo reflects Stripe's dynamic payment methods for this intent.
+func (pi *StripePaymentIntent) OffersPayTo() bool {
+	return strings.EqualFold(pi.Currency, "aud") && slices.Contains(pi.PaymentMethodTypes, "payto")
+}
+
 type StripePaymentIntent struct {
+	PaymentMethodTypes []string `json:"payment_method_types"`
+	Method             string   `json:"-"`
 	LatestCharge   string `json:"latest_charge"`
 	OnBehalfOf     string `json:"on_behalf_of"`
 	Livemode       bool   `json:"livemode"`
@@ -293,7 +316,12 @@ func paymentIntentForm(req *StripePaymentIntentRequest) url.Values {
 	form := url.Values{}
 	form.Set("amount", strconv.Itoa(req.Amount))
 	form.Set("currency", strings.ToLower(req.Currency))
-	form.Set("automatic_payment_methods[enabled]", "true")
+	if req.CardPresent {
+		form.Set("payment_method_types[]", "card_present")
+		form.Set("capture_method", "automatic")
+	} else {
+		form.Set("automatic_payment_methods[enabled]", "true")
+	}
 	if req.ReceiptEmail != "" {
 		form.Set("receipt_email", req.ReceiptEmail)
 	}
@@ -331,15 +359,29 @@ func (c *StripeClient) CreatePaymentIntent(ctx context.Context, req *StripePayme
 }
 
 func (c *StripeClient) FetchPaymentIntent(ctx context.Context, id string) (*StripePaymentIntent, error) {
-	resp, err := c.doFormRequestContext(ctx, "GET", "/payment_intents/"+url.PathEscape(id), nil, "")
+	resp, err := c.doFormRequestContext(ctx, "GET", "/payment_intents/"+url.PathEscape(id)+"?expand[]=payment_method", nil, "")
 	if err != nil {
 		return nil, err
 	}
-	var result StripePaymentIntent
+	var result struct {
+		StripePaymentIntent
+		MethodDetails struct {
+			Type string `json:"type"`
+			Card struct {
+				Wallet struct {
+					Type string `json:"type"`
+				} `json:"wallet"`
+			} `json:"card"`
+		} `json:"payment_method"`
+	}
 	if err := json.Unmarshal(resp, &result); err != nil {
 		return nil, fmt.Errorf("failed to parse payment intent: %w", err)
 	}
-	return &result, nil
+	result.Method = result.MethodDetails.Type
+	if wallet := result.MethodDetails.Card.Wallet.Type; result.Method == "card" && wallet != "" {
+		result.Method = wallet
+	}
+	return &result.StripePaymentIntent, nil
 }
 
 // CancelPaymentIntent retires an unpaid intent before a settlement replacement.

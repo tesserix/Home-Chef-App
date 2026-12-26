@@ -17,7 +17,7 @@ import { useAlert, type SheetHandle } from '@homechef/mobile-shared/ui';
 import { useRouter } from 'expo-router';
 import { friendlyErrorMessage } from '../../lib/errors';
 import { formatMoney } from '../../lib/format';
-import { refundDestinationLine } from '../../lib/refund-destination';
+import { refundDestinationLine, refundPending } from '../../lib/refund-destination';
 import { estimateCancellationRefund, toPaise } from '../../lib/cancellation-refund-estimate';
 import type { Order } from '../../types/customer';
 import { DisputeReasonSheet } from './DisputeReasonSheet';
@@ -84,13 +84,14 @@ const OWNING_FLOW: Partial<
 // Money renders through lib/format.ts like every other figure in the app. The
 // local `(paise / 100).toFixed(0)` this replaced turned ₹377.07 into "₹377" —
 // three rupees adrift from what the customer can check against their bank.
-const money = (paise: number) => formatMoney(paise / 100);
+
 
 export function CancellationSection({
   orderId,
   status,
   paymentStatus,
   source,
+  currency,
   walletRefunded,
   loyaltyRefunded,
   pricing,
@@ -99,6 +100,7 @@ export function CancellationSection({
   status: string;
   paymentStatus?: string;
   source?: Order['source'];
+  currency?: string | null;
   walletRefunded?: number;
   loyaltyRefunded?: number;
   pricing?: CancellationPricing;
@@ -147,6 +149,7 @@ export function CancellationSection({
     return (
       <View style={styles.card}>
         <StatusView
+          currency={currency}
           request={request}
           orderId={orderId}
           onDispute={() => disputeSheetRef.current?.present()}
@@ -198,6 +201,10 @@ export function CancellationSection({
         onSuccess: (data) => {
           setExpanded(false);
           const settled = data?.request as CancellationRequest | undefined;
+          if (refundPending(settled)) {
+            showAlert('Cancellation received', 'Refund confirmation is pending. Check this order for updates.');
+            return;
+          }
           if (settled?.status === 'auto_refunded') {
             // Deliberately no destination here. The rail split lives on the order
             // row, which this screen has not refetched yet at the moment the alert
@@ -206,7 +213,7 @@ export function CancellationSection({
             // refreshed order lands.
             showAlert(
               'Order cancelled',
-              `${money(settled.refundTotalPaise ?? 0)} has been refunded. The breakdown is on your order.`,
+              `${formatMoney((settled.refundTotalPaise ?? 0) / 100, currency)} has been refunded. The breakdown is on your order.`,
             );
             return;
           }
@@ -297,6 +304,7 @@ export function CancellationSection({
           it mid-exit-animation. SheetBase renders nothing until presented. */}
       {estimate ? (
         <CancelRefundSheet
+          currency={currency}
           ref={refundSheetRef}
           estimate={estimate}
           creditApplied={pricing?.creditApplied ?? 0}
@@ -311,6 +319,7 @@ function StatusView({
   request,
   onDispute,
   disputePending,
+  currency,
   walletRefunded,
   loyaltyRefunded,
 }: {
@@ -318,9 +327,13 @@ function StatusView({
   orderId: string;
   onDispute: () => void;
   disputePending: boolean;
+  currency?: string | null;
   walletRefunded?: number;
   loyaltyRefunded?: number;
 }) {
+  if (refundPending(request)) {
+    return <Text style={styles.statusBody}>Cancellation received. Refund confirmation is pending.</Text>;
+  }
   switch (request.status) {
     case 'pending_vendor':
       return (
@@ -341,6 +354,7 @@ function StatusView({
               walletRefunded,
               loyaltyRefunded,
               request.refundDestination,
+              currency,
             )}
           </Text>
           {request.status === 'approved' ? (

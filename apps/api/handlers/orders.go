@@ -72,6 +72,8 @@ func NewOrderHandler() *OrderHandler {
 
 // CreateOrderRequest represents the order creation payload
 type CreateOrderRequest struct {
+	PayAtReader          bool                  `json:"payAtReader,omitempty"`
+	CheckoutID           *uuid.UUID            `json:"checkoutId,omitempty"`
 	ChefID               uuid.UUID             `json:"chefId" binding:"required"`
 	Items                []CreateOrderItem     `json:"items" binding:"required,min=1"`
 	DeliveryAddressID    *uuid.UUID            `json:"deliveryAddressId"`
@@ -261,6 +263,15 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 	var req CreateOrderRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	claim, err := checkoutClaim(userID, req)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid checkout ID"})
+		return
+	}
+	if claim.replay(c, false) {
 		return
 	}
 
@@ -749,6 +760,14 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 		FulfillmentType:           fulfillment,
 		EstimatedPrepTime:         prepMinutes,
 	}
+	if req.PayAtReader {
+		if fulfillment != models.FulfillmentPickup || orderCurrency != "AUD" || services.StripeReaderFor(database.DB, &chef) == "" {
+			c.JSON(http.StatusConflict, gin.H{"error": "Reader unavailable for this pickup"})
+			return
+		}
+		order.PaymentMethod = services.StripeReaderMethod
+		order.PaymentProvider = models.PaymentProviderStripe
+	}
 	// A resolved slot window is authoritative over any client-sent ScheduledFor.
 	if slotScheduledFor != nil {
 		order.ScheduledFor = slotScheduledFor
@@ -761,7 +780,20 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 	}
 
 	// Start transaction
-	tx := database.DB.Begin()
+	tx := database.DB.WithContext(c.Request.Context()).Begin()
+	if tx.Error != nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Checkout unavailable"})
+		return
+	}
+	if claim.key != "" {
+		order.ID = uuid.New()
+		won, err := claim.reserve(tx, order.ID)
+		if err != nil || !won {
+			tx.Rollback()
+			claim.replay(c, true)
+			return
+		}
+	}
 
 	if err := tx.Create(&order).Error; err != nil {
 		tx.Rollback()
@@ -874,7 +906,10 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 	// payment confirmation instead — see notifyChefNewOrderTx wired into each
 	// paid-transition path in handlers/payment.go.
 
-	tx.Commit()
+	if err := tx.Commit().Error; err != nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Order not confirmed. Check your orders before retrying."})
+		return
+	}
 
 	// Load the created order with items
 	database.DB.Preload("Items").First(&order, order.ID)
@@ -1046,6 +1081,13 @@ func (h *OrderHandler) CancelOrder(c *gin.Context) {
 	}
 	c.ShouldBindJSON(&req)
 
+	if order.StripePaymentIntentID != "" && (order.PaymentStatus == models.PaymentPending || order.PaymentStatus == models.PaymentFailed) {
+		if err := services.RetireUnpaidStripeIntent(c.Request.Context(), &order); err != nil {
+			c.JSON(http.StatusConflict, gin.H{"error": "Payment status is unresolved. Check your order before cancelling."})
+			return
+		}
+	}
+	priorStatus := order.Status
 	now := time.Now()
 	order.Status = models.OrderStatusCancelled
 	order.CancelledAt = &now
@@ -1056,12 +1098,19 @@ func (h *OrderHandler) CancelOrder(c *gin.Context) {
 	// Targeted Updates (not a full-row Save(&order)) so the persist writes only the
 	// cancel columns and can never clobber the payout-hold columns (#460 race 1).
 	if err := database.DB.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Model(&models.Order{}).Where("id = ?", order.ID).Updates(map[string]any{
-			"status":        order.Status,
-			"cancelled_at":  order.CancelledAt,
-			"cancel_reason": order.CancelReason,
-		}).Error; err != nil {
-			return err
+		result := tx.Model(&models.Order{}).
+			Where("id = ? AND status = ? AND payment_status = ?", order.ID, priorStatus, order.PaymentStatus).
+			Where("COALESCE(stripe_payment_intent_id, '') = ?", order.StripePaymentIntentID).
+			Updates(map[string]any{
+				"status":        order.Status,
+				"cancelled_at":  order.CancelledAt,
+				"cancel_reason": order.CancelReason,
+			})
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected != 1 {
+			return errors.New("order changed while cancelling")
 		}
 		// Release the reserved daily capacity back to the chef (#48), keyed to the
 		// order's original IST day so a next-day cancel doesn't touch today's count.

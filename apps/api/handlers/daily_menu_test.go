@@ -234,3 +234,39 @@ func TestParseDailyRangeDefault(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, 14, int(to.Sub(from).Hours()/24), "default window is today..+14d")
 }
+
+func TestRegionalDailyDraftSurvivesReloadAndModeSwitch(t *testing.T) {
+	db := regionalDriverDB(t)
+	user, chef := regionalDriverUser(t, db), uuid.New()
+	require.NoError(t, db.Exec("INSERT INTO chef_profiles(id,user_id,business_name,timezone,payout_country) VALUES (?,?,?,'Australia/Melbourne','AU')", chef, user, chef.String()).Error)
+	t.Cleanup(func() {
+		db.Exec("DELETE FROM daily_menu_items WHERE chef_id=?", chef)
+		db.Exec("DELETE FROM daily_menus WHERE chef_id=?", chef)
+		db.Exec("DELETE FROM chef_profiles WHERE id=?", chef)
+	})
+	for _, mode := range []string{"live", "test", "live"} {
+		require.NoError(t, db.Exec("UPDATE chef_profiles SET mode=? WHERE id=?", mode, chef).Error)
+		path := "/chef/daily-menu?from=2026-12-27&to=2027-01-09"
+		if mode == "test" {
+			require.Empty(t, dishesResp(t, chefReq(t, user, "GET", path, nil)))
+		}
+		body := dailyMenuUpsertRequest{Items: []dailyMenuItemInput{
+			{Slot: "lunch", Variant: "veg", Name: "Thali " + mode, Price: 12.50},
+		}}
+		w := chefReq(t, user, "PUT", "/chef/daily-menu/2026-12-27", body)
+		require.Equal(t, 200, w.Code, w.Body.String())
+		read := chefReq(t, user, "GET", path, nil)
+		require.Equal(t, 200, read.Code)
+		require.Contains(t, read.Body.String(), `"date":"2026-12-27"`)
+		items := dishesResp(t, read)
+		require.Len(t, items, 1)
+		require.Equal(t, "Thali "+mode, items[0]["name"])
+	}
+}
+
+func TestDailyMenuReadFailureIsNotAnEmptyDay(t *testing.T) {
+	db := setupDailyMenuDB(t)
+	user, _ := seedDailyChef(t, db)
+	require.NoError(t, db.Exec("DROP TABLE daily_menus").Error)
+	require.Equal(t, 500, chefReq(t, user, "GET", "/chef/daily-menu", nil).Code)
+}

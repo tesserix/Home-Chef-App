@@ -346,6 +346,7 @@ export default function CheckoutScreen() {
   const [error, setError] = useState<string | null>(null);
   const [showAddressForm, setShowAddressForm] = useState(false);
   // CW-01d: explicit per-order T&C + Refund Policy consent for RBI PA disclosure.
+  const [payAtReader, setPayAtReader] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   // Fee breakdown disclosure (R14) — collapsed by default; the itemised
   // self-delivery estimate is secondary detail, not core price transparency
@@ -565,6 +566,7 @@ export default function CheckoutScreen() {
       const paymentCredit = checkoutCreditIntent(quote?.paymentProvider, credit);
       // Step 1: Create the order on the server
       const orderResult = await createOrder.mutateAsync({
+        payAtReader: fulfillment === "pickup" && quote?.readerAvailable && payAtReader,
         chefId: cartStore.chefId,
         items: cartStore.items.map((i) => ({
           menuItemId: i.menuItemId,
@@ -605,6 +607,11 @@ export default function CheckoutScreen() {
       // Order created — the note is now persisted server-side; drop the backup.
       clearNoteDraft();
 
+      if (orderResult.data.paymentMethod === "stripe_reader") {
+        cartStore.clearCart();
+        router.replace(`/order/${orderId}`);
+        return;
+      }
       // Steps 2–3: create the payment and open the gateway. startOrderPayment
       // handles the full-wallet (already-paid) shortcut and routes to
       // /payment/result, which polls the authoritative payment status. Keep the
@@ -2069,6 +2076,14 @@ export default function CheckoutScreen() {
                 ))}
             </View>
           </View>
+        )}
+
+        {fulfillment === "pickup" && quote?.readerAvailable && (
+          <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: payAtReader }}
+            onPress={() => setPayAtReader(!payAtReader)} className="bg-canvas p-4">
+            <Text className="font-semibold text-charcoal">{payAtReader ? "✓ " : "○ "}Pay at the kitchen reader now</Text>
+            <Text className="text-sm text-charcoal-soft">Your chef receives the order after payment.</Text>
+          </Pressable>
         )}
 
         {/* ── Payment & delivery (concise; detail behind policy links) ── */}

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { refundPending } from '../lib/refund-destination';
 import { api } from '../lib/api';
 
 // Customer cancellation-with-arbitration (#475/#478). Requests a cancel, shows
@@ -53,7 +54,7 @@ export function useCancellationRequest(orderId: string | undefined) {
     enabled: Boolean(orderId),
     retry: false,
     refetchInterval: (query) =>
-      query.state.data?.status === 'pending_vendor' ? 20000 : false,
+      query.state.data?.status === 'pending_vendor' || refundPending(query.state.data) ? 20000 : false,
   });
 }
 
@@ -65,7 +66,7 @@ export function useRequestCancellation() {
       api
         .post(`/v1/orders/${vars.orderId}/cancel-request`, { reason: vars.reason })
         .then((r) => r.data),
-    onSuccess: (_d, vars) => {
+    onSettled: (_d, _error, vars) => {
       qc.invalidateQueries({ queryKey: ['order', vars.orderId] });
       qc.invalidateQueries({ queryKey: ['orders'] });
     },

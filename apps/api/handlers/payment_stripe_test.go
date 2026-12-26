@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/homechef/api/config"
 	"github.com/homechef/api/models"
 	"github.com/homechef/api/services"
@@ -330,4 +331,140 @@ func TestStripeCreateRefusesNewPaymentsWhenProviderIsOff(t *testing.T) {
 
 	require.Equal(t, http.StatusServiceUnavailable, response.Code, response.Body.String())
 	require.Empty(t, stub.created)
+}
+
+func TestPayToHandoffOnlyResumesOwnersUnpaidIntent(t *testing.T) {
+	db := setupPayDB(t)
+	customer := payUser(t, db, "customer")
+	other := payUser(t, db, "customer")
+	chef := payChef(t, db, payUser(t, db, "chef"))
+	order := payOrder(t, db, customer, chef, "pending", 50, "", "")
+	setStripeIntent(t, db, order, "pi_original")
+	require.NoError(t, db.Exec("UPDATE orders SET currency='AUD', mode='test' WHERE id=?", order).Error)
+	require.NoError(t, db.Exec("UPDATE chef_profiles SET stripe_account_id='acct_vendor' WHERE id=?", chef).Error)
+	pi := &services.StripePaymentIntent{ID: "pi_original", Amount: 5000, OnBehalfOf: "acct_vendor", Currency: "aud", ClientSecret: "fixture_secret", Status: "requires_payment_method", PaymentMethodTypes: []string{"card", "payto"}}
+	stub := &stripeGatewayStub{intent: pi}
+	register := func(r *gin.Engine, h *PaymentHandler) {
+		h.stripe = stub
+		r.POST("/payments/order/:orderId/payto", h.ResumePayTo)
+	}
+	path := "/payments/order/" + order.String() + "/payto"
+	require.Equal(t, 404, callPay(other, http.MethodPost, path, register, nil).Code)
+	for range 2 {
+		response := callPay(customer, http.MethodPost, path, register, nil)
+		require.Equal(t, 200, response.Code, response.Body.String())
+		require.Contains(t, response.Body.String(), "fixture_secret")
+		require.Equal(t, "no-store", response.Header().Get("Cache-Control"))
+	}
+	for _, status := range []string{"processing", "succeeded", "requires_action", "canceled"} {
+		pi.Status = status
+		response := callPay(customer, http.MethodPost, path, register, nil)
+		require.Equal(t, 409, response.Code)
+		require.NotContains(t, response.Body.String(), "fixture_secret")
+	}
+	pi.Status = "requires_payment_method"
+	pi.Amount++
+	require.Equal(t, 409, callPay(customer, http.MethodPost, path, register, nil).Code)
+	pi.Amount--
+	require.NoError(t, db.Exec("UPDATE orders SET status='cancelled' WHERE id=?", order).Error)
+	require.Equal(t, 409, callPay(customer, http.MethodPost, path, register, nil).Code)
+	require.Empty(t, stub.created)
+	require.Empty(t, stub.settlements)
+	require.Zero(t, countOutbox(t, db, "orders.paid"))
+}
+
+func TestPayToWebhookAndVerifyShareOneCapture(t *testing.T) {
+	db := setupPayDB(t)
+	customer := payUser(t, db, "customer")
+	chef := payChef(t, db, payUser(t, db, "chef"))
+	order := payOrder(t, db, customer, chef, "pending", 35, "", "")
+	setStripeIntent(t, db, order, "pi_payto")
+	require.NoError(t, db.Exec("UPDATE orders SET currency='AUD', mode='test' WHERE id=?", order).Error)
+	pi := &services.StripePaymentIntent{ID: "pi_payto", Amount: 3500, AmountReceived: 3500, Currency: "aud", Status: "succeeded", PaymentMethodTypes: []string{"card", "payto"}, Method: "payto"}
+	stub := &stripeGatewayStub{intent: pi}
+	event, err := json.Marshal(pi)
+	require.NoError(t, err)
+	h := &PaymentHandler{stripe: stub}
+	for range 2 {
+		require.NoError(t, h.handleStripePaymentSucceeded(t.Context(), event))
+	}
+	response := callPay(customer, http.MethodPost, "/payments/order/"+order.String()+"/verify", func(r *gin.Engine, h *PaymentHandler) {
+		h.stripe = stub
+		regVerify(r, h)
+	}, map[string]string{"stripePaymentIntentId": pi.ID})
+	require.Equal(t, 200, response.Code, response.Body.String())
+	require.Equal(t, "payto", orderColumn(t, db, order, "payment_method"))
+	require.EqualValues(t, 1, countOutbox(t, db, services.SubjectChefNewOrder))
+	require.EqualValues(t, 1, countOutbox(t, db, "orders.paid"))
+	var payload string
+	require.NoError(t, db.Raw("SELECT payload FROM outbox_events WHERE subject='orders.paid'").Scan(&payload).Error)
+	require.Contains(t, payload, `"amountMinor":3500`)
+	require.Contains(t, payload, `"method":"payto"`)
+	require.NotContains(t, payload, "client_secret")
+}
+
+func TestReaderCannotTakeOverOnlineOrForeignCheckout(t *testing.T) {
+	db := setupPayDB(t)
+	owner := payUser(t, db, "chef")
+	chef := payChef(t, db, owner)
+	buyer := payUser(t, db, "customer")
+	id := payOrderOn(t, db, "stripe", buyer, chef, "pending", 35, "", "")
+	number := orderColumn(t, db, id, "order_number")
+	register := func(r *gin.Engine, h *PaymentHandler) {
+		r.POST("/reader", h.CollectOnReader)
+	}
+	for _, user := range []uuid.UUID{buyer, owner} {
+		res := callPay(user, http.MethodPost, "/reader", register, map[string]string{"orderNumber": number})
+		require.Equal(t, 404, res.Code)
+	}
+	require.Empty(t, orderColumn(t, db, id, "stripe_payment_intent_id"))
+	require.Zero(t, countOutbox(t, db, "orders.paid"))
+}
+
+type kitchenReaderStub struct {
+	stripeGatewayStub
+	readers []string
+}
+
+func (s *kitchenReaderStub) SendToReader(_ context.Context, reader, intent string) error {
+	s.readers = append(s.readers, reader+"/"+intent)
+	return nil
+}
+
+func TestKitchenReaderChargesOnceAndRechecksBeforeFulfilment(t *testing.T) {
+	db := setupPayDB(t)
+	owner := payUser(t, db, "chef")
+	chef := payChef(t, db, owner)
+	buyer := payUser(t, db, "customer")
+	id := payOrderOn(t, db, "stripe", buyer, chef, "pending", 35, "", "")
+	require.NoError(t, db.Exec("ALTER TABLE orders ADD COLUMN fulfillment_type TEXT DEFAULT 'pickup'").Error)
+	require.NoError(t, db.Exec("UPDATE chef_profiles SET mode='test', payout_country='AU', stripe_account_id='acct_au', stripe_charges_enabled=1 WHERE id=?", chef).Error)
+	require.NoError(t, db.Exec("UPDATE orders SET mode='test', currency='AUD', payment_method='stripe_reader', commission_rate=10 WHERE id=?", id).Error)
+	require.NoError(t, db.Exec("INSERT INTO platform_settings(key,value) VALUES (?,?)", "stripe.AU.reader.test."+chef.String(), "tmr_kitchen").Error)
+	stub := &kitchenReaderStub{}
+	stub.intent = &services.StripePaymentIntent{ID: "pi_reader", OnBehalfOf: "acct_au", Amount: 3500, Currency: "aud", Status: "requires_payment_method", PaymentMethodTypes: []string{"card_present"}, ClientSecret: "do_not_expose"}
+	register := func(r *gin.Engine, h *PaymentHandler) {
+		h.stripe = stub
+		r.POST("/reader", h.CollectOnReader)
+	}
+	body := map[string]any{"orderNumber": orderColumn(t, db, id, "order_number"), "readerId": "tmr_other", "amount": 1}
+	require.Equal(t, 404, callPay(buyer, http.MethodPost, "/reader", register, body).Code)
+	res := callPay(owner, http.MethodPost, "/reader", register, body)
+	require.Equal(t, 202, res.Code, res.Body.String())
+	require.NotContains(t, res.Body.String(), "do_not_expose")
+	require.Len(t, stub.created, 1)
+	require.True(t, stub.created[0].CardPresent)
+	require.Equal(t, 3500, stub.created[0].Amount)
+	body["checkOnly"] = true
+	require.Equal(t, 202, callPay(owner, http.MethodPost, "/reader", register, body).Code)
+	require.Equal(t, []string{"tmr_kitchen/pi_reader"}, stub.readers)
+	require.Zero(t, countOutbox(t, db, "orders.paid"))
+	stub.intent.Status, stub.intent.Method, stub.intent.AmountReceived = "succeeded", "card_present", 3500
+	for range 2 {
+		res = callPay(owner, http.MethodPost, "/reader", register, body)
+		require.Equal(t, 200, res.Code, res.Body.String())
+	}
+	require.Len(t, stub.created, 1)
+	require.EqualValues(t, 1, countOutbox(t, db, "orders.paid"))
+	require.EqualValues(t, 1, countOutbox(t, db, services.SubjectChefNewOrder))
 }

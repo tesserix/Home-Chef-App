@@ -40,7 +40,7 @@ func TestDirectStripeIsolation(t *testing.T) {
 	require.NoError(t, err)
 	_,err = scoped.FetchPaymentIntent(context.Background(),"pi_fixture")
 	require.NoError(t,err)
-	_,err = scoped.CreateRefund(&StripeRefundRequest{PaymentIntent:"pi_fixture",Amount:200,ReverseTransfer:true,RefundApplicationFee:true})
+	_,err = scoped.CreateRefund(&StripeRefundRequest{IdempotencyKey:"refund",PaymentIntent:"pi_fixture",Amount:200,ReverseTransfer:true,RefundApplicationFee:true})
 	require.NoError(t,err)
 	order.Currency="INR"
 	require.Nil(t,base.ForOrder(order))

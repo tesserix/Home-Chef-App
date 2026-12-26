@@ -48,3 +48,25 @@ func TestOrderPaymentReconcile_Stripe(t *testing.T) {
 		})
 	}
 }
+
+func TestStaleStripeCheckoutRequiresConfirmedCancellation(t *testing.T) {
+	for _, status := range []string{"requires_action", "processing", "succeeded", "requires_payment_method", "canceled", "unknown"} {
+		t.Run(status, func(t *testing.T) {
+			db := setupReconcileDB(t)
+			now := time.Now()
+			o := seedStaleOrder(t, db, "stripe", "", models.ChefModeTest, now.Add(-time.Hour))
+			require.NoError(t, db.Exec("UPDATE orders SET stripe_payment_intent_id='pi_1', currency='AUD' WHERE id=?", o.ID).Error)
+			stripeMu.Lock()
+			stripeClients["AU:test"] = &StripeClient{secretKey: "sk_test_fixture", fetchedAt: now,
+				httpClient: &http.Client{Transport: stripeStub(`{"id":"pi_1","currency":"aud","amount":30000,"amount_received":0,"status":"` + status + `"}`)}}
+			stripeMu.Unlock()
+			t.Cleanup(InvalidateStripe)
+			expired, _, _, _ := runStaleOrderScanWithDB(t.Context(), db, now)
+			if status == "canceled" {
+				require.Equal(t, 1, expired)
+			} else {
+				require.Zero(t, expired)
+			}
+		})
+	}
+}

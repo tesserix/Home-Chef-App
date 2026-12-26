@@ -20,7 +20,7 @@ resource "aws_iam_role_policy" "execution" {
     { Effect = "Allow", Action = ["ecr:BatchCheckLayerAvailability", "ecr:GetDownloadUrlForLayer", "ecr:BatchGetImage"], Resource = [for repo in aws_ecr_repository.images : repo.arn] },
     { Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"], Resource = "${aws_cloudwatch_log_group.runtime.arn}:*" },
     { Effect = "Allow", Action = "ssm:GetParameters", Resource = local.signup_parameter_arn },
-    { Effect = "Allow", Action = "secretsmanager:GetSecretValue", Resource = [aws_secretsmanager_secret.runtime.arn, aws_secretsmanager_secret.chef_agent.arn] }
+    { Effect = "Allow", Action = "secretsmanager:GetSecretValue", Resource = compact([aws_secretsmanager_secret.runtime.arn, aws_secretsmanager_secret.chef_agent.arn, var.stripe_au_test_secret_arn, var.stripe_vault_key_arn]) }
   ] })
 }
 resource "aws_iam_role" "runtime" {
@@ -110,7 +110,7 @@ resource "aws_ecs_task_definition" "application" {
         POSTHOG_API_KEY             = "phc_r5ckz2krfR22o73Bq842LHGn9gXLoAMdyFBdNLPqUp9Z",
         CORS_ORIGINS                = join(",", [for host in local.hosts : "https://${host}"])
       } : { name = key, value = value }],
-      secrets = concat(local.stripe_au_sandbox ? [{ name = "STRIPE_AU_TEST_SECRET_KEY", valueFrom = "${aws_secretsmanager_secret.runtime.arn}:stripe_au_test_secret_key::" }] : [], [{ name = "CHEF_AGENT_TOKEN", valueFrom = "${aws_secretsmanager_secret.chef_agent.arn}:token::" }, { name = "SLACK_SIGNUP_WEBHOOK", valueFrom = local.signup_parameter_arn }], [for field, env in { db_password = "DB_PASSWORD", bff_hmac_key = "BFF_INTERNAL_HMAC_KEY" } : { name = env, valueFrom = "${aws_secretsmanager_secret.runtime.arn}:${field}::" }])
+      secrets = concat(local.stripe_vault_binding, var.stripe_au_test_secret_arn != "" ? local.stripe_test_bindings : local.stripe_au_sandbox ? [{ name = "STRIPE_AU_TEST_SECRET_KEY", valueFrom = "${aws_secretsmanager_secret.runtime.arn}:stripe_au_test_secret_key::" }] : [], [{ name = "CHEF_AGENT_TOKEN", valueFrom = "${aws_secretsmanager_secret.chef_agent.arn}:token::" }, { name = "SLACK_SIGNUP_WEBHOOK", valueFrom = local.signup_parameter_arn }], [for field, env in { db_password = "DB_PASSWORD", bff_hmac_key = "BFF_INTERNAL_HMAC_KEY" } : { name = env, valueFrom = "${aws_secretsmanager_secret.runtime.arn}:${field}::" }])
     },
     {
       # The hosted release role publishes auth-bff tags in the API repository.

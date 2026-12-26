@@ -521,6 +521,7 @@ type TipEligibility struct {
 func (t TipEligibility) Any() bool { return t.Chef || t.Rider }
 
 type OrderResponse struct {
+	PaymentMethod   string          `json:"paymentMethod,omitempty"`
 	ID              uuid.UUID       `json:"id"`
 	OrderNumber     string          `json:"orderNumber"`
 	Status          OrderStatus     `json:"status"`
@@ -873,6 +874,7 @@ func (o *Order) ToResponse() OrderResponse {
 			}
 			return o.FulfillmentType
 		}(),
+		PaymentMethod:    o.PaymentMethod,
 		PaymentStatus:    o.PaymentStatus,
 		PaymentProvider:  o.PaymentProvider,
 		Currency:         currency,

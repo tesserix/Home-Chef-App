@@ -43,6 +43,6 @@ func TestStripeFailureAndAccountWebhooksReportDatabaseErrors(t *testing.T) {
 	require.NoError(t, db.Exec(`DROP TABLE orders`).Error)
 	require.NoError(t, db.Exec(`DROP TABLE chef_profiles`).Error)
 	h := &PaymentHandler{}
-	require.Error(t, h.handleStripePaymentFailed(json.RawMessage(`{"id":"pi_x"}`)))
+	require.Error(t, h.handleStripePaymentFailed(json.RawMessage(`{"id":"pi_x","currency":"aud"}`)))
 	require.Error(t, h.handleStripeAccountUpdated(json.RawMessage(`{"id":"acct_1","country":"AU"}`)))
 }

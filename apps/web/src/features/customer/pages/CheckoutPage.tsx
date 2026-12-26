@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, Link } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -131,6 +131,8 @@ function slotDayLabel(dateStr: string): string {
 // UUID that the API can actually look up.
 
 export default function CheckoutPage() {
+  const attempt = useRef<{ body: string; id: string } | null>(null);
+  const [payAtReader, setPayAtReader] = useState(false);
   const [stripeCheckout, setStripeCheckout] = useState<{ orderId: string; payment: StripeCheckoutPayment } | null>(null);
   const navigate = useNavigate();
   const cart = useCartStore();
@@ -493,7 +495,8 @@ export default function CheckoutPage() {
     try {
       const paymentCredit = checkoutCreditIntent(quote?.paymentProvider, credit);
       // The backend derives the payment gateway from the kitchen market.
-      const order = await apiClient.post<Order>("/orders", {
+      const payload = {
+        payAtReader: isPickup && quote?.readerAvailable && payAtReader,
         // Map cart lines to the API item shape, including selected add-ons (#232).
         items: cart.items.map((i) => ({
           menuItemId: i.menuItemId,
@@ -522,12 +525,21 @@ export default function CheckoutPage() {
         // customer picks an address and pays; without this the server would re-read
         // them and could charge a delivery fee this page never displayed.
         surgePin: quote?.surgePin || undefined,
-      });
+      };
+      const body = JSON.stringify(payload);
+      if (attempt.current?.body !== body) attempt.current = { body, id: crypto.randomUUID() };
+      const order = await apiClient.post<Order>("/orders", { ...payload, checkoutId: attempt.current.id });
 
+      if (order.paymentMethod === "stripe_reader") {
+        cart.clearCart();
+        navigate(`/orders/${order.id}`);
+        return;
+      }
       // Step 2: Ask the backend to prepare a payment. The response shape
       // varies by provider — `provider: "stripe"` returns a PaymentIntent
       // clientSecret + publishable key.
       type StripePayment = {
+        submitted?: boolean;
         provider: "stripe";
         paid?: boolean;
         stripePaymentIntentId: string;
@@ -568,6 +580,10 @@ export default function CheckoutPage() {
       }
 
       if (paymentData.provider === "stripe") {
+        if (paymentData.submitted) {
+          navigate(`/orders/${order.id}?stripe_pi=${encodeURIComponent(paymentData.stripePaymentIntentId)}`);
+          return;
+        }
         setStripeCheckout({ orderId: order.id, payment: paymentData });
       } else if (paymentData.provider === "cashfree") {
         await confirmCashfreePayment(order, paymentData);
@@ -1367,6 +1383,19 @@ export default function CheckoutPage() {
                 <Shield className="h-5 w-5 text-herb" aria-hidden="true" />
                 Payment
               </h2>
+              {orderCurrency === "AUD" ? (
+                <div className="mt-4 space-y-2 rounded-lg border border-mist bg-paper p-4 text-sm">
+                  <p className="font-medium text-ink">Secure checkout with Stripe</p>
+                  {isPickup && quote?.readerAvailable && (
+                    <label className="flex items-start gap-3 py-2">
+                      <input type="checkbox" checked={payAtReader} onChange={(event) => setPayAtReader(event.target.checked)} />
+                      Pay at the kitchen reader now. Your chef receives the order after payment.
+                    </label>
+                  )}
+                  <p>Choose from the methods available for this order. Wallets and PayTo appear when supported.</p>
+                  <Link to="/refund" className="text-herb underline">Refund policy</Link>
+                </div>
+              ) : <>
               {/* The aggregator's own glyph was hotlinked here — the wrong
                   processor's logo, fetched from that processor, on a screen
                   Cashfree charges (#933, #1086). The disclosure below names the
@@ -1429,6 +1458,7 @@ export default function CheckoutPage() {
                   </div>
                 </div>
               </div>
+              </>}
             </section>
 
             {/* Tip */}

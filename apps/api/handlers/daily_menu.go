@@ -61,8 +61,8 @@ func parseDailyRange(c *gin.Context) (time.Time, time.Time, bool) {
 		from := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, istLoc)
 		return from, from.AddDate(0, 0, 14), true
 	}
-	from, e1 := parsePlanDate(fromStr)
-	to, e2 := parsePlanDate(toStr)
+	from, e1 := time.Parse(time.DateOnly, fromStr)
+	to, e2 := time.Parse(time.DateOnly, toStr)
 	if e1 != nil || e2 != nil {
 		return time.Time{}, time.Time{}, false
 	}
@@ -71,18 +71,23 @@ func parseDailyRange(c *gin.Context) (time.Time, time.Time, bool) {
 
 // loadDailyMenus returns the chef's day menus in [from, to], published-only when
 // requested (the public read). Items are ordered slot → sortOrder → name.
-func loadDailyMenus(chefID uuid.UUID, from, to time.Time, publishedOnly bool) []dailyMenuResponse {
-	q := database.DB.Where("chef_id = ? AND date >= ? AND date <= ?", chefID, from, to)
+func loadDailyMenus(chefID uuid.UUID, from, to time.Time, publishedOnly bool) ([]dailyMenuResponse, error) {
+	q := database.DB.Scopes(services.ChefOwnModeScope(chefID)).Where("chef_id = ? AND date >= ? AND date <= ?", chefID, from, to)
 	if publishedOnly {
 		q = q.Where("is_published = ?", true)
 	}
 	var menus []models.DailyMenu
-	q.Order("date").Find(&menus)
+	if err := q.Order("date").Find(&menus).Error; err != nil {
+		return nil, err
+	}
 
 	out := make([]dailyMenuResponse, 0, len(menus))
 	for _, m := range menus {
 		var items []models.DailyMenuItem
-		database.DB.Where("daily_menu_id = ?", m.ID).Order("slot, sort_order, name").Find(&items)
+		if err := database.DB.Where("daily_menu_id = ? AND chef_id = ? AND mode = ?", m.ID, chefID, m.Mode).
+			Order("slot, sort_order, name").Find(&items).Error; err != nil {
+			return nil, err
+		}
 		out = append(out, dailyMenuResponse{
 			Date:        m.Date.Format("2006-01-02"),
 			IsPublished: m.IsPublished,
@@ -90,7 +95,16 @@ func loadDailyMenus(chefID uuid.UUID, from, to time.Time, publishedOnly bool) []
 			Items:       items,
 		})
 	}
-	return out
+	return out, nil
+}
+
+func respondDailyMenus(c *gin.Context, chefID uuid.UUID, from, to time.Time, public bool) {
+	days, err := loadDailyMenus(chefID, from, to, public)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Unable to load daily menu"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"days": days})
 }
 
 // PutDailyMenu replaces the authed chef's dishes for one date and sets its publish
@@ -104,7 +118,7 @@ func (h *ChefHandler) PutDailyMenu(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Chef not found"})
 		return
 	}
-	date, derr := parsePlanDate(c.Param("date"))
+	date, derr := time.Parse(time.DateOnly, c.Param("date"))
 	if derr != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "date must be YYYY-MM-DD"})
 		return
@@ -173,7 +187,14 @@ func (h *ChefHandler) PutDailyMenu(c *gin.Context) {
 	now := time.Now()
 	if err := database.DB.Transaction(func(tx *gorm.DB) error {
 		var menu models.DailyMenu
-		tx.Where("chef_id = ? AND date = ?", chef.ID, date).FirstOrInit(&menu)
+		partition := services.PartitionForChef(&chef)
+		if err := tx.Where("chef_id = ? AND date = ? AND mode = ?", chef.ID, date, partition.Mode).FirstOrInit(&menu).Error; err != nil {
+			return err
+		}
+		if menu.ID == uuid.Nil {
+			menu.ID = uuid.New()
+			menu.ModePartition = partition
+		}
 		wasPublished := menu.IsPublished
 		menu.ChefID = chef.ID
 		menu.Date = date
@@ -185,12 +206,13 @@ func (h *ChefHandler) PutDailyMenu(c *gin.Context) {
 			return err
 		}
 		// Replace-all the dishes for this (chef, date).
-		if err := tx.Where("chef_id = ? AND date = ?", chef.ID, date).Delete(&models.DailyMenuItem{}).Error; err != nil {
+		if err := tx.Where("chef_id = ? AND daily_menu_id = ? AND mode = ?", chef.ID, menu.ID, partition.Mode).Delete(&models.DailyMenuItem{}).Error; err != nil {
 			return err
 		}
 		if len(items) > 0 {
 			for i := range items {
 				items[i].DailyMenuID = menu.ID
+				items[i].ModePartition = partition
 			}
 			if err := tx.Create(&items).Error; err != nil {
 				return err
@@ -198,7 +220,7 @@ func (h *ChefHandler) PutDailyMenu(c *gin.Context) {
 		}
 		// Notify followers on the unpublished→published transition (menu drop),
 		// staged in the same tx via the outbox — mirrors the weekly-menu publish.
-		if req.IsPublished && !wasPublished {
+		if req.IsPublished && !wasPublished && !chef.IsTestMode() {
 			return services.EnqueueEvent(tx, services.SubjectDailyMenuPublished, "daily_menu_published", chef.UserID, map[string]any{
 				"chef_id":   chef.ID.String(),
 				"chef_name": chef.BusinessName,
@@ -232,7 +254,7 @@ func (h *ChefHandler) GetMyDailyMenu(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "from/to must be YYYY-MM-DD"})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"days": loadDailyMenus(chef.ID, from, to, false)})
+	respondDailyMenus(c, chef.ID, from, to, false)
 }
 
 // GetPublicDailyMenu returns a chef's PUBLISHED per-date menus in range (by UUID
@@ -252,5 +274,5 @@ func (h *ChefHandler) GetPublicDailyMenu(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "from/to must be YYYY-MM-DD"})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"days": loadDailyMenus(chefID, from, to, true)})
+	respondDailyMenus(c, chefID, from, to, true)
 }

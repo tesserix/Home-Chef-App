@@ -1,6 +1,7 @@
 package services
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -90,4 +91,19 @@ func TestDeferredCancelRefund_RetriesStripeOrders(t *testing.T) {
 	require.Equal(t, 1, RetryDeferredCancelRefunds())
 	require.True(t, strings.Contains(sent, "payment_intent=pi_1"), sent)
 	require.Equal(t, "re_9", moneyOf(t, db, o).RefundID)
+}
+
+func TestCancellationRequiresConfirmedMatchingStripeRefund(t *testing.T) {
+	for _, result := range []string{
+		`{"id":"re_1","status":"pending","amount":500,"currency":"aud","payment_intent":"pi_1"}`,
+		`{"id":"re_1","status":"failed","amount":500,"currency":"aud","payment_intent":"pi_1"}`,
+		`{"id":"re_1","status":"succeeded","amount":500,"currency":"aud","payment_intent":"pi_other"}`,
+		`{"id":"re_1","status":"succeeded","amount":500,"currency":"nzd","payment_intent":"pi_1"}`,
+		`{"id":"re_1","status":"succeeded","amount":600,"currency":"aud","payment_intent":"pi_1"}`,
+	} {
+		client := StripeClient{secretKey: "sk_test_fixture", httpClient: &http.Client{Transport: stripeFunc(func(*http.Request) string { return result })}}
+		var refund StripeRefund
+		require.NoError(t, json.Unmarshal([]byte(result), &refund))
+		require.Error(t, confirmedCancellationRefund(&client, &refund, "pi_1", "aud", 500))
+	}
 }

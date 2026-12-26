@@ -41,13 +41,14 @@ interface CancelRefundSheetProps {
    *  split itself is NOT quoted: the server derives it at refund time from the
    *  captured payment, and a number invented here would be the very thing this
    *  sheet is meant to stop. */
+  currency?: string | null;
   creditApplied?: number;
   /** Submits the cancellation request. The sheet dismisses itself first. */
   onConfirm: () => void;
 }
 
 export const CancelRefundSheet = forwardRef<SheetHandle, CancelRefundSheetProps>(
-  function CancelRefundSheet({ estimate, creditApplied = 0, onConfirm }, ref) {
+  function CancelRefundSheet({ estimate, currency, creditApplied = 0, onConfirm }, ref) {
     const {
       foodPaise,
       deliveryRefundPaise,
@@ -58,7 +59,7 @@ export const CancelRefundSheet = forwardRef<SheetHandle, CancelRefundSheetProps>
       exact,
     } = estimate;
 
-    const rupees = (paise: number) => formatMoney(paise / 100);
+    const rupees = (paise: number) => formatMoney(paise / 100, currency);
 
     // Lead with the floor when there is one. On a pickup order cancelled after
     // the chef accepted, the floor is genuinely ₹0 (0% tier, no delivery fee to
@@ -133,7 +134,7 @@ export const CancelRefundSheet = forwardRef<SheetHandle, CancelRefundSheetProps>
 
           {creditApplied > 0 ? (
             <Text style={styles.footnote}>
-              You paid {formatMoney(creditApplied)} of this order with credit, so the refund is
+              You paid {formatMoney(creditApplied, currency)} of this order with credit, so the refund is
               split back across the same methods in the same proportion — part to your card, part
               to your wallet.
             </Text>

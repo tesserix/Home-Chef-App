@@ -1,3 +1,4 @@
+import { ReaderPayment } from '../../components/vendor/ReaderPayment';
 import { useMemo, useState } from "react";
 import { formatMoney } from "../../lib/format";
 import { chefPayoutAmount } from "../../lib/chefPayout";
@@ -622,6 +623,7 @@ export default function OrdersScreen() {
       {/* Zone A — Command bar */}
       <View style={styles.commandBar}>
         <Text style={styles.commandTitle}>{t("orders.title")}</Text>
+        {dashboard?.currency?.toUpperCase() === "AUD" && <ReaderPayment />}
       </View>
 
       {/* Three segments: New (accept queue) / Active (kitchen queue) / History.

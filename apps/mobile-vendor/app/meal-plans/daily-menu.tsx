@@ -27,6 +27,7 @@ import {
   type MealVariant,
 } from '../../hooks/useMealPlans';
 import { useKitchenMarket } from '../../hooks/useKitchenMarket';
+import { menuCalendar, menuSaved } from '../../lib/daily-menu';
 import { currencySymbol } from '../../lib/format';
 
 // #405/#406 — per-DATE menu builder. Unlike the fixed weekly grid, each calendar
@@ -42,9 +43,6 @@ const VARIANTS: { variant: MealVariant; label: string }[] = [
   { variant: 'nonveg', label: 'Non-veg' },
 ];
 
-function ymd(d: Date): string {
-  return d.toISOString().slice(0, 10);
-}
 function labelFor(iso: string): { dow: string; day: string } {
   const d = new Date(iso + 'T00:00:00');
   return {
@@ -67,20 +65,12 @@ function blankRow(sortOrder: number): DailyMenuItemInput {
 }
 
 export default function DailyMenuScreen() {
-  const symbol = currencySymbol(useKitchenMarket()?.currency);
+  const market = useKitchenMarket();
+  const symbol = currencySymbol(market?.currency);
   const { showAlert } = useAlert();
-  // Next 14 bookable days (tomorrow onward, matching the customer horizon).
-  const dates = useMemo(() => {
-    const out: string[] = [];
-    const base = new Date();
-    for (let i = 1; i <= 14; i++) {
-      const d = new Date(base);
-      d.setDate(base.getDate() + i);
-      out.push(ymd(d));
-    }
-    return out;
-  }, []);
-  const [selected, setSelected] = useState(dates[0]!);
+  const dates = useMemo(() => menuCalendar(new Date(), market?.timeZone), [market?.timeZone]);
+  const [choice, setSelected] = useState<string>();
+  const selected = choice ?? dates[0]!;
   const { data, isLoading, isError, refetch } = useMyDailyMenu(dates[0]!, dates[dates.length - 1]!);
   const { data: menu } = useVendorMenu();
   const menuItems = useMemo(
@@ -142,6 +132,7 @@ export default function DailyMenuScreen() {
   }
 
   async function onSave(publish: boolean) {
+    if (!data || isError || save.isPending) return;
     const err = validate();
     if (err) {
       showAlert('Check the menu', err);
@@ -152,7 +143,13 @@ export default function DailyMenuScreen() {
       return;
     }
     try {
-      await save.mutateAsync({ date: selected, isPublished: publish, items: rows });
+      const expected = { date: selected, isPublished: publish, items: rows };
+      await save.mutateAsync(expected);
+      const refreshed = await refetch();
+      if (refreshed.isError || !menuSaved(expected, refreshed.data?.days ?? [])) {
+        showAlert('Menu not confirmed', 'The saved dishes could not be verified. Reopen the date before retrying.');
+        return;
+      }
       setIsPublished(publish);
       showAlert(publish ? 'Published' : 'Saved', `${labelFor(selected).day} menu updated.`);
     } catch (e) {

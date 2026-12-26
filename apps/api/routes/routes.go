@@ -813,6 +813,10 @@ func SetupRouter() *gin.Engine {
 
 			// Stripe Connect onboarding (international chefs)
 			stripeConnectHandler := handlers.NewStripeConnectHandler()
+			chefDashboard.GET("/stripe/credentials", stripeConnectHandler.StripeCredentials)
+			chefDashboard.PUT("/stripe/credentials", stripeConnectHandler.StripeCredentials)
+			chefDashboard.GET("/stripe/reader", paymentHandler.ReaderAvailable)
+			chefDashboard.POST("/stripe/reader", paymentHandler.CollectOnReader)
 			chefDashboard.GET("/stripe/sandbox", stripeConnectHandler.Sandbox)
 			chefDashboard.POST("/stripe/sandbox/:action", stripeConnectHandler.Sandbox)
 			chefDashboard.POST("/stripe/connect", stripeConnectHandler.CreateStripeConnectAccount)
@@ -1180,6 +1184,7 @@ func SetupRouter() *gin.Engine {
 		orderPayments.Use(bffAuth(bffKey, bffWindow), paymentLimit)
 		{
 			orderPayments.POST("/order/:orderId/create", paymentHandler.CreateOrderPayment)
+			orderPayments.POST("/order/:orderId/payto", paymentHandler.ResumePayTo)
 			orderPayments.POST("/order/:orderId/verify", paymentHandler.VerifyPayment)
 			orderPayments.POST("/order/:orderId/refund", paymentHandler.InitiateRefund)
 			// Post-delivery tips (#45) — 100% pass-through to chef/rider.

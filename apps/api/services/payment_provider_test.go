@@ -62,3 +62,18 @@ func TestPaymentProvider_PurgeWaitsForOpenMoney(t *testing.T) {
 
 	require.NoError(t, purgeDisabledProviders(context.Background(), db, remove, start.Add(31*24*time.Hour)))
 }
+
+func TestDisabledStripeRetentionIsMarketScoped(t *testing.T) {
+	db := setupProviderDB(t)
+	require.NoError(t, db.AutoMigrate(&models.StripeCredential{}))
+	for _, scope := range []string{"stripe/v1/platform/AU/test", "stripe/v1/vendor/kitchen/AU/live/acct_ab", "stripe/v1/platform/NZ/live", "stripe/v1/vendor/kitchen/NZ/test/acct_au"} {
+		require.NoError(t, db.Create(&models.StripeCredential{Scope: scope, Ciphertext: []byte("fixture")}).Error)
+	}
+	start := time.Now()
+	require.NoError(t, DisablePaymentProvider(db, "AU", "stripe", start))
+	remove := func(context.Context, string) error { return nil }
+	require.NoError(t, purgeDisabledProviders(t.Context(), db, remove, start.Add(31*24*time.Hour)))
+	var remaining []string
+	require.NoError(t, db.Model(&models.StripeCredential{}).Pluck("scope", &remaining).Error)
+	require.ElementsMatch(t, []string{"stripe/v1/platform/NZ/live", "stripe/v1/vendor/kitchen/NZ/test/acct_au"}, remaining)
+}

@@ -109,6 +109,7 @@ export interface DeliveryQuote {
    *  aggregator that processes the charge, so it has to come from the same
    *  resolution the charge itself uses. The screen hardcoded a brand name while
    *  a different gateway took the money seconds later in the same flow (#933). */
+  readerAvailable?: boolean;
   paymentProvider?: string;
 }
 
