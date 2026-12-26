@@ -114,6 +114,9 @@ func purgeDisabledProviders(ctx context.Context, db *gorm.DB, remove func(contex
 			log.Printf("ALERT payment keys for %s %s are past retention but money is still open", row.Country, row.Provider)
 			continue
 		}
+		if err := purgeStripeVault(db, row.Country, now.Add(-ProviderKeyRetention)); err != nil {
+			return err
+		}
 		for _, mode := range []string{models.ChefModeLive, models.ChefModeTest} {
 			secret, publishable, webhook, keyID := StripeSecretNames(mode, row.Country)
 			for _, name := range []string{secret, publishable, webhook, keyID} {

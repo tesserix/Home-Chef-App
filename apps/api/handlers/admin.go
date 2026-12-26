@@ -1442,7 +1442,7 @@ func (h *AdminHandler) UpdateStripeGatewayKeys(c *gin.Context) {
 	services.InvalidateStripeFor(slot, market)
 	services.LogAudit(c, "payment.keys.update", "payment_gateway", "stripe", nil, map[string]any{"slot": slot, "updatedFields": []string{boolField("secretKey", req.SecretKey != ""), boolField("publishableKey", req.PublishableKey != ""), boolField("webhookSecret", req.WebhookSecret != ""), boolField("keyId", req.KeyID != "")}})
 	result := stripeSlotStatus(slot, services.GetStripeFor(slot, market), market)
-	result["verified"] = false
+	result["verified"] = result["configured"]
 	result["message"] = "Stripe credential slot saved"
 	c.JSON(http.StatusOK, result)
 }

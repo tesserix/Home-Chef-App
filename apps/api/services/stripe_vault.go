@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/homechef/api/config"
@@ -124,4 +125,29 @@ func platformStripeBundle(ctx context.Context, mode string, countries ...string)
 		country = strings.ToUpper(countries[0])
 	}
 	return readStripeBundle(database.DB.WithContext(ctx), platformStripeScope(country, mode))
+}
+
+// Run after the existing provider retention and open-money checks. Database
+// retention must also work in AWS deployments without the legacy secret store.
+func purgeStripeVault(db *gorm.DB, country string, cutoff time.Time) error {
+	if country != "AU" && country != "NZ" {
+		return errStripeVault
+	}
+	if !db.Migrator().HasTable(&models.StripeCredential{}) {
+		return nil
+	}
+	if SecretWritesPaused() {
+		return ErrSecretWritesPaused
+	}
+	return db.Transaction(func(tx *gorm.DB) error {
+		var state models.PaymentProviderState
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("country = ? AND provider = ? AND state = ? AND disabled_at <= ?", country, "stripe", models.PaymentProviderDisabled, cutoff).
+			First(&state).Error; err != nil {
+			return err
+		}
+		platform := []string{platformStripeScope(country, "test"), platformStripeScope(country, "live")}
+		return tx.Where("scope IN ? OR scope LIKE ?", platform, "stripe/v1/vendor/%/"+country+"/%").
+			Delete(&models.StripeCredential{}).Error
+	})
 }

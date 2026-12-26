@@ -3,6 +3,8 @@ package handlers
 import (
 	"bytes"
 	"encoding/base64"
+	"io"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -84,6 +86,23 @@ func TestStripeCredentialsOwnerOnlyAndWriteOnly(t *testing.T) {
 	require.Equal(t, 403, call(uuid.New(), "GET", ""))
 	require.Equal(t, 400, call(owner, "PUT", `{"chefId":"other","secretKey":"rk_test_bad"}`))
 	require.Equal(t, 200, call(owner, "GET", ""))
+	previous := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = previous })
+	account := "acct_other"
+	http.DefaultTransport = stripeRefundTransport(func(r *http.Request) (*http.Response, error) {
+		require.Equal(t, "https://api.stripe.com/v1/account", r.URL.String())
+		require.Equal(t, "GET", r.Method)
+		body := `{"country":"AU","id":"` + account + `"}`
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})
+	payload := `{"secretKey":"rk_test_` + strings.Repeat("x", 32) + `"}`
+	require.Equal(t, 422, call(owner, "PUT", payload))
+	account = "acct_vendor"
+	require.Equal(t, 200, call(owner, "PUT", payload))
+	require.Equal(t, 200, call(owner, "GET", ""))
+	var count int64
+	require.NoError(t, db.Model(&models.StripeCredential{}).Count(&count).Error)
+	require.EqualValues(t, 1, count)
 }
 
 func TestStripePlatformCredentialIsolation(t *testing.T) {
@@ -102,4 +121,24 @@ func TestStripePlatformCredentialIsolation(t *testing.T) {
 	require.True(t, client.HasWebhookSecret())
 	t.Setenv("APP_SECRET_WRITES_PAUSED", "true")
 	require.Error(t, services.SavePlatformStripeCredentials(db, "AU", "test", keys))
+}
+
+func TestRegionalStripeVaultPostgres(t *testing.T) {
+	db := regionalDriverDB(t).Begin()
+	require.NoError(t, db.Error)
+	defer db.Rollback()
+	t.Setenv("APP_SECRET_WRITES_PAUSED", "false")
+	t.Setenv("STRIPE_VAULT_KEY", base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{5}, 32)))
+	id := uuid.New()
+	keys := config.StripeCredentials{SecretKey: "rk_test_" + strings.Repeat("x", 32)}
+	for range 2 {
+		require.NoError(t, services.SaveVendorStripeCredentials(db, id, "AU", "test", "acct_vendor", keys))
+	}
+	var rows []models.StripeCredential
+	require.NoError(t, db.Where("scope LIKE ?", "%/"+id.String()+"/%").Find(&rows).Error)
+	require.Len(t, rows, 1)
+	require.NotContains(t, string(rows[0].Ciphertext), keys.SecretKey)
+	ok, err := services.VendorStripeConfigured(db, id, "AU", "test", "acct_vendor")
+	require.NoError(t, err)
+	require.True(t, ok)
 }
