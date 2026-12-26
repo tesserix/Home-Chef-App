@@ -17,7 +17,8 @@ guard() {
 guard
 if [[ $1 == publish ]]; then
   tag=direct-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT
-  docker buildx build --platform linux/arm64 --provenance=false --file infra/aws/Dockerfile.api --tag "$repo:$tag" --push .
+  docker buildx build --platform linux/arm64 --provenance=false --file infra/aws/Dockerfile.api --tag "$repo:$tag" --load .
+  docker push "$repo:$tag"
   digest=$(aws ecr describe-images --repository-name fe3dr-production/api --image-ids imageTag="$tag" --query 'imageDetails[0].imageDigest' --output text)
   [[ $digest =~ ^sha256:[a-f0-9]{64}$ ]]
   echo "$tag $digest" | tee -a "$GITHUB_STEP_SUMMARY"

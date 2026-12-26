@@ -6,7 +6,14 @@ wire() {
   jq -e --arg old current --arg image next -f task.jq
 }
 wire <<<"$fixture" | jq -e --argjson before "$fixture" '
-  . == ($before | del(.revision) | .containerDefinitions[0].image="next" |
+  (.containerDefinitions[0].secrets | length) == 6 and
+  ([.containerDefinitions[0].secrets[].name] | sort) == ([
+    "STRIPE_AU_TEST_SECRET_KEY", "STRIPE_NZ_TEST_SECRET_KEY",
+    "STRIPE_AU_TEST_PUBLISHABLE_KEY", "STRIPE_NZ_TEST_PUBLISHABLE_KEY",
+    "STRIPE_AU_TEST_CONNECT_WEBHOOK_SECRET", "STRIPE_NZ_TEST_CONNECT_WEBHOOK_SECRET"
+  ] | sort) and
+  (.containerDefinitions[0].secrets[5].valueFrom | endswith(":stripe_nz_test_connect_webhook_secret::")) and
+  (.containerDefinitions[0].secrets |= .[:1]) == ($before | del(.revision) | .containerDefinitions[0].image="next" |
   .containerDefinitions[0].environment += [{"name":"STRIPE_AU_TEST_DIRECT_CHARGES","value":"true"},{"name":"STRIPE_NZ_TEST_DIRECT_CHARGES","value":"true"}])' >/dev/null
 for change in '.revision=26' '.containerDefinitions[0].image="other"' \
   '.containerDefinitions[0].secrets=[]' '.containerDefinitions[0].secrets |= (. + .)' \

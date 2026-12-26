@@ -15,3 +15,12 @@ select(.family == "fe3dr-production" and .revision == 25 and
     {"name":"STRIPE_AU_TEST_DIRECT_CHARGES","value":"true"},
     {"name":"STRIPE_NZ_TEST_DIRECT_CHARGES","value":"true"}
   ]
+| (.containerDefinitions[] | select(.name=="api") | .secrets) |= (
+    (map(select(.name=="STRIPE_AU_TEST_SECRET_KEY"))[0].valueFrom | split(":stripe_au_test_secret_key::")[0]) as $runtime
+    | . + [
+      {name:"STRIPE_NZ_TEST_SECRET_KEY",valueFrom:($runtime+":stripe_au_test_secret_key::")},
+      {name:"STRIPE_AU_TEST_PUBLISHABLE_KEY",valueFrom:($runtime+":stripe_test_publishable_key::")},
+      {name:"STRIPE_NZ_TEST_PUBLISHABLE_KEY",valueFrom:($runtime+":stripe_test_publishable_key::")},
+      {name:"STRIPE_AU_TEST_CONNECT_WEBHOOK_SECRET",valueFrom:($runtime+":stripe_au_test_connect_webhook_secret::")},
+      {name:"STRIPE_NZ_TEST_CONNECT_WEBHOOK_SECRET",valueFrom:($runtime+":stripe_nz_test_connect_webhook_secret::")}
+    ])
