@@ -78,6 +78,9 @@ func KitchenLiveEnabled(db *gorm.DB, country string, id uuid.UUID, route string)
 	if setting.Value == "true" {
 		return true
 	}
+	if setting.Value == "false" && IsKitchenRoute(route) && OwnerStripeAvailable(id, country) {
+		return OwnerRouteMatches(db, id, country, route)
+	}
 	return setting.Value == "false" && country == "AU" && KitchenMarket() == country &&
 		route != "" && route == KitchenRoute(id) && id.String() == os.Getenv("STRIPE_AU_PILOT_KITCHEN")
 }

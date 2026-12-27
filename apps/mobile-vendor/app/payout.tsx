@@ -31,6 +31,8 @@ import { getServerErrorMessage } from '@homechef/mobile-shared/api';
 import { theme } from '@homechef/mobile-shared/theme';
 import { useToast, useAlert } from '@homechef/mobile-shared/ui';
 import { api } from '../lib/api';
+import { useKitchen } from '../store/kitchen';
+import { useAuthStore } from '../store/auth-store';
 import { getMarket } from '../lib/market';
 import { StripeConnectCard } from '../components/vendor/StripeConnectCard';
 import {
@@ -53,8 +55,10 @@ interface SavePayoutPayload {
 }
 
 function usePayoutDetails() {
+  const kitchen = useKitchen(state => state.selected?.id);
+  const owner = useAuthStore(state => state.user?.id);
   return useQuery<PayoutDetailsResponse>({
-    queryKey: ['chef', 'payout'],
+    queryKey: ['chef', 'payout', owner, kitchen ?? 'own'],
     queryFn: () =>
       api.get<PayoutDetailsResponse>('/chef/payout').then((r) => r.data),
     staleTime: 30_000,

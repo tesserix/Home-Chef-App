@@ -292,7 +292,8 @@ function KitchenSettings({ settings, owner }: { settings: SettingsData; owner?: 
         </div>
       </motion.div>
 
-      {/* Payout Details */}
+      {/* Keep the bank payout flow for markets outside AU and NZ. */}
+      {((payoutData?.payoutCountry !== 'AU' && payoutData?.payoutCountry !== 'NZ') || payoutFailed) && !payoutLoading && (
       <motion.div variants={fadeInUp} className="rounded-xl border border-mist bg-bone p-6">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -477,6 +478,8 @@ function KitchenSettings({ settings, owner }: { settings: SettingsData; owner?: 
         )}
       </motion.div>
 
+      )}
+      {payoutLoading && <p role="status">Loading payment details…</p>}
       {!payoutFailed && (payoutData?.payoutCountry === 'AU' || payoutData?.payoutCountry === 'NZ') && (
         <StripeConnectCard key={owner + '-' + payoutData.payoutCountry} owner={owner} country={payoutData.payoutCountry} />
       )}

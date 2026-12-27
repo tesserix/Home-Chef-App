@@ -1123,12 +1123,30 @@ func (h *PaymentHandler) StripeWebhook(c *gin.Context) {
 	connect := c.Query("connect") == "1"
 	var authenticated bool
 	var merchant string
+	var merchantKitchen uuid.UUID
 	if c.Query("merchant") == "1" {
 		if connect || market == "" || c.Query("mode") != "live" {
 			c.AbortWithStatus(422)
 			return
 		}
-		merchant = services.AuthenticateKitchenEvent(market, body, signature)
+		if values, selected := c.Request.URL.Query()["kitchen"]; selected {
+			if len(values) != 1 {
+				c.AbortWithStatus(422)
+				return
+			}
+			merchantKitchen, err = uuid.Parse(values[0])
+			if err != nil || merchantKitchen == uuid.Nil || services.KitchenBound(merchantKitchen) {
+				c.AbortWithStatus(422)
+				return
+			}
+			merchant, body, err = services.OwnerStripeEvent(c.Request.Context(), merchantKitchen, market, body, signature)
+			if err != nil {
+				c.AbortWithStatus(503)
+				return
+			}
+		} else {
+			merchant = services.AuthenticateKitchenEvent(market, body, signature)
+		}
 		authenticated = merchant != ""
 	} else if connect {
 		authenticated = services.VerifyConnectSignature(slot, market, body, signature)
@@ -1204,7 +1222,7 @@ func (h *PaymentHandler) StripeWebhook(c *gin.Context) {
 		}
 		event.Account = merchant
 	}
-	owned, err := stripeEventOwner(database.DB.WithContext(c.Request.Context()), event.Type, event.Account, slot, market, event.Data.Object)
+	owned, err := stripeEventOwner(database.DB.WithContext(c.Request.Context()), event.Type, event.Account, slot, market, event.Data.Object, merchantKitchen)
 	if err != nil {
 		c.AbortWithStatus(http.StatusInternalServerError)
 		return

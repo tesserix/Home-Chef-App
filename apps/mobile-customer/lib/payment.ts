@@ -86,6 +86,9 @@ export async function launchGateway(
     if (!data.stripePaymentIntentId || !data.clientSecret || !data.publishableKey) {
       throw new Error('Stripe payment details are missing. Please retry payment.');
     }
+    if (data.standalone && (data.stripeAccountId || !['AUD', 'NZD'].includes(data.currency) || !data.publishableKey.startsWith('pk_live_'))) {
+      throw new Error('The kitchen payment details changed. Please refresh this order.');
+    }
     const { initStripe, initPaymentSheet, presentPaymentSheet, handleURLCallback } =
       require('@stripe/stripe-react-native') as typeof import('@stripe/stripe-react-native');
     const merchantIdentifier = process.env.EXPO_PUBLIC_STRIPE_MERCHANT_ID;

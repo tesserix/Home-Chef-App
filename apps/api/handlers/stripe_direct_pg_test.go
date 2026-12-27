@@ -33,7 +33,14 @@ func checkDirectPayment(t *testing.T, db *gorm.DB, order *models.Order, country 
 	require.Zero(t, order.PlatformFee)
 	require.Equal(t, services.ToMinor(order.Total, order.Currency), 1000)
 	currency := strings.ToLower(order.Currency)
+	ownerSetup := standalone && !services.KitchenBound(order.ChefID)
 	intent := "pi_direct_" + country + order.Mode
+	token, signing := "rk_live_fixture", "whsec_direct"
+	var canonical string
+	if ownerSetup {
+		token, signing = "rk_live_" + strings.Repeat("x", 32), "whsec_" + strings.Repeat("x", 32)
+		intent += "_owner"
+	}
 	paid := fmt.Sprintf(`{"id":%q,"amount":1000,"amount_received":1000,"currency":%q,"status":"succeeded","payment_method":{"type":"card"}}`,intent,currency)
 	created := 0
 	captured := false
@@ -42,7 +49,10 @@ func checkDirectPayment(t *testing.T, db *gorm.DB, order *models.Order, country 
 		body := fmt.Sprintf(`{"id":%q,"amount":1000,"currency":%q,"status":"requires_payment_method","client_secret":"fixture"}`,intent,currency)
 		if standalone {
 			require.Empty(t, r.Header.Get("Stripe-Account"))
-			require.Equal(t, "Bearer rk_live_fixture", r.Header.Get("Authorization"))
+			require.Equal(t, "Bearer "+token, r.Header.Get("Authorization"))
+		}
+		if ownerSetup && r.URL.Path == "/v1/events/evt_fixture" {
+			return &http.Response{StatusCode:200, Body:io.NopCloser(strings.NewReader(canonical))},nil
 		}
 		if standalone && r.URL.Path == "/v1/account" {
 			body = merchantFixture(country)
@@ -95,9 +105,16 @@ func checkDirectPayment(t *testing.T, db *gorm.DB, order *models.Order, country 
 				body = strings.Replace(body, intent, "pi_other", 1)
 			}
 		}
+		if ownerSetup {
+			path += "&kitchen=" + order.ChefID.String()
+			canonical = body
+			if account == "acct_other" {
+				body = strings.Replace(body, "pi_other", intent, 1)
+			}
+		}
 		req := httptest.NewRequest("POST",path,strings.NewReader(body))
 		ts := time.Now().Unix()
-		mac := hmac.New(sha256.New,[]byte("whsec_direct"))
+		mac := hmac.New(sha256.New,[]byte(signing))
 		fmt.Fprintf(mac,"%d.%s",ts,body)
 		req.Header.Set("Stripe-Signature",fmt.Sprintf("t=%d,v1=%x",ts,mac.Sum(nil)))
 		w := httptest.NewRecorder()

@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
+import { useKitchen } from '../../store/kitchen';
+import { useAuthStore } from '../../store/auth-store';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { CheckCircle2, ChevronDown, ChevronUp, Globe, TriangleAlert } from 'lucide-react-native';
@@ -34,9 +36,11 @@ interface PracticeStatus {
 
 export function StripeConnectCard({ country, currency }: { country: string; currency: string }) {
   const { showAlert } = useAlert();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
+  const kitchen = useKitchen(state => state.selected?.id);
+  const owner = useAuthStore(state => state.user?.id);
   const practice = useQuery({
-    queryKey: ['chef', 'stripe-sandbox', country],
+    queryKey: ['chef', 'stripe-sandbox', country, owner, kitchen ?? 'own'],
     queryFn: () => api.get<PracticeStatus>('/chef/stripe/sandbox').then(r => r.data),
     refetchOnMount: 'always',
     retry: false,
@@ -54,7 +58,7 @@ export function StripeConnectCard({ country, currency }: { country: string; curr
   });
   const test = practice.data;
 
-  const { data, isLoading, refetch } = useStripeConnectStatus(open);
+  const { data, isLoading, isError, refetch } = useStripeConnectStatus(open);
   const enable = useMutation({
     mutationFn: () => api.put('/chef/payment-provider?environment=live', { provider: 'stripe', standalone: true }),
     onSuccess: async () => { await refetch(); },
@@ -154,6 +158,9 @@ export function StripeConnectCard({ country, currency }: { country: string; curr
           </View>
         ) : (
           <View style={styles.body}>
+            <Pressable accessibilityRole="button" onPress={() => void refetch()}>
+              <Text style={styles.para}>Refresh live status</Text>
+            </Pressable>
             {data?.directCharges && (
               <Text style={styles.para}>
                 Customers pay your Stripe account directly. Stripe deducts its processing fees. Fe3dr takes no commission.
@@ -166,7 +173,17 @@ export function StripeConnectCard({ country, currency }: { country: string; curr
               </View>
             ) : null}
 
-            {data?.standalone ? (
+            {isError || !data || (data.country && data.country !== country) ? (
+              <PrimaryButton label="Retry live status" onPress={() => void refetch()} />
+            ) : data.ownerSetup ? (
+              <>
+                <Text style={styles.para}>The kitchen owner can securely connect an existing Stripe account in the vendor portal. Choose Live in Settings, then return here.</Text>
+                <PrimaryButton label="Open Stripe settings" onPress={async () => {
+                  await WebBrowser.openBrowserAsync('https://vendors.fe3dr.com/settings?refresh=1');
+                  await refetch();
+                }} />
+              </>
+            ) : data.standalone ? (
               !data.directReady ? (
                 <Text style={styles.para}>
                   {data.liveBlocker === 'webhook_pending' ? 'Waiting for Stripe payment notifications to be configured.'
