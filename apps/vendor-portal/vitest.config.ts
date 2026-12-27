@@ -15,7 +15,7 @@ export default defineConfig({
     // ("…/components/accordion"). Inlining routes the package through Vite's
     // resolver instead, which handles them — without this, any test that
     // renders a component importing the design system fails to even load.
-    server: { deps: { inline: ['@tesserix/web', 'zustand', '@tanstack/react-query'] } },
+    server: { deps: { inline: ['@tesserix/web', 'zustand', '@tanstack/react-query', 'react-hook-form'] } },
     // Per-file `// @vitest-environment jsdom` opts DOM tests in; pure logic
     // tests stay on the faster node environment.
     environment: 'node',

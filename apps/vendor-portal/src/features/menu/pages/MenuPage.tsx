@@ -1,3 +1,4 @@
+import { AssistedSetup } from "@/features/onboarding/components/AssistedSetup";
 import { useState, useMemo } from 'react';
 import { Link } from 'react-router';
 import { motion } from 'framer-motion';
@@ -156,6 +157,7 @@ export default function MenuPage() {
       animate="visible"
       className="space-y-6"
     >
+      <AssistedSetup refresh={() => void queryClient.invalidateQueries({ queryKey: ["chef-menu"] })} />
       {/* Page header */}
       <motion.div
         variants={fadeInUp}

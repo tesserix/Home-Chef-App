@@ -1,3 +1,4 @@
+import { AssistedSetup } from "../../components/vendor/AssistedSetup";
 import { useMemo, useState } from 'react';
 import {
   FlatList,
@@ -156,6 +157,7 @@ export default function MenuScreen() {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'left', 'right']}>
+      {market && <AssistedSetup currency={market.currency} refresh={() => void refetch()} />}
       {/* Zone A — Command bar. The "+ Add" affordance is always visible so
           chefs have a discoverable entry point even when the menu is empty
           (and as a fallback if the empty-state CTA fails to render). */}

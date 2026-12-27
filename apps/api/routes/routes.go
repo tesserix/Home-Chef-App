@@ -620,6 +620,10 @@ func SetupRouter() *gin.Engine {
 		chefOnboarding.Use(bffAuth(bffKey, bffWindow), middleware.RequirePool(models.PoolBusiness), middleware.KitchenScope())
 		{
 			chefOnboarding.POST("/onboarding/assist", handlers.OnboardingAssist("chef"))
+			chefOnboarding.GET("/onboarding/docket", handlers.VendorDocket)
+			chefOnboarding.POST("/onboarding/docket", middleware.RateLimitByUser(1, 10), handlers.VendorDocket)
+			chefOnboarding.POST("/onboarding/docket/photos", middleware.RateLimitByUser(1, 10), handlers.DocketImage)
+			chefOnboarding.GET("/onboarding/docket/photos/:photo", handlers.DocketImage)
 			chefOnboarding.GET("/onboarding/status", uploadHandler.GetOnboardingStatus)
 			chefOnboarding.PUT("/onboarding/profile", uploadHandler.UpdateReviewProfile)
 			chefOnboarding.POST("/onboarding/remind", middleware.RateLimitByUser(0.1, 3), handlers.RemindKitchenReview)
@@ -660,6 +664,7 @@ func SetupRouter() *gin.Engine {
 			chefMenu.DELETE("/categories/:categoryId", menuHandler.DeleteCategory)
 			chefMenu.GET("/items/:itemId", menuHandler.GetMenuItem)
 			chefMenu.POST("/items", menuHandler.CreateMenuItem)
+			chefMenu.POST("/docket", middleware.RateLimitByUser(0.5, 5), handlers.SubmitDocketItem)
 			chefMenu.PUT("/items/:itemId", menuHandler.UpdateMenuItem)
 			chefMenu.DELETE("/items/:itemId", menuHandler.DeleteMenuItem)
 			chefMenu.POST("/items/:itemId/images", menuHandler.UploadMenuItemImage)

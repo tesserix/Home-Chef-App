@@ -1,3 +1,5 @@
+import { AssistedSetup } from "../../components/vendor/AssistedSetup";
+import { getMarket } from "../../lib/market";
 import { useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -168,6 +170,7 @@ export default function PendingScreen() {
           />
         }
       >
+        {application?.country && <AssistedSetup pending currency={getMarket(application.country).currency} />}
         {isRejected ? (
           <>
             <CelebrationBanner

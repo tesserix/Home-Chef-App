@@ -194,3 +194,83 @@ def test_app_identities():
         )
         assert Choices(vertical=kind, **data).app == app
         assert writer("vertex-chat", app).agent.name == f"fe3dr-{app}-onboarding"
+
+
+def test_docket_rejects_authority_and_private_fields():
+    from chef_agent.docket import Brief, Copy
+
+    with pytest.raises(ValueError):
+        Brief.model_validate({
+            "kind": "kitchen", "names": ["Dal"], "notes": "", "userId": "other",
+            "grant": {"subject": "d65d8279-4b67-4578-9d40-40a3ac6ff5a6",
+                      "scope": "onboarding:draft", "expires": 1},
+        })
+    with pytest.raises(ValueError):
+        Copy(description="Order directly at https://example.org today")
+    with pytest.raises(ValueError):
+        Copy(description="A golden bowl of lentils served warm.", price=50)
+
+
+def test_docket_uses_solo_with_no_publication_tools(monkeypatch):
+    import time
+    calls = []
+
+    def gateway(request):
+        assert str(request.url) == "https://solo.test/v1/chat/completions"
+        body = json.loads(request.content)
+        assert not body.get("tools")
+        assert "d65d8279" not in request.content.decode()
+        assert body["max_tokens"] == 384
+        calls.append(body)
+        output = {"description": "Our kitchen serves bowls of dal with warm, comforting flavours."}
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {"role": "assistant", "content": json.dumps(output)},
+                        "finish_reason": "stop",
+                    }
+                ],
+                "usage": {"prompt_tokens": 200, "completion_tokens": 45},
+            },
+        )
+
+    monkeypatch.setenv("FE3DR_GATEWAY_KEY", "test-only")
+    monkeypatch.setenv("FE3DR_GATEWAY_URL", "https://solo.test/v1")
+    monkeypatch.setenv("CHEF_AGENT_TOKEN", "internal")
+    data = {"kind": "kitchen", "names": ["Dal"], "notes": ""}
+    with TestClient(create_app(httpx.MockTransport(gateway))) as client:
+        assert client.post("/docket", json=data).status_code == 401
+        client.headers["authorization"] = "Bearer internal"
+        assert client.post("/docket", json=data).status_code == 422
+        data["grant"] = {
+            "subject": "d65d8279-4b67-4578-9d40-40a3ac6ff5a6",
+            "scope": "onboarding:draft", "expires": int(time.time()) + 60,
+        }
+        assert client.post("/docket", json=dict(data, price=5)).status_code == 422
+        assert not calls
+        result = client.post("/docket", json=data)
+        assert result.status_code == 200
+        assert set(result.json()) == {"description"}
+        assert len(calls) == 1
+
+
+def test_delegation_cannot_be_widened_or_replayed_after_expiry():
+    import time
+
+    from chef_agent.docket import Grant
+
+    data = {
+        "subject": "d65d8279-4b67-4578-9d40-40a3ac6ff5a6",
+        "scope": "onboarding:draft",
+        "expires": int(time.time()) + 60,
+    }
+    caller = Grant.model_validate(data).principal()
+    assert caller.method.value == "delegated"
+    assert caller.scopes == frozenset({"onboarding:draft"})
+    assert caller.tenant == "fe3dr-vendor"
+    with pytest.raises(ValueError):
+        Grant.model_validate(dict(data, scope="menu:submit"))
+    with pytest.raises(ValueError):
+        Grant.model_validate(dict(data, expires=1)).principal()

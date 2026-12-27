@@ -1,3 +1,4 @@
+import { AssistedSetup } from "../components/AssistedSetup";
 import { KitchenTeam } from '@/shared/components/KitchenTeam';
 import { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
@@ -300,6 +301,7 @@ export default function OnboardingPage() {
           </div>
         </div>
 
+        {!showReview && <AssistedSetup key={user?.id} />}
         {/* Step Content */}
         <AnimatePresence mode="wait">
           <motion.div

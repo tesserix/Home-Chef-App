@@ -289,6 +289,7 @@ func main() {
 	defer cronCancel()
 	// Scheduled jobs: run from SQS when configured, else in-process tickers.
 	services.StartCronJobs(cronCtx)
+	handlers.StartDocketWorker(cronCtx)
 
 	// Keep the homechef_fssai_locked_chefs gauge current (#94).
 	services.StartFSSAILockedGaugeUpdater(cronCtx)

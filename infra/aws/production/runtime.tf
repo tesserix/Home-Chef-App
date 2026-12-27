@@ -90,7 +90,7 @@ resource "aws_ecs_task_definition" "application" {
     {
       name              = "api", image = "${aws_ecr_repository.images["api"].repository_url}@${local.images["api"]}", essential = true,
       memoryReservation = 320, portMappings = [{ containerPort = 8000 }], logConfiguration = local.log_configuration,
-      environment = [for key, value in {
+      environment = [for key, value in merge(local.docket_environment, {
         CHEF_AGENT_URL              = "http://127.0.0.1:8080"
         FE3DR_LEGACY_PRICE_CLIENTS  = "true"
         FE3DR_MARKET_SEARCH         = "true"
@@ -114,7 +114,7 @@ resource "aws_ecs_task_definition" "application" {
         JOBS_QUEUE_URL              = aws_sqs_queue.jobs.url,
         POSTHOG_API_KEY             = "phc_r5ckz2krfR22o73Bq842LHGn9gXLoAMdyFBdNLPqUp9Z",
         CORS_ORIGINS                = join(",", [for host in local.hosts : "https://${host}"])
-      } : { name = key, value = value }],
+      }) : { name = key, value = value }],
       secrets = concat(local.push_secrets, [
         for env, field in {
           STRIPE_KITCHEN_ID                     = "kitchen_stripe_chef"

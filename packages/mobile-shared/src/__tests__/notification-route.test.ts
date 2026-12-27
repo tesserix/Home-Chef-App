@@ -20,3 +20,11 @@ it('opens actionable screens instead of a generic detail page', () => {
   expect(notificationRoute('vendor', { type: 'review_posted', order_id: 'o1' })).toBe('/reviews');
   expect(notificationRoute('customer', { group_order_id: 'g1' })).toBe('/group-order/g1');
 });
+
+it('routes assisted setup by current vendor status and ignores supplied destinations', () => {
+  const data = { type: 'vendor_setup', deeplink: 'https://invalid.example', order_id: 'wrong' };
+  expect(notificationRoute('vendor', data, 'verified')).toBe('/(tabs)/menu');
+  expect(notificationRoute('vendor', data, 'pending_review')).toBe('/(tabs)');
+  expect(notificationRoute('vendor', data, 'in_progress')).toBe('/(onboarding)/personal-info');
+  expect(notificationRoute('customer', { type: 'vendor_setup' })).toBeNull();
+});

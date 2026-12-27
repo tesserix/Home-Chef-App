@@ -21,10 +21,13 @@ from tesserix_adk.core import (
     Message,
     ModelCapabilities,
     Owner,
+    AuthorisationError,
+    principal_scope,
 )
 from tesserix_adk.models.providers import OpenAICompatibleProvider
 from tesserix_adk.runtime import AgentRunner
 
+from chef_agent.docket import Brief, Copy, onboarding_agent
 from chef_agent.draft import Choices, Draft, writer
 from chef_agent.gateway import GatewayTransport
 
@@ -228,6 +231,57 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
                 response.headers["Cache-Control"] = "no-store"
                 return run.output
             except (httpx.HTTPError, TimeoutError, ValueError, RuntimeError):
+                raise HTTPException(503) from None
+
+    onboarding = onboarding_agent(model)
+
+    @app.post("/docket")
+    async def docket(request: Request, response: Response):
+        if not secrets.compare_digest(
+            request.headers.get("authorization", "").encode(),
+            f"Bearer {token}".encode(),
+        ):
+            raise HTTPException(401)
+        data = bytearray()
+        async for chunk in request.stream():
+            if len(data) + len(chunk) > 1450000:
+                raise HTTPException(413)
+            data.extend(chunk)
+        if budgets["vendor"].locked():
+            raise HTTPException(503)
+        async with budgets["vendor"]:
+            try:
+                try:
+                    brief = Brief.model_validate_json(data)
+                    caller = brief.grant.principal()
+                except ValueError:
+                    raise HTTPException(422) from None
+                history = []
+                if brief.photo:
+                    _, preview = await asyncio.to_thread(
+                        prepare, base64.b64decode(brief.photo, validate=True)
+                    )
+                    history.append(
+                        Message(
+                            role="user",
+                            content=[BinaryPart(media_type="image/jpeg", data=preview)],
+                        )
+                    )
+                with principal_scope(caller):
+                    async with asyncio.timeout(13):
+                        run = await AgentRunner(provider=provider).run(
+                            onboarding,
+                            brief.model_dump_json(exclude={"photo", "grant"}),
+                            tenant=caller.tenant,
+                            history=history,
+                        )
+                if run.state.value != "completed" or not isinstance(run.output, Copy):
+                    raise HTTPException(503)
+                response.headers["Cache-Control"] = "no-store"
+                return run.output
+            except AuthorisationError:
+                raise HTTPException(403) from None
+            except (httpx.HTTPError, TimeoutError, ValueError, RuntimeError, OSError):
                 raise HTTPException(503) from None
 
     return app
