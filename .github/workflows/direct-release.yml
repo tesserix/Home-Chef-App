@@ -21,8 +21,8 @@ jobs:
       - run: |
           bash -n infra/aws/production/direct-release/release.sh
           bash infra/aws/production/direct-release/check.sh
-          git fetch --no-tags --depth=1 origin 92f31071e50bb47b2868ad4e214a710d910a8355
-          git diff --exit-code 92f31071e50bb47b2868ad4e214a710d910a8355 HEAD -- apps/api apps/vendor-portal packages pnpm-lock.yaml infra/aws/Dockerfile.api
+          git fetch --no-tags --depth=1 origin 1e69956ed5802959996a75009aa3f7a71736349d
+          git diff --exit-code 1e69956ed5802959996a75009aa3f7a71736349d HEAD -- apps/api apps/vendor-portal packages pnpm-lock.yaml infra/aws/Dockerfile.api
   site:
     if: inputs.phase != 'publish'
     runs-on: ubuntu-latest
@@ -43,13 +43,6 @@ jobs:
           pnpm install --filter "./apps/${{ matrix.app }}..." --frozen-lockfile
           pnpm --dir apps/${{ matrix.app }} exec vitest run
           pnpm --dir apps/${{ matrix.app }} build
-      - uses: actions/upload-artifact@v4
-        if: inputs.phase == 'activate'
-        with:
-          name: ${{ matrix.app }}
-          path: apps/${{ matrix.app }}/dist
-          retention-days: 1
-          if-no-files-found: error
   release:
     needs: [contracts, site]
     if: >-
@@ -62,10 +55,6 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v4
-        if: inputs.phase == 'activate'
-        with:
-          path: ${{ runner.temp }}
       - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
         with:
           role-to-assume: arn:aws:iam::838547582458:role/fe3dr-vendor-release-ci
