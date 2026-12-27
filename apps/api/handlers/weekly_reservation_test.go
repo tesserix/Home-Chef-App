@@ -53,6 +53,11 @@ func regionalWeeklyOrder(t *testing.T, testPayment bool, direct string) {
 		t.Setenv("STRIPE_"+direct+"_TEST_CONNECT_WEBHOOK_SECRET", "whsec_direct")
 	}
 	db := regionalDriverDB(t)
+	if direct != "" {
+		bps, err := directMenuRate(db)
+		require.NoError(t, err)
+		require.Equal(t, 399.0, bps)
+	}
 	user := regionalDriverUser(t, db)
 	chef := uuid.New()
 	loc, err := time.LoadLocation("Australia/Melbourne")
