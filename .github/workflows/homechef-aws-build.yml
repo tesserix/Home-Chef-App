@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [api, auth-bff, edge, database-bootstrap]
+        image: [api, auth-bff, edge, database-bootstrap, chef-agent]
     steps:
       - uses: actions/checkout@v7
       - uses: aws-actions/configure-aws-credentials@v5
@@ -29,6 +29,11 @@ jobs:
           allowed-account-ids: '737498657979'
       - uses: aws-actions/amazon-ecr-login@v2
       - uses: docker/setup-buildx-action@v4
+      - name: Authenticate to the base image registry
+        if: matrix.image == 'edge' || matrix.image == 'chef-agent'
+        env:
+          TOKEN: ${{ github.token }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
       - name: Prepare package registry secret
         if: matrix.image == 'edge'
         env:
@@ -39,19 +44,19 @@ jobs:
       - uses: docker/build-push-action@v7
         id: image
         with:
-          context: .
-          file: infra/aws/Dockerfile.${{ matrix.image }}
+          context: ${{ matrix.image == 'chef-agent' && 'apps/chef-agent' || '.' }}
+          file: ${{ matrix.image == 'chef-agent' && 'apps/chef-agent/Dockerfile' || format('infra/aws/Dockerfile.{0}', matrix.image) }}
           platforms: linux/arm64
           push: true
           provenance: false
-          tags: 737498657979.dkr.ecr.ap-south-1.amazonaws.com/homechef-development/${{ matrix.image }}:${{ github.sha }}
+          tags: 737498657979.dkr.ecr.ap-south-1.amazonaws.com/homechef-development/${{ matrix.image == 'chef-agent' && 'api:agent-' || format('{0}:', matrix.image) }}${{ github.sha }}
           secret-files: ${{ matrix.image == 'edge' && format('npmrc={0}/homechef-npmrc', runner.temp) || '' }}
           cache-from: type=gha,scope=homechef-aws-${{ matrix.image }}
           cache-to: type=gha,scope=homechef-aws-${{ matrix.image }},mode=max
       - name: Scan development image
         uses: aquasecurity/trivy-action@v0.36.0
         with:
-          image-ref: 737498657979.dkr.ecr.ap-south-1.amazonaws.com/homechef-development/${{ matrix.image }}@${{ steps.image.outputs.digest }}
+          image-ref: 737498657979.dkr.ecr.ap-south-1.amazonaws.com/homechef-development/${{ matrix.image == 'chef-agent' && 'api' || matrix.image }}@${{ steps.image.outputs.digest }}
           format: table
           severity: CRITICAL,HIGH
           exit-code: '1'

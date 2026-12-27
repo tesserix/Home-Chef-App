@@ -65,11 +65,11 @@ resource "aws_ecs_task_definition" "application" {
     cpu_architecture        = "ARM64"
     operating_system_family = "LINUX"
   }
-  container_definitions = jsonencode([
+  container_definitions = jsonencode(concat([
     {
       name              = "api", image = "${aws_ecr_repository.application["api"].repository_url}:${var.image_tag}", essential = true,
       memoryReservation = 512, portMappings = [{ containerPort = 8000 }], logConfiguration = local.log_configuration,
-      environment = [for key, value in {
+      environment = [for key, value in merge(local.onboarding_environment, {
         OTEL_EXPORTER_OTLP_ENDPOINT = "",
         PUBLIC_API_BASE_URL         = "https://api.${local.domain}", VENDOR_PORTAL_BASE_URL = "https://vendors.${local.domain}", DELIVERY_PORTAL_BASE_URL = "https://delivery.${local.domain}",
         ENVIRONMENT                 = "production", PORT = "8000", DB_HOST = data.aws_db_instance.shared.address, DB_PORT = "5432", DB_NAME = "homechef_development", DB_USER = "homechef_app",
@@ -78,8 +78,8 @@ resource "aws_ecs_task_definition" "application" {
         S3_PUBLIC_BASE_URL          = "https://api.${local.domain}/assets", AWS_REGION = local.region, REDIS_URL = "redis://127.0.0.1:6379",
         NATS_URL                    = "nats://127.0.0.1:4222", NATS_STREAM_REPLICAS = "1",
         CORS_ORIGINS                = join(",", [for host in local.hosts : "https://${host}"])
-      } : { name = key, value = value }],
-      secrets = [for field, env in merge({ db_password = "DB_PASSWORD", bff_hmac_key = "BFF_INTERNAL_HMAC_KEY" }, var.stripe_credentials_ready ? { stripe_secret_key = "STRIPE_SECRET_KEY", stripe_publishable_key = "STRIPE_PUBLISHABLE_KEY", stripe_webhook_secret = "STRIPE_WEBHOOK_SECRET", stripe_key_id = "STRIPE_KEY_ID", stripe_test_secret_key = "STRIPE_TEST_SECRET_KEY", stripe_test_publishable_key = "STRIPE_TEST_PUBLISHABLE_KEY", stripe_test_webhook_secret = "STRIPE_TEST_WEBHOOK_SECRET", stripe_test_key_id = "STRIPE_TEST_KEY_ID" } : {}) : { name = env, valueFrom = "${aws_secretsmanager_secret.runtime.arn}:${field}::" }]
+      }) : { name = key, value = value }],
+      secrets = [for field, env in merge(local.onboarding_secrets, { db_password = "DB_PASSWORD", bff_hmac_key = "BFF_INTERNAL_HMAC_KEY" }, var.stripe_credentials_ready ? { stripe_secret_key = "STRIPE_SECRET_KEY", stripe_publishable_key = "STRIPE_PUBLISHABLE_KEY", stripe_webhook_secret = "STRIPE_WEBHOOK_SECRET", stripe_key_id = "STRIPE_KEY_ID", stripe_test_secret_key = "STRIPE_TEST_SECRET_KEY", stripe_test_publishable_key = "STRIPE_TEST_PUBLISHABLE_KEY", stripe_test_webhook_secret = "STRIPE_TEST_WEBHOOK_SECRET", stripe_test_key_id = "STRIPE_TEST_KEY_ID" } : {}) : { name = env, valueFrom = "${aws_secretsmanager_secret.runtime.arn}:${field}::" }]
     },
     {
       name              = "auth-bff", image = "${aws_ecr_repository.application["auth-bff"].repository_url}:${var.image_tag}", essential = true,
@@ -104,7 +104,7 @@ resource "aws_ecs_task_definition" "application" {
       name    = "events", image = "nats:2-alpine@sha256:558394a23dd3c36f2d3a64b51865fd09908010e80a542cea5e75c2af543ed62a", essential = false, memoryReservation = 64,
       command = ["-js", "-m", "8222", "--store_dir", "/tmp/nats"], logConfiguration = local.log_configuration
     }
-  ])
+  ], local.onboarding_containers))
 }
 resource "aws_ecs_service" "application" {
   name                               = local.name

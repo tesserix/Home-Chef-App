@@ -15,10 +15,28 @@ on:
       - 'apps/api/database/**'
       - 'apps/api/models/loyalty_batch.go'
       - '.github/workflows/homechef-aws-validation.yml'
+      - ".github/workflows/homechef-aws-build.yml"
   workflow_dispatch: {}
 permissions:
   contents: read
 jobs:
+  onboarding-delivery:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
+        with:
+          terraform_version: 1.15.0
+      - name: Validate the development task and isolated onboarding module
+        run: |
+          terraform -chdir=infra/aws/development init -backend=false
+          terraform -chdir=infra/aws/development validate
+          cd infra/aws/modules/vendor-onboarding
+          cp ../../development/.terraform.lock.hcl .
+          terraform init -backend=false
+          terraform test
   mobile-push:
     runs-on: ubuntu-latest
     steps:
