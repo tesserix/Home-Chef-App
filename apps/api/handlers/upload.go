@@ -885,6 +885,9 @@ func (h *UploadHandler) Onboarding(c *gin.Context) {
 		if err := tx.Create(&approvalReq).Error; err != nil {
 			return fmt.Errorf("create approval request: %w", err)
 		}
+		if err := services.EnqueueFirstKitchenApplication(tx, approvalReq); err != nil {
+			return fmt.Errorf("queue kitchen application notice: %w", err)
+		}
 		return nil
 	})
 	if err != nil {
@@ -1069,6 +1072,9 @@ func (h *UploadHandler) updateOnboarding(c *gin.Context, chef *models.ChefProfil
 		}
 		if err := tx.Create(&approvalReq).Error; err != nil {
 			return fmt.Errorf("create approval request: %w", err)
+		}
+		if err := services.EnqueueFirstKitchenApplication(tx, approvalReq); err != nil {
+			return fmt.Errorf("queue kitchen application notice: %w", err)
 		}
 
 		// The wizard auto-creates the profile at the documents step, so a code

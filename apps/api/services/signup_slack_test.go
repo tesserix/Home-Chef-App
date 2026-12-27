@@ -46,3 +46,9 @@ func TestSlackSignupDelivery(t *testing.T) {
 	}
 	require.Contains(t, signupNotice{ID: id, Pool: "customer", When: time.Now()}.message(), "Customer")
 }
+
+func TestKitchenNoticeNamesSubmission(t *testing.T) {
+	n := signupNotice{ID: uuid.New(), Pool: "business", When: time.Now(), Event: "kitchen_application"}
+	require.Contains(t, n.message(), "Kitchen application submitted")
+	require.NotContains(t, n.message(), "New Fe3dr signup")
+}
