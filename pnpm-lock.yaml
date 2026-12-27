@@ -4295,12 +4295,6 @@ packages:
       expo:
         optional: true
 
-  '@react-native-firebase/messaging@24.1.1(@react-native-firebase/app@24.1.1(959ddaa59b1e306fab9b73ea3fcb97b8))(expo@58.1.5(e953f2bc1212fa8410f43897d0370d01))':
-    dependencies:
-      '@react-native-firebase/app': 24.1.1(959ddaa59b1e306fab9b73ea3fcb97b8)
-    optionalDependencies:
-      expo: 58.1.5(e953f2bc1212fa8410f43897d0370d01)
-
   '@react-native/asset-utils@0.88.2':
     resolution: {integrity: sha512-pgCxATgFs5rR7f61ZluwEIW4WDc3qH9HlFqY9NxBO02SgoO9pfhMG/RmDu3TlVLprsfXGLb5hStbd2VEnnARCg==}
     engines: {node: ^22.13.0 || ^24.3.0 || >= 26.0.0}
@@ -12417,6 +12411,12 @@ snapshots:
       - react-native-web
       - react-native-webview
       - react-native-worklets
+
+  '@react-native-firebase/messaging@24.1.1(@react-native-firebase/app@24.1.1(959ddaa59b1e306fab9b73ea3fcb97b8))(expo@58.1.5(e953f2bc1212fa8410f43897d0370d01))':
+    dependencies:
+      '@react-native-firebase/app': 24.1.1(959ddaa59b1e306fab9b73ea3fcb97b8)
+    optionalDependencies:
+      expo: 58.1.5(e953f2bc1212fa8410f43897d0370d01)
 
   '@react-native/asset-utils@0.88.2': {}
 
