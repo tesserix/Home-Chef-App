@@ -449,7 +449,14 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 		var groups []models.ModifierGroup
 		database.DB.Preload("Options").Where("menu_item_id = ?", item.MenuItemID).
 			Order("sort_order").Find(&groups)
-		modDelta, modSnapshot, merr := validateAndPriceModifiers(groups, item.ModifierOptionIDs)
+		menuItem.ModifierGroups = groups
+		var spec models.BakerySpec
+		if err := database.DB.Preload("Options", func(db *gorm.DB) *gorm.DB { return db.Order("kind, sort_order") }).
+			Where("menu_item_id = ?", item.MenuItemID).First(&spec).Error; err == nil {
+			menuItem.Bakery = &spec
+		}
+		menuItem = customerMenuItem(&chef, menuItem)
+		modDelta, modSnapshot, merr := validateAndPriceModifiers(menuItem.ModifierGroups, item.ModifierOptionIDs)
 		if merr != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": merr.Error()})
 			return
@@ -462,14 +469,12 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 		// how soon it can be scheduled.
 		basePrice := menuItem.Price
 		var bakeryJSON *string
-		var spec models.BakerySpec
-		if err := database.DB.Preload("Options", func(db *gorm.DB) *gorm.DB { return db.Order("kind, sort_order") }).
-			Where("menu_item_id = ?", item.MenuItemID).First(&spec).Error; err == nil {
+		if menuItem.Bakery != nil {
 			in := services.BakeryLineInput{}
 			if item.Bakery != nil {
 				in = *item.Bakery
 			}
-			unit, snap, berr := services.PriceBakeryLine(spec, menuItem.Price, in)
+			unit, snap, berr := services.PriceBakeryLine(*menuItem.Bakery, menuItem.Price, in)
 			if berr != nil {
 				c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("%s: %s", menuItem.Name, berr.Error())})
 				return
@@ -484,6 +489,9 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 		}
 
 		unitPrice := basePrice + modDelta
+		if adjustedKitchen(&chef) {
+			unitPrice = models.RoundAmount(unitPrice)
+		}
 		itemSubtotal := unitPrice * float64(item.Quantity)
 		subtotal += itemSubtotal
 
