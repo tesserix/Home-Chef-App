@@ -40,3 +40,25 @@ it('keeps the balance visible without advertising unconfigured rewards', () => {
   expect(html).not.toMatch(/Copy|cashback|share your code|NaN|Infinity/);
   client.clear();
 });
+
+it('explains the monthly threshold and shows streak and current month separately', () => {
+  const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+  client.setQueryData(['chef', 'rewards'], {
+    referral: {
+      enabled: true, currency: 'NZD', referrerAmount: 100, refereeAmount: 50,
+      milestoneOrders: 20, qualifyingMonths: 3, code: 'TEST', link: '/join',
+      referrals: [{ kitchenName: 'Kitchen', status: 'pending', createdAt: '2026-01-01',
+        qualifyingMonths: 3, completedMonths: 2, deliveredOrders: 9, milestoneOrders: 20 }],
+    },
+    loyalty: { enabled: false, points: 0, minConvertPoints: 0 },
+  });
+  const html = renderToStaticMarkup(
+    <QueryClientProvider client={client}><RewardsPage /></QueryClientProvider>,
+  ).replace(/\s/g, ' ');
+  expect(html).toContain('NZD 100.00');
+  expect(html).toContain('NZD 50.00');
+  expect(html).toContain('20 paid, delivered orders per month for 3 consecutive calendar months');
+  expect(html).toContain('2/3 months completed');
+  expect(html).toContain('9/20 orders this month');
+  client.clear();
+});

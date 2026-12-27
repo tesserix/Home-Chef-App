@@ -101,6 +101,7 @@ func (h *ChefRewardsHandler) GetChefRewards(c *gin.Context) {
 			"referrerAmount":  refCfg.ReferrerAmount,
 			"refereeAmount":   refCfg.RefereeAmount,
 			"milestoneOrders": refCfg.MilestoneOrders,
+			"qualifyingMonths": refCfg.QualifyingMonths,
 			"currency":        currency,
 			"totalEarned":     totalEarned,
 			"referrals":       progress,

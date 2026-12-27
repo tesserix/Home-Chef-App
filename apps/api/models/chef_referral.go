@@ -42,7 +42,10 @@ type ChefReferral struct {
 	// the program never moves the goalposts on an in-flight referral.
 	MilestoneOrders int `gorm:"not null;default:10" json:"milestoneOrders"`
 
-	// Amounts (₹) frozen at reward time; 0 while pending.
+	// Zero preserves the original one-time threshold for existing referrals.
+	QualifyingMonths int `gorm:"not null;default:0" json:"qualifyingMonths"`
+
+	// Amounts in each recipient's currency, frozen at reward time.
 	ReferrerAmount float64    `gorm:"default:0" json:"referrerAmount"`
 	RefereeAmount  float64    `gorm:"default:0" json:"refereeAmount"`
 	RewardedAt     *time.Time `gorm:"" json:"rewardedAt,omitempty"`

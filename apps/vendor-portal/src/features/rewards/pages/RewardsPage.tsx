@@ -19,6 +19,8 @@ interface ReferralProgress {
   kitchenName: string;
   status: 'pending' | 'rewarded' | 'rejected';
   deliveredOrders: number;
+  completedMonths?: number;
+  qualifyingMonths?: number;
   milestoneOrders: number;
   reward: number;
   currency?: string;
@@ -34,6 +36,7 @@ interface RewardsResponse {
     referrerAmount: number;
     refereeAmount: number;
     milestoneOrders: number;
+    qualifyingMonths?: number;
     currency: string;
     totalEarned: number;
     referrals: ReferralProgress[];
@@ -212,7 +215,9 @@ export default function RewardsPage() {
               <p className="mt-1 text-sm text-ink-muted">
                 You earn <span className="font-medium text-ink">{formatCurrency(referral.referrerAmount)}</span>{' '}
                 and they earn <span className="font-medium text-ink">{formatCurrency(referral.refereeAmount)}</span>{' '}
-                once their kitchen completes {referral.milestoneOrders} orders.
+                {referral.qualifyingMonths
+                  ? `once their kitchen completes at least ${referral.milestoneOrders} paid, delivered orders per month for ${referral.qualifyingMonths} consecutive calendar months. Test orders, purchases by either chef, refunds and unresolved disputes don’t count.`
+                  : `once their kitchen completes ${referral.milestoneOrders} orders.`}
               </p>
 
               <div className="mt-4 flex items-center gap-3 rounded-lg border border-border bg-secondary/40 px-4 py-3">
@@ -257,8 +262,9 @@ export default function RewardsPage() {
                       <p className="truncate text-sm font-medium text-ink">{r.kitchenName || 'New kitchen'}</p>
                       <p className="text-xs text-ink-muted">
                         Joined {format(new Date(r.createdAt), 'd MMM yyyy')}
-                        {r.status === 'pending' &&
-                          ` · ${r.deliveredOrders}/${r.milestoneOrders} orders delivered`}
+                        {r.status === 'pending' && (r.qualifyingMonths
+                          ? ` · ${r.completedMonths ?? 0}/${r.qualifyingMonths} months completed · ${r.deliveredOrders}/${r.milestoneOrders} orders this month`
+                          : ` · ${r.deliveredOrders}/${r.milestoneOrders} orders delivered`)}
                       </p>
                     </div>
                     {r.status === 'rewarded' && (
