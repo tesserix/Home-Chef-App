@@ -28,7 +28,11 @@ func prepareKitchenMerchant(t *testing.T, db *gorm.DB, chef, user uuid.UUID, cou
 		http.DefaultTransport = original
 		db.Model(&setting).Update("value", setting.Value)
 	})
-	require.NoError(t, db.Model(&models.PlatformSettings{}).Where("id=?", setting.ID).Update("value", "true").Error)
+	enabled := "true"
+	if country == "AU" {
+		enabled = "false"
+	}
+	require.NoError(t, db.Model(&models.PlatformSettings{}).Where("id=?", setting.ID).Update("value", enabled).Error)
 	t.Setenv("STRIPE_KITCHEN_COUNTRY", country)
 	t.Setenv("STRIPE_KITCHEN_ID", chef.String())
 	t.Setenv("STRIPE_KITCHEN_ACCOUNT", "acct_fixture")
@@ -50,5 +54,11 @@ func prepareKitchenMerchant(t *testing.T, db *gorm.DB, chef, user uuid.UUID, cou
 	t.Setenv("STRIPE_KITCHEN_COUNTRY", "IN")
 	activate(409)
 	t.Setenv("STRIPE_KITCHEN_COUNTRY", country)
+	if country == "AU" {
+		t.Setenv("STRIPE_AU_PILOT_KITCHEN", "")
+		activate(409)
+		t.Setenv("STRIPE_AU_PILOT_KITCHEN", chef.String())
+		require.False(t, services.MarketLiveEnabled(db, country))
+	}
 	activate(200)
 }

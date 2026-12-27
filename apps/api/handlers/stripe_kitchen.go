@@ -24,7 +24,7 @@ func kitchenStripeWorkspace(c *gin.Context, chef *models.ChefProfile, activate b
 	}
 	db := database.DB.WithContext(c.Request.Context())
 	blocker := services.KitchenStripeStatus(c.Request.Context(), chef)
-	if blocker == "" && (!services.MarketLiveEnabled(db, chef.PayoutCountry) || !services.PaymentProviderActive(db, chef.PayoutCountry, "stripe")) {
+	if blocker == "" && (!services.KitchenLiveEnabled(db, chef.PayoutCountry, chef.ID, route) || !services.PaymentProviderActive(db, chef.PayoutCountry, "stripe")) {
 		blocker = "provider_disabled"
 	}
 	ready := blocker == ""
