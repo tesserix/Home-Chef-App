@@ -43,3 +43,21 @@ The API looks up the authenticated owner's unique docket. It provides the privat
 The second grant authorises the workflow executor, independent of the language model. It works even when the vendor closes the app. While verification is pending, the executor checks the active business account and kitchen every five minutes without using inference retries. It skips items that require personal price review. On acceptance it submits one eligible dish per checkpoint through the shared menu approval transaction. Its activity and the vendor's manual actions are fenced by the docket revision. The grant receipt records the scope, docket, revision, issue time, deadline and outcome.
 
 Choose **Manage menu permission → Revoke permission** from setup, pending review or Menu. The grant ID identifies the permission to stop and confers no access by itself. Revocation leaves prior submissions in review. It cannot recall a request already sent to Solo or a photo already transmitted to storage. A losing concurrent submission attempts to clean up unused public images. Check for cleanup failures and orphaned assets after a worker crash. The original onboarding form remains required for personal verification, policy acceptance and final kitchen submission.
+
+## Development delivery
+
+The AWS development build publishes the agent under the distinct immutable tag
+`homechef-development/api:agent-<git-sha>` in the existing private application
+repository. Only the scanned digest belongs in `onboarding_agent_digest`.
+An empty digest leaves the sidecar and messaging infrastructure absent.
+The agent listens on task loopback port 8082 because the development edge and
+BFF already bind 8080 and 8081. The development runtime secret must contain
+its own `chef_agent_token`, `fe3dr_client_id` and `fe3dr_client_secret` fields.
+Never copy production credentials into development.
+
+The shared module in `infra/aws/modules/vendor-onboarding` creates independent
+queues, Pipe, state machine and narrowly scoped roles in each environment.
+CI validates the task and tests the queue module with a mock provider.
+Publishing images alone cannot provision those resources, apply the schema
+or register a task revision. Those operations require an authorised hosted
+release role, a reviewed plan and approval for the named migration.

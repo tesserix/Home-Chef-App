@@ -8,6 +8,8 @@
 !packages/
 !packages/chef-assist/
 !packages/chef-assist/**
+!packages/web-analytics/
+!packages/web-analytics/**
 !packages/mobile-shared/
 !packages/mobile-shared/**
 !apps/
