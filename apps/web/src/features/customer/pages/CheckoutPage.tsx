@@ -529,6 +529,7 @@ function CheckoutPageContent({ currency, testMode }: { currency?: string; testMo
         // The surge this checkout was quoted at. Traffic and weather move while the
         // customer picks an address and pays; without this the server would re-read
         // them and could charge a delivery fee this page never displayed.
+        quotedTotal: quote?.total,
         surgePin: quote?.surgePin || undefined,
       };
       const body = JSON.stringify(payload);

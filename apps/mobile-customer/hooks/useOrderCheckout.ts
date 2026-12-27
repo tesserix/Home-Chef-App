@@ -55,6 +55,7 @@ interface CreateOrderPayload {
   // Signed surge multiplier from the delivery quote, so the order is charged the
   // conditions the customer was shown rather than whatever they are at order time.
   surgePin?: string;
+  quotedTotal?: number;
 }
 
 export function useCreateOrder() {
