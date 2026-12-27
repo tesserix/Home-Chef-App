@@ -21,20 +21,25 @@ const (
 // emerge rather than falling through silently.
 func notificationTypeCategory(notifType string) models.NotificationCategory {
 	switch notifType {
-	case "order_confirmation", "order_status", "order_cancelled", "order_voided", "order_delivered", "cancellation_resolved":
+	case "chat", "pickup_uncollected", "ready_for_pickup", "pickup_reminder", "confirm_receipt",
+		"group_order_locked", "group_order_placed", "group_order_cancelled",
+		"meal_plan_request", "meal_plan_accepted", "meal_plan_modified", "meal_plan_confirmed",
+		"meal_plan_day_prepared", "meal_plan_day_delivered", "meal_plan_day_failed", "meal_plan_day_skip_requested",
+		"meal_plan_day_skip_declined", "meal_plan_cancelled", "meal_plan_completed", "meal_plan_chef_reminder",
+		"meal_subscription", "order_issue_reported", "order_confirmation", "order_status", "order_cancelled", "order_voided", "order_delivered", "cancellation_resolved":
 		return models.NotifCategoryOrder
-	case "chef_new_order", "accept_reminder", "chef_verified", "chef_rejected", "review_posted", "meal_plan_day_skipped_chef", "cancellation_requested":
+	case "new_order", "chef_new_order", "accept_reminder", "chef_verified", "chef_rejected", "review_posted", "meal_plan_day_skipped_chef", "cancellation_requested":
 		return models.NotifCategoryChef
 	case "delivery_assigned", "delivery_picked_up", "delivery_arrived":
 		return models.NotifCategoryDelivery
 	case "promo", "marketing":
 		return models.NotifCategoryMarketing
-	case "weekly_menu_published", "daily_menu_published":
+	case "weekly_menu_published", "daily_menu_published", "chef_open", "chef_price_drop", "chef_article_published":
 		return models.NotifCategoryFavorites
 	// Money in either direction. These used to fall through to "account", so a
 	// user who muted account notifications stopped hearing about their own
 	// refunds and payouts — see NotifCategoryPayment.
-	case "payment_success", "payment_failed", "payment_refunded",
+	case "refund_choice", "meal_plan_day_refunded", "meal_plan_payout_released", "payment_success", "payment_failed", "payment_refunded",
 		"delivery_fee_refund", "cancellation_refund",
 		"payout_hold_release_eligible", "payout_hold_released", "payout_hold_disputed",
 		"earnings_threshold_met", "tip_received",

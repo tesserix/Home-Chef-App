@@ -436,14 +436,28 @@ func (s *NotificationService) handleOrderUpdated(event OrderEvent) error {
 		return fmt.Errorf("save order_status notification: %w", err)
 	}
 
-	// Status changes are push + in-app only — no email per transition (owner
-	// decision 2026-07-20). This removes ~5 redundant emails per order lifecycle.
-	PublishNotification(NotificationEvent{
-		UserID: event.CustomerID, Type: "push",
-		Title: "Order Update", Message: msg,
-		Data: map[string]any{"order_id": event.OrderID.String(), "status": event.Status},
-	})
+	// The independent push-order-updated durable owns the single mobile alert.
 	return nil
+}
+
+// PushOrderUpdate uses the same fulfilment-aware copy as the inbox.
+func PushOrderUpdate(event OrderEvent) error {
+	return GetNotificationService().sendPushNotification(NotificationEvent{
+		UserID: event.CustomerID, Type: "push", Title: "Order Update",
+		Message: getOrderStatusMessage(event.Status, models.FulfillmentType(event.FulfillmentType)),
+		Data: map[string]any{
+			"type": "order_status", "order_id": event.OrderID.String(), "status": event.Status,
+		},
+	})
+}
+
+func typedPushData(kind string, fields map[string]any) map[string]any {
+	data := make(map[string]any, len(fields)+1)
+	for key, value := range fields {
+		data[key] = value
+	}
+	data["type"] = kind
+	return data
 }
 
 // handleOrderReadyForPickup is the dedicated in-app notification for a pickup
@@ -491,7 +505,7 @@ func (s *NotificationService) handleOrderCancelled(event OrderEvent) error {
 		PublishNotification(NotificationEvent{
 			UserID: userID, Type: "push",
 			Title: "Order Cancelled", Message: "Order has been cancelled",
-			Data: map[string]any{"order_id": event.OrderID.String()},
+			Data: map[string]any{"type": "order_cancelled", "order_id": event.OrderID.String()},
 		})
 	}
 	// No cancellation email — push + in-app only (owner decision 2026-07-20).
@@ -641,7 +655,7 @@ func (s *NotificationService) handleOrderDelivered(event OrderEvent) error {
 	PublishNotification(NotificationEvent{
 		UserID: event.CustomerID, Type: "push",
 		Title: "Order Delivered", Message: "Your order has been delivered! Enjoy your meal!",
-		Data: map[string]any{"order_id": event.OrderID.String()},
+		Data: map[string]any{"type": "order_delivered", "order_id": event.OrderID.String()},
 	})
 
 	// Wave 3: auto-email the GST tax invoice PDF to the customer shortly after
@@ -773,7 +787,7 @@ func (s *NotificationService) handleTipReceived(event Event) error {
 	}
 	PublishNotification(NotificationEvent{
 		UserID: event.UserID, Type: "push",
-		Title: title, Message: message, Data: event.Data,
+		Title: title, Message: message, Data: typedPushData("tip_received", event.Data),
 	})
 	return nil
 }
@@ -802,7 +816,7 @@ func (s *NotificationService) handleReviewPosted(event Event) error {
 	}
 	PublishNotification(NotificationEvent{
 		UserID: event.UserID, Type: "push",
-		Title: title, Message: message, Data: event.Data,
+		Title: title, Message: message, Data: typedPushData("review_posted", event.Data),
 	})
 	return nil
 }
@@ -821,7 +835,7 @@ func (s *NotificationService) handleCancellationRequested(event Event) error {
 	}); err != nil {
 		return fmt.Errorf("save cancellation_requested notification: %w", err)
 	}
-	PublishNotification(NotificationEvent{UserID: event.UserID, Type: "push", Title: title, Message: message, Data: event.Data})
+	PublishNotification(NotificationEvent{UserID: event.UserID, Type: "push", Title: title, Message: message, Data: typedPushData("cancellation_requested", event.Data)})
 	return nil
 }
 
@@ -843,7 +857,7 @@ func (s *NotificationService) handleCancellationResolved(event Event) error {
 	}); err != nil {
 		return fmt.Errorf("save cancellation_resolved notification: %w", err)
 	}
-	PublishNotification(NotificationEvent{UserID: event.UserID, Type: "push", Title: title, Message: message, Data: event.Data})
+	PublishNotification(NotificationEvent{UserID: event.UserID, Type: "push", Title: title, Message: message, Data: typedPushData("cancellation_resolved", event.Data)})
 	return nil
 }
 
@@ -865,7 +879,7 @@ func (s *NotificationService) notifyGroup(event Event, notifType, title, message
 	}
 	PublishNotification(NotificationEvent{
 		UserID: event.UserID, Type: "push",
-		Title: title, Message: message, Data: event.Data,
+		Title: title, Message: message, Data: typedPushData(notifType, event.Data),
 	})
 	return nil
 }
@@ -904,6 +918,11 @@ func (s *NotificationService) handleChefVerified(event Event) error {
 		return fmt.Errorf("save chef_verified notification: %w", err)
 	}
 
+	PublishNotification(NotificationEvent{
+		UserID: event.UserID, Type: "push", Title: "Kitchen verified",
+		Message: "Your kitchen has been verified. You can start accepting orders.",
+		Data:    map[string]any{"type": "chef_verified"},
+	})
 	PublishNotification(NotificationEvent{
 		UserID: event.UserID, Type: "email",
 		Title:   "Your Chef Profile is Verified!",
@@ -1356,7 +1375,7 @@ func (s *NotificationService) handleDeliveryAssigned(event Event) error {
 		UserID: customerID, Type: "push",
 		Title:   "Delivery Partner Assigned",
 		Message: "A delivery partner has been assigned to your order and will pick it up soon!",
-		Data:    event.Data,
+		Data:    typedPushData("delivery_assigned", event.Data),
 	})
 	return nil
 }
@@ -1385,7 +1404,7 @@ func (s *NotificationService) handleDeliveryPickedUp(event Event) error {
 		UserID: customerID, Type: "push",
 		Title:   "Order On The Way!",
 		Message: "Your order has been picked up and is on its way to you!",
-		Data:    event.Data,
+		Data:    typedPushData("delivery_picked_up", event.Data),
 	})
 	return nil
 }
@@ -1461,7 +1480,7 @@ func (s *NotificationService) handleApprovalApproved(event Event) error {
 	PublishNotification(NotificationEvent{
 		UserID: userID, Type: "push",
 		Title: "Request Approved!", Message: fmt.Sprintf("Your %s has been approved", approvalType),
-		Data: event.Data,
+		Data: typedPushData("approval_approved", event.Data),
 	})
 	return nil
 }
@@ -1493,7 +1512,7 @@ func (s *NotificationService) handleApprovalRejected(event Event) error {
 
 	PublishNotification(NotificationEvent{
 		UserID: userID, Type: "push",
-		Title: "Request Rejected", Message: message, Data: event.Data,
+		Title: "Request Rejected", Message: message, Data: typedPushData("approval_rejected", event.Data),
 	})
 	return nil
 }
@@ -1525,7 +1544,7 @@ func (s *NotificationService) handleApprovalInfoRequested(event Event) error {
 
 	PublishNotification(NotificationEvent{
 		UserID: userID, Type: "push",
-		Title: "More Information Needed", Message: message, Data: event.Data,
+		Title: "More Information Needed", Message: message, Data: typedPushData("approval_info_requested", event.Data),
 	})
 	return nil
 }
@@ -1582,7 +1601,7 @@ func (s *NotificationService) notifyMealPlan(event Event, notifType, title, mess
 	}
 	PublishNotification(NotificationEvent{
 		UserID: event.UserID, Type: "push",
-		Title: title, Message: message, Data: event.Data,
+		Title: title, Message: message, Data: typedPushData(notifType, event.Data),
 	})
 	return nil
 }
@@ -1641,7 +1660,7 @@ func (s *NotificationService) handleMealPlanDayPrepared(event Event) error {
 	}
 	PublishNotification(NotificationEvent{
 		UserID: event.UserID, Type: "push",
-		Title: title, Message: message, Data: event.Data,
+		Title: title, Message: message, Data: typedPushData("meal_plan_day_prepared", event.Data),
 	})
 	return nil
 }
@@ -1668,7 +1687,7 @@ func (s *NotificationService) handleMealPlanDayDelivered(event Event) error {
 	}
 	PublishNotification(NotificationEvent{
 		UserID: event.UserID, Type: "push",
-		Title: title, Message: message, Data: event.Data,
+		Title: title, Message: message, Data: typedPushData("meal_plan_day_delivered", event.Data),
 	})
 	return nil
 }
@@ -1750,7 +1769,7 @@ func (s *NotificationService) handleMealPlanDayFailed(event Event) error {
 	}
 	PublishNotification(NotificationEvent{
 		UserID: event.UserID, Type: "push",
-		Title: title, Message: message, Data: event.Data,
+		Title: title, Message: message, Data: typedPushData("meal_plan_day_failed", event.Data),
 	})
 	return nil
 }
@@ -1807,7 +1826,7 @@ func (s *NotificationService) handleMealPlanChefReminder(event Event) error {
 	}
 	PublishNotification(NotificationEvent{
 		UserID: event.UserID, Type: "push",
-		Title: title, Message: message, Data: event.Data,
+		Title: title, Message: message, Data: typedPushData("meal_plan_chef_reminder", event.Data),
 	})
 	return nil
 }
@@ -1836,7 +1855,7 @@ func (s *NotificationService) handleMealPlanPayoutReleased(event Event) error {
 	}
 	PublishNotification(NotificationEvent{
 		UserID: event.UserID, Type: "push",
-		Title: title, Message: message, Data: event.Data,
+		Title: title, Message: message, Data: typedPushData("meal_plan_payout_released", event.Data),
 	})
 	return nil
 }

@@ -105,7 +105,9 @@ type MessageStore interface {
 
 // pushSender is the push hook (so tests can stub it); defaults to the real push.
 var messagingPush = func(userID uuid.UUID, title, body string, data map[string]string) {
-	_ = SendPushNotification(userID, title, body, data)
+	if ShouldSendForType(userID, data["type"], ChannelPush) && ChefAllowsPush(userID, data["type"]) {
+		_ = SendPushNotification(userID, title, body, data)
+	}
 }
 
 // MessagingService is the mediated-messaging business logic.

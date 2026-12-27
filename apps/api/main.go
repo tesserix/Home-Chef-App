@@ -188,6 +188,9 @@ func main() {
 
 	// Initialize FCM push notification service
 	if err := services.InitPushService(); err != nil {
+		if os.Getenv("PUSH_VAULT_KEY") != "" || os.Getenv("PUSH_VALIDATE_SENDER") == "true" {
+			log.Fatal("Push sender validation failed")
+		}
 		log.Printf("Warning: Failed to initialize push service: %v", err)
 	}
 

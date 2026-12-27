@@ -2,6 +2,7 @@ package services
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -9,11 +10,13 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/google/uuid"
+	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/google"
 	"gorm.io/gorm"
 
@@ -127,6 +130,7 @@ func fanOutPush(db *gorm.DB, userID uuid.UUID, send func(token string) error) er
 // PushService handles sending push notifications via FCM HTTP v1 API
 type PushService struct {
 	projectID string
+	tokens    oauth2.TokenSource
 	available bool
 	mu        sync.RWMutex
 }
@@ -144,32 +148,79 @@ func GetPushService() *PushService {
 	return pushService
 }
 
-// InitPushService initialises the push notification service.
-// It relies on Google Application Default Credentials (Workload Identity on GKE).
+// Prefer the configured Firebase project. Storage may live in another project.
 func InitPushService() error {
-	svc := GetPushService()
-	svc.projectID = config.AppConfig.GCSProjectID
-
-	// Validate that default credentials are available
-	_, err := google.FindDefaultCredentials(nil, "https://www.googleapis.com/auth/firebase.messaging")
-	if err != nil {
-		log.Printf("Warning: FCM push notifications unavailable — no default credentials: %v", err)
-		svc.available = false
-		return nil // non-fatal
+	project := config.AppConfig.FirebaseProjectID
+	if project == "" {
+		project = config.AppConfig.GCSProjectID
 	}
-
-	svc.available = true
-	log.Printf("Push notification service initialised (FCM project=%s)", svc.projectID)
+	tokens, project, err := firebaseSender(project)
+	if err != nil {
+		return err
+	}
+	if os.Getenv("PUSH_VALIDATE_SENDER") == "true" {
+		check := &PushService{available: true, tokens: tokens, projectID: project}
+		if err := check.dispatch(fcmMessage{ValidateOnly: true, Message: fcmMessageBody{
+			Topic: "fe3dr-sender-validation", Data: map[string]string{"type": "validation"},
+		}}); err != nil {
+			return err
+		}
+	}
+	if err := protectDeviceTokens(database.DB); err != nil {
+		return err
+	}
+	svc := GetPushService()
+	svc.mu.Lock()
+	defer svc.mu.Unlock()
+	svc.tokens, svc.projectID, svc.available = tokens, project, true
+	log.Printf("Push notification service initialised (FCM project=%s)", project)
 	return nil
+}
+
+func firebaseSender(project string) (oauth2.TokenSource, string, error) {
+	const scope = "https://www.googleapis.com/auth/firebase.messaging"
+	ctx := context.WithValue(context.Background(), oauth2.HTTPClient, &http.Client{Timeout: 10 * time.Second})
+	if protectPush() || os.Getenv("FCM_SERVICE_ACCOUNT_JSON") != "" {
+		bootstrap := []byte(os.Getenv("FCM_SERVICE_ACCOUNT_JSON"))
+		if len(bootstrap) != 0 {
+			if _, _, err := senderIdentity(ctx, bootstrap, scope); err != nil {
+				return nil, "", err
+			}
+		}
+		raw, err := storedSender(database.DB, bootstrap)
+		if err != nil {
+			return nil, "", err
+		}
+		return senderIdentity(ctx, raw, scope)
+	}
+	creds, err := google.FindDefaultCredentials(ctx, scope)
+	if err != nil {
+		return nil, "", errors.New("Firebase sender credentials unavailable")
+	}
+	return creds.TokenSource, project, nil
+}
+
+func senderIdentity(ctx context.Context, raw []byte, scope string) (oauth2.TokenSource, string, error) {
+	var identity struct {
+		Project string `json:"project_id"`
+	}
+	cfg, err := google.JWTConfigFromJSON(raw, scope)
+	if err != nil || json.Unmarshal(raw, &identity) != nil || identity.Project != "tesseracthub-480811" ||
+		cfg.Email != "fe3dr-push-prod@tesseracthub-480811.iam.gserviceaccount.com" || len(cfg.PrivateKey) == 0 || cfg.TokenURL != "https://oauth2.googleapis.com/token" {
+		return nil, "", errors.New("invalid Firebase sender configuration")
+	}
+	return cfg.TokenSource(ctx), identity.Project, nil
 }
 
 // fcmMessage is the FCM HTTP v1 request envelope
 type fcmMessage struct {
-	Message fcmMessageBody `json:"message"`
+	Message      fcmMessageBody `json:"message"`
+	ValidateOnly bool           `json:"validate_only,omitempty"`
 }
 
 type fcmMessageBody struct {
-	Token        string            `json:"token"`
+	Token        string            `json:"token,omitempty"`
+	Topic        string            `json:"topic,omitempty"`
 	Notification *fcmNotification  `json:"notification,omitempty"`
 	Data         map[string]string `json:"data,omitempty"`
 	Android      *fcmAndroid       `json:"android,omitempty"`
@@ -209,15 +260,10 @@ type fcmNotification struct {
 	Body  string `json:"body"`
 }
 
-// getAccessToken obtains a short-lived OAuth2 token using default credentials
 func (s *PushService) getAccessToken() (string, error) {
-	creds, err := google.FindDefaultCredentials(nil, "https://www.googleapis.com/auth/firebase.messaging")
+	tok, err := s.tokens.Token()
 	if err != nil {
-		return "", fmt.Errorf("push: failed to find credentials: %w", err)
-	}
-	tok, err := creds.TokenSource.Token()
-	if err != nil {
-		return "", fmt.Errorf("push: failed to get token: %w", err)
+		return "", errors.New("push: could not authorize Firebase sender")
 	}
 	return tok.AccessToken, nil
 }
@@ -225,13 +271,19 @@ func (s *PushService) getAccessToken() (string, error) {
 // sendFCMMessage sends a fully-constructed fcmMessageBody to FCM HTTP v1 API.
 // Both sendToToken and SendActionablePush use this shared path.
 func (s *PushService) sendFCMMessage(body *fcmMessageBody) error {
+	return s.dispatch(fcmMessage{Message: *body})
+}
+
+func (s *PushService) dispatch(msg fcmMessage) error {
 	s.mu.RLock()
 	available := s.available
 	s.mu.RUnlock()
 
 	if !available {
-		log.Printf("Push skipped (not available): title=%s", body.Notification.Title)
-		return nil
+		if !protectPush() {
+			return nil
+		}
+		return errors.New("push: Firebase sender unavailable")
 	}
 
 	accessToken, err := s.getAccessToken()
@@ -239,7 +291,6 @@ func (s *PushService) sendFCMMessage(body *fcmMessageBody) error {
 		return err
 	}
 
-	msg := fcmMessage{Message: *body}
 	payload, err := json.Marshal(msg)
 	if err != nil {
 		return fmt.Errorf("push: failed to marshal message: %w", err)
@@ -265,22 +316,33 @@ func (s *PushService) sendFCMMessage(body *fcmMessageBody) error {
 		// Separate "this token is dead" from "this send failed". Only the
 		// caller knows which user owns the token, so flag it and let them prune.
 		if isInvalidTokenResponse(resp.StatusCode, respBody) {
-			return fmt.Errorf("%w (FCM %d): %s", ErrPushTokenInvalid, resp.StatusCode, string(respBody))
+			return fmt.Errorf("%w (FCM %d)", ErrPushTokenInvalid, resp.StatusCode)
 		}
-		return fmt.Errorf("push: FCM returned status %d: %s", resp.StatusCode, string(respBody))
+		return fmt.Errorf("push: FCM returned status %d", resp.StatusCode)
 	}
 
-	log.Printf("Push notification sent: token=%s...%s title=%s", body.Token[:6], body.Token[len(body.Token)-4:], body.Notification.Title)
 	return nil
 }
 
-// sendToToken sends a push notification to a single FCM device token
-func (s *PushService) sendToToken(token, title, body string, data map[string]string) error {
-	return s.sendFCMMessage(&fcmMessageBody{
+func mobileMessage(token, title, body string, data map[string]string) *fcmMessageBody {
+	channel, priority := "order-updates", "high"
+	if data["type"] == "promo" || data["type"] == "marketing" {
+		channel, priority = "promotions", "normal"
+	}
+	return &fcmMessageBody{
 		Token:        token,
 		Notification: &fcmNotification{Title: title, Body: body},
 		Data:         data,
-	})
+		Android: &fcmAndroid{
+			Priority:     priority,
+			Notification: &fcmAndroidNotif{ChannelID: channel, Sound: "default"},
+		},
+		APNS: &fcmAPNS{Payload: &fcmAPNSPayload{APS: &fcmAPS{Sound: "default"}}},
+	}
+}
+
+func (s *PushService) sendToToken(token, title, body string, data map[string]string) error {
+	return s.sendFCMMessage(mobileMessage(token, title, body, data))
 }
 
 // SendPushNotification notifies every device the user is signed in on.
@@ -302,6 +364,9 @@ func SendPushNotification(userID uuid.UUID, title, body string, data map[string]
 // androidChannelID: e.g. "new-orders"; iosCategory: e.g. "new_order"
 func SendActionablePush(userID uuid.UUID, title, body, androidChannelID, iosCategory string, data map[string]string) error {
 	if database.DB == nil {
+		return nil
+	}
+	if !ShouldSendForType(userID, data["type"], ChannelPush) || !ChefAllowsPush(userID, data["type"]) {
 		return nil
 	}
 	svc := GetPushService()

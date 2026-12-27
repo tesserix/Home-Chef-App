@@ -1,0 +1,42 @@
+name: Fe3dr push API release
+on:
+  workflow_dispatch:
+    inputs:
+      phase:
+        type: choice
+        options: [publish, activate]
+        required: true
+  pull_request:
+    paths: ['infra/aws/production/push-release/**', '.github/workflows/push-release.yml']
+permissions:
+  contents: read
+concurrency:
+  group: push-release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: |
+          bash -n infra/aws/production/push-release/release.sh
+          bash infra/aws/production/push-release/check.sh
+  release:
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
+        with:
+          role-to-assume: arn:aws:iam::838547582458:role/fe3dr-vendor-release-ci
+          aws-region: ap-south-1
+          allowed-account-ids: '838547582458'
+      - uses: aws-actions/amazon-ecr-login@v2
+        if: inputs.phase == 'publish'
+      - run: bash infra/aws/production/push-release/release.sh "${{ inputs.phase }}"

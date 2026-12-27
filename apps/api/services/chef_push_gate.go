@@ -40,12 +40,12 @@ const (
 // notification defaults to being delivered rather than silently dropped.
 func chefTopicForType(notifType string) chefPushTopic {
 	switch notifType {
-	case "chef_new_order", "accept_reminder":
+	case "new_order", "chef_new_order", "accept_reminder":
 		return chefTopicNewOrders
 	case "payout_hold_release_eligible", "payout_hold_released", "payout_hold_disputed",
 		"earnings_threshold_met", "tip_received", "weekly_statement", "payout_reminder":
 		return chefTopicPayouts
-	case "customer_message", "order_message":
+	case "customer_message", "order_message", "chat":
 		return chefTopicCustomerMessages
 	case "promo", "marketing":
 		return chefTopicPromo
@@ -77,6 +77,10 @@ func ChefAllowsPush(userID uuid.UUID, notifType string) bool {
 	case chefTopicNewOrders:
 		// A new order is a revenue event the chef opted into by being open, so it
 		// bypasses quiet hours entirely — the model has always said so.
+		var settings models.ChefSettings
+		if err := database.DB.Select("push_new_order").Where("chef_id = ?", chef.ID).First(&settings).Error; err == nil && !settings.PushNewOrder {
+			return false
+		}
 		return prefs.NewOrders
 	case chefTopicPayouts:
 		if !prefs.Payouts {

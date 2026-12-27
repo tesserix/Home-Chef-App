@@ -330,27 +330,5 @@ func pushOrderUpdated(_ context.Context, _ string, data []byte) error {
 	if event.CustomerID == uuid.Nil {
 		return nil
 	}
-	return services.SendPushNotification(
-		event.CustomerID,
-		"Order Update",
-		fmt.Sprintf("Your order is now %s", humanReadableOrderStatus(event.Status)),
-		map[string]string{"type": "order_update", "orderId": event.OrderID.String(), "status": event.Status},
-	)
-}
-
-// humanReadableOrderStatus returns a customer-friendly label for an order status string.
-func humanReadableOrderStatus(status string) string {
-	labels := map[string]string{
-		"accepted":   "accepted by the chef",
-		"preparing":  "being prepared",
-		"ready":      "ready for pickup",
-		"picked_up":  "picked up by the driver",
-		"delivering": "on the way to you",
-		"delivered":  "delivered",
-		"cancelled":  "cancelled",
-	}
-	if label, ok := labels[status]; ok {
-		return label
-	}
-	return status
+	return services.PushOrderUpdate(event)
 }

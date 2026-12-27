@@ -20,7 +20,7 @@ resource "aws_iam_role_policy" "execution" {
     { Effect = "Allow", Action = ["ecr:BatchCheckLayerAvailability", "ecr:GetDownloadUrlForLayer", "ecr:BatchGetImage"], Resource = [for repo in aws_ecr_repository.images : repo.arn] },
     { Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"], Resource = "${aws_cloudwatch_log_group.runtime.arn}:*" },
     { Effect = "Allow", Action = "ssm:GetParameters", Resource = local.signup_parameter_arn },
-    { Effect = "Allow", Action = "secretsmanager:GetSecretValue", Resource = compact([aws_secretsmanager_secret.runtime.arn, aws_secretsmanager_secret.chef_agent.arn, var.stripe_au_test_secret_arn, var.stripe_vault_key_arn]) }
+    { Effect = "Allow", Action = "secretsmanager:GetSecretValue", Resource = compact([aws_secretsmanager_secret.runtime.arn, aws_secretsmanager_secret.chef_agent.arn, var.stripe_au_test_secret_arn, var.stripe_vault_key_arn, var.push_vault_key_arn, var.fcm_sender_secret_arn]) }
   ] })
 }
 resource "aws_iam_role" "runtime" {
@@ -115,7 +115,7 @@ resource "aws_ecs_task_definition" "application" {
         POSTHOG_API_KEY             = "phc_r5ckz2krfR22o73Bq842LHGn9gXLoAMdyFBdNLPqUp9Z",
         CORS_ORIGINS                = join(",", [for host in local.hosts : "https://${host}"])
       } : { name = key, value = value }],
-      secrets = concat([
+      secrets = concat(local.push_secrets, [
         for env, field in {
           STRIPE_KITCHEN_ID                     = "kitchen_stripe_chef"
           STRIPE_KITCHEN_ACCOUNT                = "kitchen_stripe_account"

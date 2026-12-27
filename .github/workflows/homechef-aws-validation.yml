@@ -4,6 +4,9 @@ on:
     branches: [main]
     paths:
       - 'infra/aws/**'
+      - 'apps/api/services/*push*.go'
+      - 'apps/api/services/user_device.go'
+      - 'apps/api/services/notifications.go'
       - 'apps/api/services/ocr*.go'
       - 'apps/api/handlers/ocr*.go'
       - 'apps/api/handlers/upload.go'
@@ -14,6 +17,18 @@ on:
 permissions:
   contents: read
 jobs:
+  mobile-push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
+      - working-directory: apps/api
+        run: go test -race ./services ./handlers -run 'Push|DeviceToken|Notification|HandleOrder|Messaging|ChefTopic|InvalidToken' -count=1
   document-ocr:
     runs-on: ubuntu-24.04
     steps:

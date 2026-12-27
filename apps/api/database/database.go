@@ -327,6 +327,7 @@ func Migrate() error {
 		// Admin
 		&models.PlatformSettings{},
 		&models.StripeCredential{},
+		&models.PushCredential{},
 		&models.AuditLog{},
 		&models.ApiKey{},
 
