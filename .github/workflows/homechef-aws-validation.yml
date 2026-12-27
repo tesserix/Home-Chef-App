@@ -12,6 +12,8 @@ on:
       - 'apps/api/handlers/upload.go'
       - "apps/api/handlers/docket*.go"
       - "apps/api/migrations/*vendor_dockets*.sql"
+      - "apps/api/migrations/*.go"
+      - "apps/api/cmd/docket-schema/**"
       - 'apps/api/database/**'
       - 'apps/api/models/loyalty_batch.go'
       - '.github/workflows/homechef-aws-validation.yml'
@@ -110,3 +112,4 @@ jobs:
           go test -race ./database -run '^TestInitialSchemaSupportsLoyaltyExpiryPostgres$' -count=1
           go test -race ./routes -run '^TestInternalUsersCognitoBootstrapPostgres$' -count=1
           go test -race ./handlers -run "^TestDocket" -count=1
+          go test -race ./migrations ./cmd/docket-schema -count=1
