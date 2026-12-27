@@ -150,7 +150,7 @@ export default function RewardsPage() {
               <Sparkles className="h-5 w-5 text-primary" />
               <p className="text-sm text-ink">
                 <span className="font-semibold">{formatCurrency(data.pendingPayoutCredit)}</span>{' '}
-                in earned rewards will be added to your next weekly payout.
+                in earned rewards is pending settlement.
               </p>
             </div>
           </Card>

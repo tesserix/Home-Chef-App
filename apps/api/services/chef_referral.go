@@ -131,9 +131,12 @@ func AcceptChefReferral(db *gorm.DB, in AcceptChefReferralInput) (*models.ChefRe
 
 	// New-kitchen guard: a kitchen that already delivered orders isn't "new".
 	var delivered int64
-	db.Model(&models.Order{}).
+	if err := db.Model(&models.Order{}).
 		Where("chef_id = ? AND status = ?", in.RefereeChefID, models.OrderStatusDelivered).
-		Count(&delivered)
+		Where("COALESCE(mode, ?) = ? AND test_session_id IS NULL AND cloned_from_id IS NULL", models.ChefModeLive, models.ChefModeLive).
+		Count(&delivered).Error; err != nil {
+		return nil, err
+	}
 	if delivered > 0 {
 		return nil, ErrChefReferralNotNewKitchen
 	}
@@ -143,23 +146,22 @@ func AcceptChefReferral(db *gorm.DB, in AcceptChefReferralInput) (*models.ChefRe
 	if !cfg.Enabled {
 		return nil, ErrReferralCodeInvalid
 	}
-	if cfg.QualifyingMonths > 0 {
-		other, err := chefRewardProgram(db, in.RefereeChefID)
-		if err != nil {
-			return nil, err
-		}
-		if !other.Referral.Enabled || other.Currency != referrerProgram.Currency {
-			return nil, ErrReferralCodeInvalid
-		}
+	other, err := chefRewardProgram(db, in.RefereeChefID)
+	if err != nil {
+		return nil, err
+	}
+	if !other.Referral.Enabled || other.Referral.QualifyingMonths != cfg.QualifyingMonths ||
+		(cfg.QualifyingMonths > 0 && other.Currency != referrerProgram.Currency) {
+		return nil, ErrReferralCodeInvalid
 	}
 	ref := models.ChefReferral{
-		ReferrerChefID:  referrer.ID,
-		ReferrerUserID:  referrer.UserID,
-		RefereeChefID:   in.RefereeChefID,
-		RefereeUserID:   in.RefereeUserID,
-		Code:            code,
-		Status:          models.ChefReferralPending,
-		MilestoneOrders: cfg.MilestoneOrders,
+		ReferrerChefID:   referrer.ID,
+		ReferrerUserID:   referrer.UserID,
+		RefereeChefID:    in.RefereeChefID,
+		RefereeUserID:    in.RefereeUserID,
+		Code:             code,
+		Status:           models.ChefReferralPending,
+		MilestoneOrders:  cfg.MilestoneOrders,
 		QualifyingMonths: cfg.QualifyingMonths,
 	}
 	if err := db.Create(&ref).Error; err != nil {
@@ -217,16 +219,16 @@ func grantChefReferral(db *gorm.DB, ref models.ChefReferral, now time.Time) erro
 		}
 		ref = current
 		var err error
-		referrer, err = chefRewardProgram(tx, ref.ReferrerChefID)
+		referrer, err = referralProgram(tx, ref.ReferrerChefID, ref.QualifyingMonths == 0)
 		if err != nil || !referrer.Referral.Enabled {
 			return err
 		}
-		referee, err = chefRewardProgram(tx, ref.RefereeChefID)
+		referee, err = referralProgram(tx, ref.RefereeChefID, ref.QualifyingMonths == 0)
 		if err != nil || !referee.Referral.Enabled {
 			return err
 		}
 		if ref.QualifyingMonths > 0 {
-			if referrer.Currency != referee.Currency {
+			if referrer.Currency != referee.Currency || referrer.Referral.QualifyingMonths <= 0 || referee.Referral.QualifyingMonths <= 0 {
 				return nil
 			}
 			progress, err := referralMonths(tx, ref, referee.Currency, now)
@@ -394,16 +396,16 @@ func ApplyChefBonusesToStatement(db *gorm.DB, stmt *models.WeeklyStatement) (flo
 
 // ChefReferralProgress is one row of the vendor "Refer a chef" screen.
 type ChefReferralProgress struct {
-	KitchenName     string     `json:"kitchenName"`
-	Status          string     `json:"status"`
-	DeliveredOrders int64      `json:"deliveredOrders"`
-	MilestoneOrders int        `json:"milestoneOrders"`
+	KitchenName      string     `json:"kitchenName"`
+	Status           string     `json:"status"`
+	DeliveredOrders  int64      `json:"deliveredOrders"`
+	MilestoneOrders  int        `json:"milestoneOrders"`
 	QualifyingMonths int        `json:"qualifyingMonths"`
 	CompletedMonths  int        `json:"completedMonths"`
-	Reward          float64    `json:"reward"`
-	Currency        string     `json:"currency,omitempty"`
-	CreatedAt       time.Time  `json:"createdAt"`
-	RewardedAt      *time.Time `json:"rewardedAt,omitempty"`
+	Reward           float64    `json:"reward"`
+	Currency         string     `json:"currency,omitempty"`
+	CreatedAt        time.Time  `json:"createdAt"`
+	RewardedAt       *time.Time `json:"rewardedAt,omitempty"`
 }
 
 // GetChefReferralProgress lists a referrer's referrals with live milestone
@@ -423,13 +425,13 @@ func GetChefReferralProgress(db *gorm.DB, referrerChefID uuid.UUID) []ChefReferr
 	out := make([]ChefReferralProgress, 0, len(refs))
 	for _, r := range refs {
 		row := ChefReferralProgress{
-			Status:          string(r.Status),
-			MilestoneOrders: r.MilestoneOrders,
+			Status:           string(r.Status),
+			MilestoneOrders:  r.MilestoneOrders,
 			QualifyingMonths: r.QualifyingMonths,
-			Reward:          r.ReferrerAmount,
-			Currency:        currencies[r.ID],
-			CreatedAt:       r.CreatedAt,
-			RewardedAt:      r.RewardedAt,
+			Reward:           r.ReferrerAmount,
+			Currency:         currencies[r.ID],
+			CreatedAt:        r.CreatedAt,
+			RewardedAt:       r.RewardedAt,
 		}
 		var chef models.ChefProfile
 		if err := db.Select("business_name").First(&chef, "id = ?", r.RefereeChefID).Error; err == nil {

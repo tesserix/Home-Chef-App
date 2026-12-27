@@ -1,12 +1,14 @@
 package services
 
 import (
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
+	"github.com/homechef/api/database"
 	"github.com/homechef/api/models"
 )
 
@@ -18,8 +20,18 @@ func TestReferralRequiresThreeConsecutiveLocalMonths(t *testing.T) {
 			db := setupChefReferralDB(t)
 			a, b := seedRefChef(t, db, true), seedRefChef(t, db, true)
 			require.NoError(t, db.Exec("UPDATE chef_profiles SET payout_country = ?, timezone = ?", market.country, market.zone).Error)
-			config := `{"currency":"` + market.currency + `","referral":{"enabled":true,"referrerAmount":100,"refereeAmount":50,"milestoneOrders":20,"qualifyingMonths":3,"monthlySpendCap":150}}`
-			require.NoError(t, db.Exec("UPDATE platform_settings SET value = ? WHERE key = ?", config, "chef_rewards."+market.country).Error)
+			key := "chef_monthly_referral." + market.country
+			var terms string
+			require.NoError(t, db.Table("platform_settings").Select("value").Where("key = ?", key).Row().Scan(&terms))
+			activate := func(value string) {
+				require.NoError(t, db.Exec("UPDATE platform_settings SET value = ? WHERE key = ?", value, key).Error)
+			}
+			terms = strings.Replace(terms, `"staged":true`, `"staged":false`, 1)
+			activate(terms)
+			require.False(t, KitchenRewards(db, market.country).Referral.Enabled, "no approved budget")
+			activate(strings.Replace(terms, `"monthlySpendCap":0`, `"monthlySpendCap":150`, 1))
+			require.NoError(t, database.SeedKitchenRewards(db))
+			require.True(t, KitchenRewards(db, market.country).Loyalty.Enabled)
 			ref, err := AcceptChefReferral(db, AcceptChefReferralInput{
 				RefereeChefID: b.chefID, RefereeUserID: b.userID, Code: a.code,
 			})
@@ -52,6 +64,7 @@ func TestReferralRequiresThreeConsecutiveLocalMonths(t *testing.T) {
 			checkPending(end)
 			add(4, 19)
 			for _, invalid := range []string{
+				"cloned_from_id = id", "test_session_id = id", "deleted_at = delivered_at",
 				"mode = 'test'", "payment_status = 'pending'", "refund_amount = 1",
 				"status = 'cancelled'", "payout_hold_status = 'disputed'", "total = 0",
 				"customer_id = '" + a.userID.String() + "'", "customer_id = '" + b.userID.String() + "'",
@@ -59,6 +72,8 @@ func TestReferralRequiresThreeConsecutiveLocalMonths(t *testing.T) {
 				add(4, 1)
 				require.NoError(t, db.Exec("UPDATE orders SET "+invalid+" WHERE rowid = last_insert_rowid()").Error)
 			}
+			add(4, 1)
+			require.NoError(t, db.Exec("INSERT INTO order_issues SELECT id, 'open' FROM orders WHERE rowid = last_insert_rowid()").Error)
 			checkPending(end)
 			add(4, 1)
 			checkPending(end.Add(-time.Second))

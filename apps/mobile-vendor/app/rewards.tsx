@@ -124,7 +124,7 @@ export default function RewardsScreen() {
           {data.pendingPayoutCredit > 0 ? (
             <View style={styles.pendingBanner}>
               <Text style={styles.pendingBannerText}>
-                {money(data.pendingPayoutCredit)} in rewards will be added to your next payout
+                {money(data.pendingPayoutCredit)} in rewards is pending settlement
               </Text>
             </View>
           ) : null}

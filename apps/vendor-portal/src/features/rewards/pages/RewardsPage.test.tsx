@@ -23,6 +23,7 @@ it.each(['AUD', 'NZD', 'INR'])('shows kitchen currency across rewards in %s', cu
   for (const amount of ['0.06', '1.00', '500.00', '250.00', '35.00', '15.00', '12.75']) {
     expect(html).toContain(`${currency} ${amount}`);
   }
+  expect(html).toContain('in earned rewards is pending settlement');
   if (currency !== 'INR') expect(html).not.toMatch(/₹|INR/);
   client.clear();
 });
