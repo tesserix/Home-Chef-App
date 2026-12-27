@@ -5,8 +5,8 @@ umask 077
 [[ $AWS_REGION == ap-south-1 && $(aws sts get-caller-identity --query Account --output text) == 838547582458 ]]
 cluster=fe3dr-production
 repo=838547582458.dkr.ecr.ap-south-1.amazonaws.com/fe3dr-production/api
-old=arn:aws:ecs:ap-south-1:838547582458:task-definition/fe3dr-production:26
-previous=sha256:82db3af2199db994a828f3bb6ad24735a3efe0b8c536e9c10f904ac7e0649bbd
+old=arn:aws:ecs:ap-south-1:838547582458:task-definition/fe3dr-production:27
+previous=sha256:7dbd0fa4a05bc0dbb4b60a39e8a8f3b4d7295e17cba26bdc664aa2eeddd96cb7
 folder=infra/aws/production/direct-release
 active() {
   aws ecs describe-services --cluster "$cluster" --services "$cluster" --query 'services[0].taskDefinition' --output text

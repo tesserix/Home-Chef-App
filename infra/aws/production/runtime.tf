@@ -95,6 +95,7 @@ resource "aws_ecs_task_definition" "application" {
         FE3DR_LEGACY_PRICE_CLIENTS  = "true"
         FE3DR_MARKET_SEARCH         = "true"
         FE3DR_PRIVATE_OCR           = "enabled"
+        STRIPE_KITCHEN_COUNTRY        = "AU"
         STRIPE_AU_TEST_DIRECT_CHARGES = "true"
         STRIPE_NZ_TEST_DIRECT_CHARGES = "true"
         EMAIL_PROVIDER              = "ses"
@@ -114,6 +115,11 @@ resource "aws_ecs_task_definition" "application" {
       } : { name = key, value = value }],
       secrets = concat([
         for env, field in {
+          STRIPE_KITCHEN_ID                     = "kitchen_stripe_chef"
+          STRIPE_KITCHEN_ACCOUNT                = "kitchen_stripe_account"
+          STRIPE_KITCHEN_SECRET                 = "kitchen_stripe_secret"
+          STRIPE_KITCHEN_PUBLIC                 = "kitchen_stripe_public"
+          STRIPE_KITCHEN_WEBHOOK                = "kitchen_stripe_webhook"
           STRIPE_NZ_TEST_SECRET_KEY             = "stripe_au_test_secret_key"
           STRIPE_AU_TEST_PUBLISHABLE_KEY        = "stripe_test_publishable_key"
           STRIPE_NZ_TEST_PUBLISHABLE_KEY        = "stripe_test_publishable_key"
