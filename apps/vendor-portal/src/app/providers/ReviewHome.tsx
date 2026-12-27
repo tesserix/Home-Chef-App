@@ -1,3 +1,4 @@
+import { AssistedSetup } from "@/features/onboarding/components/AssistedSetup";
 import { KitchenTeam } from '@/shared/components/KitchenTeam';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -49,6 +50,7 @@ export function ReviewHome({ logout }: { logout: () => Promise<void> }) {
         {data?.profile && data.country ? (
           <>
             <h2 className="break-words text-xl font-semibold">{data.profile.businessName}</h2>
+            <AssistedSetup pending />
             {data.docsComplete ? (
               <p>All required documents received. Approval is still pending.</p>
             ) : (

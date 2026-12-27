@@ -1,3 +1,4 @@
+import { AssistedSetup } from "../../components/vendor/AssistedSetup";
 import { SignInSummary, useSignInProfile } from '@homechef/mobile-shared/sign-in-profile';
 import { deviceMarket, locateAddress, nationalPhone } from '@homechef/mobile-shared/onboarding';
 import { useEffect, useMemo, useRef } from 'react';
@@ -124,6 +125,7 @@ export default function PersonalInfoScreen() {
       scrollRef={scrollRef}
     >
       <SignInSummary profile={profile} />
+      <AssistedSetup key={user?.id} currency={getMarket(country).currency} />
       {errors.email && (
         <Text accessibilityRole="alert" style={styles.lockedHint}>
           {t('onboarding.profileRetry')}

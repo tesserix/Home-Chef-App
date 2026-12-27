@@ -253,30 +253,7 @@ func (h *MenuHandler) CreateMenuItem(c *gin.Context) {
 
 	var approvalReq models.ApprovalRequest
 	if err := database.DB.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Create(&item).Error; err != nil {
-			return err
-		}
-		// Create approval request for admin review
-		submittedData, _ := json.Marshal(map[string]interface{}{
-			"name": item.Name, "description": item.Description,
-			"priceReview": review, "price": item.Price, "comparePrice": item.ComparePrice,
-			"dietaryTags": item.DietaryTags, "allergens": item.Allergens,
-			"prepTime": item.PrepTime, "portionSize": item.PortionSize,
-			"serves": item.Serves, "isFeatured": item.IsFeatured,
-		})
-		approvalReq = models.ApprovalRequest{
-			Type:          models.ApprovalMenuItemNew,
-			Status:        models.ApprovalPending,
-			Priority:      "normal",
-			ChefID:        &chef.ID,
-			SubmittedByID: userID,
-			EntityType:    "menu_item",
-			EntityID:      item.ID,
-			Title:         fmt.Sprintf("New Menu Item: %s", item.Name),
-			Description:   fmt.Sprintf("New item %s - %s", menuReviewPrice(chef.PayoutCountry, item.Price), item.Name),
-			SubmittedData: string(submittedData),
-		}
-		return tx.Create(&approvalReq).Error
+		return createMenuApproval(tx, chef, userID, &item, review, &approvalReq)
 	}); err != nil {
 		c.JSON(500, gin.H{"error": "Failed to save menu item and approval"})
 		return
@@ -1185,4 +1162,31 @@ func validMenuDates(dates []string) bool {
 		seen[date] = true
 	}
 	return true
+}
+
+func createMenuApproval(tx *gorm.DB, chef *models.ChefProfile, userID uuid.UUID, item *models.MenuItem, review gin.H, approvalReq *models.ApprovalRequest) error {
+	if err := tx.Create(item).Error; err != nil {
+		return err
+	}
+	// Create approval request for admin review
+	submittedData, _ := json.Marshal(map[string]interface{}{
+		"name": item.Name, "description": item.Description,
+		"priceReview": review, "price": item.Price, "comparePrice": item.ComparePrice,
+		"dietaryTags": item.DietaryTags, "allergens": item.Allergens,
+		"prepTime": item.PrepTime, "portionSize": item.PortionSize,
+		"serves": item.Serves, "isFeatured": item.IsFeatured,
+	})
+	*approvalReq = models.ApprovalRequest{
+		Type:          models.ApprovalMenuItemNew,
+		Status:        models.ApprovalPending,
+		Priority:      "normal",
+		ChefID:        &chef.ID,
+		SubmittedByID: userID,
+		EntityType:    "menu_item",
+		EntityID:      item.ID,
+		Title:         fmt.Sprintf("New Menu Item: %s", item.Name),
+		Description:   fmt.Sprintf("New item %s - %s", menuReviewPrice(chef.PayoutCountry, item.Price), item.Name),
+		SubmittedData: string(submittedData),
+	}
+	return tx.Create(approvalReq).Error
 }
