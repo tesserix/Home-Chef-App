@@ -45,7 +45,7 @@ func checkDirectPayment(t *testing.T, db *gorm.DB, order *models.Order, country 
 			require.Equal(t, "Bearer rk_live_fixture", r.Header.Get("Authorization"))
 		}
 		if standalone && r.URL.Path == "/v1/account" {
-			body = merchantFixture
+			body = merchantFixture(country)
 		} else if r.URL.Path == "/v1/accounts/acct_fixture" {
 			require.Empty(t,r.Header.Get("Stripe-Account"))
 			body = directAccountFixture(country)
@@ -85,11 +85,11 @@ func checkDirectPayment(t *testing.T, db *gorm.DB, order *models.Order, country 
 	t.Setenv("STRIPE_"+country+"_TEST_CONNECT_WEBHOOK_SECRET","whsec_direct")
 	r := gin.New()
 	r.POST("/hook",NewPaymentHandler().StripeWebhook)
-	send := func(account, payload string) {
+	send := func(account, payload string, want int) {
 		body := fmt.Sprintf(`{"account":%q,"id":"evt_fixture","type":"payment_intent.succeeded","livemode":false,"data":{"object":%s}}`,account,payload)
 		path := "/hook?market="+country+"&mode=test&connect=1"
 		if standalone {
-			path = "/hook?market=AU&mode=live&merchant=1"
+			path = "/hook?market="+country+"&mode=live&merchant=1"
 			body = fmt.Sprintf(`{"id":"evt_fixture","type":"payment_intent.succeeded","livemode":true,"data":{"object":%s}}`, strings.Replace(payload, "{", `{"livemode":true,`, 1))
 			if account != "acct_fixture" {
 				body = strings.Replace(body, intent, "pi_other", 1)
@@ -102,18 +102,22 @@ func checkDirectPayment(t *testing.T, db *gorm.DB, order *models.Order, country 
 		req.Header.Set("Stripe-Signature",fmt.Sprintf("t=%d,v1=%x",ts,mac.Sum(nil)))
 		w := httptest.NewRecorder()
 		r.ServeHTTP(w,req)
-		require.Equal(t,200,w.Code,w.Body.String())
+		require.Equal(t,want,w.Code,w.Body.String())
 	}
 	otherCurrency := "nzd"
 	if country == "NZ" {
 		otherCurrency = "aud"
 	}
-	if !standalone { send("acct_fixture", strings.Replace(paid, currency, otherCurrency, 1)) }
-	send("acct_other", paid)
+	foreignStatus := 200
+	if standalone {
+		foreignStatus = 422
+	}
+	send("acct_fixture", strings.Replace(paid, currency, otherCurrency, 1), foreignStatus)
+	send("acct_other", paid, 200)
 	require.NoError(t,db.First(order,order.ID).Error)
 	require.Equal(t,models.PaymentPending,order.PaymentStatus)
-	send("acct_fixture", paid)
-	send("acct_fixture", paid)
+	send("acct_fixture", paid, 200)
+	send("acct_fixture", paid, 200)
 	w := callPay(order.CustomerID,"POST",endpoint+"/verify",regVerify,map[string]string{"stripePaymentIntentId":intent})
 	require.Equal(t,200,w.Code,w.Body.String())
 	require.NoError(t,db.First(order,order.ID).Error)
