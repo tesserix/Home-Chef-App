@@ -396,7 +396,7 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 		valid := services.DirectWebhookConfigured(chef.PayoutCountry, chef.Mode) && services.ValidStripeAccount(chef.StripeAccountID)
 		if (chef.Mode == models.ChefModeLive && services.KitchenBound(chef.ID)) || services.IsKitchenRoute(chef.StripeAccountID) {
 			valid = services.IsKitchenRoute(chef.StripeAccountID) && chef.StripeAccountID == services.KitchenRoute(chef.ID) && chef.Mode == models.ChefModeLive &&
-				services.MarketLiveEnabled(database.DB, chef.PayoutCountry) && services.PaymentProviderActive(database.DB, chef.PayoutCountry, "stripe")
+				services.KitchenLiveEnabled(database.DB, chef.PayoutCountry, chef.ID, chef.StripeAccountID) && services.PaymentProviderActive(database.DB, chef.PayoutCountry, "stripe")
 		}
 		if !valid || !chef.StripeChargesEnabled || !chef.StripePayoutsEnabled {
 			c.JSON(http.StatusConflict, gin.H{"error": "This kitchen is still setting up card payments"})

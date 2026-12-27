@@ -39,3 +39,28 @@ func TestKitchenMerchantIsolation(t *testing.T) {
 	t.Setenv("STRIPE_KITCHEN_SECRET", "rk_test_invalid")
 	require.Nil(t, StripeForOrder(&order))
 }
+
+func TestKitchenPilotIsLimitedToConfiguredAUOrder(t *testing.T) {
+	db := setupPlatformSettingsDB(t)
+	id := uuid.New()
+	t.Setenv("STRIPE_KITCHEN_COUNTRY", "AU")
+	t.Setenv("STRIPE_KITCHEN_ID", id.String())
+	t.Setenv("STRIPE_KITCHEN_ACCOUNT", "acct_pilot")
+	t.Setenv("STRIPE_AU_PILOT_KITCHEN", id.String())
+	route := KitchenRoute(id)
+	require.False(t, KitchenLiveEnabled(db, "AU", id, route))
+	setSetting(t, db, "markets.AU.live_enabled", "false")
+	require.True(t, KitchenLiveEnabled(db, "AU", id, route))
+	require.False(t, MarketLiveEnabled(db, "AU"))
+	require.False(t, KitchenLiveEnabled(db, "NZ", id, route))
+	require.False(t, KitchenLiveEnabled(db, "AU", uuid.New(), route))
+	require.False(t, KitchenLiveEnabled(db, "AU", id, ""))
+	require.False(t, KitchenLiveEnabled(db, "AU", id, "acct_pilot"))
+	require.False(t, KitchenLiveEnabled(db, "AU", id, "merchant:acct_other"))
+	require.False(t, KitchenLiveEnabled(nil, "AU", id, route))
+	t.Setenv("STRIPE_AU_PILOT_KITCHEN", uuid.NewString())
+	require.False(t, KitchenLiveEnabled(db, "AU", id, route))
+	t.Setenv("STRIPE_AU_PILOT_KITCHEN", id.String())
+	require.NoError(t, db.Model(&models.PlatformSettings{}).Where("key=?", "markets.AU.live_enabled").Update("value", "invalid").Error)
+	require.False(t, KitchenLiveEnabled(db, "AU", id, route))
+}

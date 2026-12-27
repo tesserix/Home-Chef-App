@@ -136,7 +136,7 @@ func (h *PaymentHandler) CreateOrderPayment(c *gin.Context) {
 	}
 	switch provider {
 	case models.PaymentProviderStripe:
-		if !services.MarketLiveEnabled(database.DB, order.Chef.PayoutCountry) && order.Mode != models.ChefModeTest && order.StripePaymentIntentID == "" {
+		if !services.KitchenLiveEnabled(database.DB, order.Chef.PayoutCountry, order.ChefID, order.StripeDirectAccount) && order.Mode != models.ChefModeTest && order.StripePaymentIntentID == "" {
 			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Live payments are not enabled for this market", "code": "market_not_enabled"})
 			return
 		}

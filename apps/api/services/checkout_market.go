@@ -2,8 +2,10 @@ package services
 
 import (
 	"fmt"
+	"os"
 	"strings"
 
+	"github.com/google/uuid"
 	"github.com/homechef/api/internal/markets"
 	"github.com/homechef/api/models"
 	"gorm.io/gorm"
@@ -55,6 +57,13 @@ func OrderCheckoutProvider(order *models.Order) (string, error) {
 
 // MarketLiveEnabled reads the durable launch switch; dependency failures close new checkout.
 func MarketLiveEnabled(db *gorm.DB, country string) bool {
+	return KitchenLiveEnabled(db, country, uuid.Nil, "")
+}
+
+// KitchenLiveEnabled permits a staged AU launch only for the server-bound
+// standalone route. Discovery and other vendors retain the country policy.
+// Missing or invalid settings never authorize a staged launch.
+func KitchenLiveEnabled(db *gorm.DB, country string, id uuid.UUID, route string) bool {
 	market, ok := markets.Lookup(country)
 	if !ok {
 		return false
@@ -63,7 +72,14 @@ func MarketLiveEnabled(db *gorm.DB, country string) bool {
 		return true
 	}
 	var setting models.PlatformSettings
-	return db != nil && db.Where("key = ?", "markets."+market.CountryCode+".live_enabled").First(&setting).Error == nil && setting.Value == "true"
+	if db == nil || db.Where("key = ?", "markets."+market.CountryCode+".live_enabled").First(&setting).Error != nil {
+		return false
+	}
+	if setting.Value == "true" {
+		return true
+	}
+	return setting.Value == "false" && country == "AU" && KitchenMarket() == country &&
+		route != "" && route == KitchenRoute(id) && id.String() == os.Getenv("STRIPE_AU_PILOT_KITCHEN")
 }
 
 // DriverOrderMarketAllowed prevents mixed-market assignments and earnings.
