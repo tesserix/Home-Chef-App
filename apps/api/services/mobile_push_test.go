@@ -85,14 +85,31 @@ func TestPushVaultBootWithoutBootstrapCredential(t *testing.T) {
 func TestPushVaultLegacyBackfill(t *testing.T) {
 	db := setupDeviceDB(t)
 	id := uuid.New()
+	require.NoError(t, db.Exec("CREATE TABLE users (id TEXT PRIMARY KEY, fcm_token TEXT)").Error)
+	require.NoError(t, db.Exec("INSERT INTO users (id, fcm_token) VALUES (?, ?)", id, "old-install").Error)
 	require.NoError(t, db.Exec("INSERT INTO user_devices(id,user_id,device_id,fcm_token) VALUES(?,?,?,?)", uuid.New(), id, "phone", "legacy").Error)
 	t.Setenv("PUSH_VAULT_KEY", base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{4}, 32)))
 	require.NoError(t, protectDeviceTokens(db))
 	require.NoError(t, protectDeviceTokens(db))
+	var legacy string
+	require.NoError(t, db.Table("users").Pluck("fcm_token", &legacy).Error)
+	require.NotContains(t, legacy, "old-install")
+	original, err := openDeviceToken(id, "legacy-"+id.String(), legacy)
+	require.NoError(t, err)
+	require.Equal(t, "old-install", original)
 	tokens, err := ActiveDeviceTokens(db, id)
 	require.NoError(t, err)
 	require.Equal(t, []string{"legacy"}, tokens)
 	t.Setenv("PUSH_VAULT_KEY", "")
 	t.Setenv("ENVIRONMENT", "production")
 	require.Error(t, SetDeviceToken(db, id, "phone", "customer", "replacement"))
+}
+
+func TestPushUnavailableOnlyNoopsOutsideProduction(t *testing.T) {
+	sender := &PushService{}
+	t.Setenv("PUSH_VAULT_KEY", "")
+	t.Setenv("ENVIRONMENT", "development")
+	require.NoError(t, sender.sendToToken("test", "Title", "Body", nil))
+	t.Setenv("ENVIRONMENT", "production")
+	require.Error(t, sender.sendToToken("test", "Title", "Body", nil))
 }

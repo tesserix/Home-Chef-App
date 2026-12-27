@@ -154,11 +154,19 @@ func InitPushService() error {
 	if project == "" {
 		project = config.AppConfig.GCSProjectID
 	}
-	if err := protectDeviceTokens(database.DB); err != nil {
-		return err
-	}
 	tokens, project, err := firebaseSender(project)
 	if err != nil {
+		return err
+	}
+	if os.Getenv("PUSH_VALIDATE_SENDER") == "true" {
+		check := &PushService{available: true, tokens: tokens, projectID: project}
+		if err := check.dispatch(fcmMessage{ValidateOnly: true, Message: fcmMessageBody{
+			Topic: "fe3dr-sender-validation", Data: map[string]string{"type": "validation"},
+		}}); err != nil {
+			return err
+		}
+	}
+	if err := protectDeviceTokens(database.DB); err != nil {
 		return err
 	}
 	svc := GetPushService()
@@ -198,7 +206,7 @@ func senderIdentity(ctx context.Context, raw []byte, scope string) (oauth2.Token
 	}
 	cfg, err := google.JWTConfigFromJSON(raw, scope)
 	if err != nil || json.Unmarshal(raw, &identity) != nil || identity.Project != "tesseracthub-480811" ||
-		cfg.Email == "" || len(cfg.PrivateKey) == 0 || cfg.TokenURL != "https://oauth2.googleapis.com/token" {
+		cfg.Email != "fe3dr-push-prod@tesseracthub-480811.iam.gserviceaccount.com" || len(cfg.PrivateKey) == 0 || cfg.TokenURL != "https://oauth2.googleapis.com/token" {
 		return nil, "", errors.New("invalid Firebase sender configuration")
 	}
 	return cfg.TokenSource(ctx), identity.Project, nil
@@ -206,11 +214,13 @@ func senderIdentity(ctx context.Context, raw []byte, scope string) (oauth2.Token
 
 // fcmMessage is the FCM HTTP v1 request envelope
 type fcmMessage struct {
-	Message fcmMessageBody `json:"message"`
+	Message      fcmMessageBody `json:"message"`
+	ValidateOnly bool           `json:"validate_only,omitempty"`
 }
 
 type fcmMessageBody struct {
-	Token        string            `json:"token"`
+	Token        string            `json:"token,omitempty"`
+	Topic        string            `json:"topic,omitempty"`
 	Notification *fcmNotification  `json:"notification,omitempty"`
 	Data         map[string]string `json:"data,omitempty"`
 	Android      *fcmAndroid       `json:"android,omitempty"`
@@ -261,11 +271,18 @@ func (s *PushService) getAccessToken() (string, error) {
 // sendFCMMessage sends a fully-constructed fcmMessageBody to FCM HTTP v1 API.
 // Both sendToToken and SendActionablePush use this shared path.
 func (s *PushService) sendFCMMessage(body *fcmMessageBody) error {
+	return s.dispatch(fcmMessage{Message: *body})
+}
+
+func (s *PushService) dispatch(msg fcmMessage) error {
 	s.mu.RLock()
 	available := s.available
 	s.mu.RUnlock()
 
 	if !available {
+		if !protectPush() {
+			return nil
+		}
 		return errors.New("push: Firebase sender unavailable")
 	}
 
@@ -274,7 +291,6 @@ func (s *PushService) sendFCMMessage(body *fcmMessageBody) error {
 		return err
 	}
 
-	msg := fcmMessage{Message: *body}
 	payload, err := json.Marshal(msg)
 	if err != nil {
 		return fmt.Errorf("push: failed to marshal message: %w", err)

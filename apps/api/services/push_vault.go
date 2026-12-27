@@ -145,7 +145,7 @@ func protectDeviceTokens(db *gorm.DB) error {
 		return err
 	}
 	var rows []models.UserDevice
-	return db.Select("id", "user_id", "device_id", "fcm_token").
+	err := db.Select("id", "user_id", "device_id", "fcm_token").
 		Where("fcm_token <> '' AND fcm_token NOT LIKE ?", devicePrefix+"%").
 		FindInBatches(&rows, 100, func(tx *gorm.DB, _ int) error {
 			for _, row := range rows {
@@ -154,6 +154,30 @@ func protectDeviceTokens(db *gorm.DB) error {
 					return err
 				}
 				if err := tx.Model(&models.UserDevice{}).Where("id = ? AND fcm_token = ?", row.ID, row.FCMToken).
+					Update("fcm_token", sealed).Error; err != nil {
+					return errPushVault
+				}
+			}
+			return nil
+		}).Error
+	if err != nil || !db.Migrator().HasColumn("users", "fcm_token") {
+		return err
+	}
+	// The old users column is retained for compatibility. Encrypt its retired
+	// values too, binding them to the legacy install used by device adoption.
+	var legacy []struct {
+		ID       uuid.UUID
+		FCMToken string
+	}
+	return db.Table("users").Select("id", "fcm_token").
+		Where("fcm_token <> '' AND fcm_token NOT LIKE ?", devicePrefix+"%").
+		FindInBatches(&legacy, 100, func(tx *gorm.DB, _ int) error {
+			for _, row := range legacy {
+				sealed, err := sealDeviceToken(row.ID, "legacy-"+row.ID.String(), row.FCMToken)
+				if err != nil {
+					return err
+				}
+				if err := tx.Table("users").Where("id = ? AND fcm_token = ?", row.ID, row.FCMToken).
 					Update("fcm_token", sealed).Error; err != nil {
 					return errPushVault
 				}

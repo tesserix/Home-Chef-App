@@ -2,7 +2,7 @@
 variable "push_vault_key_arn" {
   description = "Secrets Manager reference to the base64-encoded 32-byte push vault key."
   type        = string
-  default     = ""
+  default     = "arn:aws:secretsmanager:ap-south-1:838547582458:secret:/fe3dr/production/push-vault-87nH3u"
   validation {
     condition     = var.push_vault_key_arn == "" || can(regex("^arn:aws:secretsmanager:ap-south-1:838547582458:secret:/fe3dr/production/push-vault-[a-zA-Z0-9]{6}$", var.push_vault_key_arn))
     error_message = "Use the production Fe3dr push vault secret ARN."
