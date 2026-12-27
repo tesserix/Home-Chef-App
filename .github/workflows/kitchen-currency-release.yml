@@ -1,0 +1,73 @@
+name: Kitchen currency production release
+on:
+  pull_request:
+    paths: ['infra/aws/production/currency-release/**', '.github/workflows/kitchen-currency-release.yml']
+  workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency:
+  group: direct-release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: bash -n infra/aws/production/currency-release/deploy.sh
+      - run: bash infra/aws/production/currency-release/prepare.sh
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
+      - working-directory: apps/api
+        run: |
+          go test ./handlers ./services -run 'TestChefRewards|TestRegionalRewards|TestKitchenReward|TestConvertChefLoyalty|TestChefReferral|TestWeeklyStatement'
+          go test ./...
+          go vet ./...
+  portal:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: bash infra/aws/production/currency-release/prepare.sh
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - name: Build and test the portal
+        env:
+          VITE_API_URL: /api/v1
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          printf '//npm.pkg.github.com/:_authToken=%s\n' "$NODE_AUTH_TOKEN" >> ~/.npmrc
+          pnpm install --filter "./apps/vendor-portal..." --frozen-lockfile
+          pnpm --dir apps/vendor-portal exec vitest run
+          pnpm --dir apps/vendor-portal build
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: vendor
+          path: apps/vendor-portal/dist
+          retention-days: 1
+  release:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: [verify, portal]
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ap-south-1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: bash infra/aws/production/currency-release/prepare.sh
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: vendor
+          path: ${{ runner.temp }}/vendor
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
+        with:
+          role-to-assume: arn:aws:iam::838547582458:role/fe3dr-vendor-release-ci
+          aws-region: ap-south-1
+          allowed-account-ids: '838547582458'
+      - run: aws ecr get-login-password | docker login --username AWS --password-stdin 838547582458.dkr.ecr.ap-south-1.amazonaws.com
+      - run: bash infra/aws/production/currency-release/deploy.sh
