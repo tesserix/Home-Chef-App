@@ -40,6 +40,7 @@ export interface GatewayPaymentData {
   stripePaymentIntentId?: string;
   stripeAccountId?: string;
   merchantName?: string;
+  standalone?: boolean;
   clientSecret?: string;
   publishableKey?: string;
   amount: number;
@@ -100,7 +101,7 @@ export async function launchGateway(
     });
     try {
       const { error: setupError } = await initPaymentSheet({
-        merchantDisplayName: (data.stripeAccountId && data.merchantName) || 'Fe3dr',
+        merchantDisplayName: ((data.standalone || data.stripeAccountId) && data.merchantName) || 'Fe3dr',
         ...(australian ? {
           googlePay: { merchantCountryCode: 'AU', testEnv: data.publishableKey.startsWith('pk_test_') },
           ...(merchantIdentifier ? { applePay: { merchantCountryCode: 'AU' } } : {}),

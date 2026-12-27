@@ -49,6 +49,12 @@ func StripeForOrder(order *models.Order) *StripeClient {
 	if order == nil || (order.StripeDirectAccount != "" && order.Mode != models.ChefModeTest && order.Mode != models.ChefModeLive) {
 		return nil
 	}
+	if IsKitchenRoute(order.StripeDirectAccount) {
+		if order.Currency != strings.ToUpper(CurrencyForCountry(KitchenMarket())) || order.Mode != models.ChefModeLive {
+			return nil
+		}
+		return kitchenStripe(order.ChefID, order.StripeDirectAccount)
+	}
 	client := GetStripeFor(order.Mode, StripeMarketForCurrency(order.Currency)).ForOrder(order)
 	if order.StripeDirectAccount != "" && client != nil && client.IsTestMode() != (order.Mode == models.ChefModeTest) {
 		return nil
@@ -124,6 +130,9 @@ func (c *StripeClient) MerchantRefundTotal(ctx context.Context, order *models.Or
 func DirectMerchantReady(chef *models.ChefProfile) bool {
 	if chef.Mode == models.ChefModeLive && chef.PaymentProvider != models.PaymentProviderStripe {
 		return false
+	}
+	if IsKitchenRoute(chef.StripeAccountID) {
+		return chef.PaymentProvider == models.PaymentProviderStripe && KitchenStripeStatus(context.Background(), chef) == ""
 	}
 	if !ValidStripeAccount(chef.StripeAccountID) || !DirectWebhookConfigured(chef.PayoutCountry, chef.Mode) {
 		return false

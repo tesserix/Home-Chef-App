@@ -691,7 +691,7 @@ func (c *StripeClient) doFormRequestContext(ctx context.Context, method, path st
 
 	req.Header.Set("Authorization", "Bearer "+c.secretKey)
 	req.Header.Set("Stripe-Version", "2024-06-20")
-	if c.connectedAccount != "" {
+	if c.connectedAccount != "" && !IsKitchenRoute(c.connectedAccount) {
 		req.Header.Set("Stripe-Account", c.connectedAccount)
 	}
 

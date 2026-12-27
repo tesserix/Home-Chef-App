@@ -21,23 +21,36 @@ import (
 
 func checkDirectPayment(t *testing.T, db *gorm.DB, order *models.Order, country string) {
 	t.Helper()
-	require.Equal(t, "acct_fixture", order.StripeDirectAccount)
+	standalone := order.Mode == "live"
+	sdk := "acct_fixture"
+	if standalone {
+		sdk = ""
+		require.Equal(t, "merchant:acct_fixture", order.StripeDirectAccount)
+	} else {
+		require.Equal(t, sdk, order.StripeDirectAccount)
+	}
 	require.Zero(t, order.CommissionRate)
 	require.Zero(t, order.PlatformFee)
 	require.Equal(t, services.ToMinor(order.Total, order.Currency), 1000)
 	currency := strings.ToLower(order.Currency)
-	intent := "pi_direct_" + country
+	intent := "pi_direct_" + country + order.Mode
 	paid := fmt.Sprintf(`{"id":%q,"amount":1000,"amount_received":1000,"currency":%q,"status":"succeeded","payment_method":{"type":"card"}}`,intent,currency)
 	created := 0
 	captured := false
 	http.DefaultTransport = regionalStripeTransport(func(r *http.Request) (*http.Response,error) {
 		require.Equal(t,"api.stripe.com",r.Host)
 		body := fmt.Sprintf(`{"id":%q,"amount":1000,"currency":%q,"status":"requires_payment_method","client_secret":"fixture"}`,intent,currency)
-		if r.URL.Path == "/v1/accounts/acct_fixture" {
+		if standalone {
+			require.Empty(t, r.Header.Get("Stripe-Account"))
+			require.Equal(t, "Bearer rk_live_fixture", r.Header.Get("Authorization"))
+		}
+		if standalone && r.URL.Path == "/v1/account" {
+			body = merchantFixture
+		} else if r.URL.Path == "/v1/accounts/acct_fixture" {
 			require.Empty(t,r.Header.Get("Stripe-Account"))
 			body = directAccountFixture(country)
 		} else {
-			require.Equal(t,order.StripeDirectAccount,r.Header.Get("Stripe-Account"))
+			require.Equal(t,sdk,r.Header.Get("Stripe-Account"))
 			switch r.URL.Path {
 			case "/v1/payment_intents":
 				created++
@@ -54,13 +67,16 @@ func checkDirectPayment(t *testing.T, db *gorm.DB, order *models.Order, country 
 				t.Fatalf("unexpected Stripe call %s",r.URL.Path)
 			}
 		}
+		if standalone {
+			body = strings.Replace(body, "{", `{"livemode":true,`, 1)
+		}
 		return &http.Response{StatusCode:200,Body:io.NopCloser(strings.NewReader(body))},nil
 	})
 	endpoint := "/payments/order/"+order.ID.String()
 	for range 2 {
 		w := callPay(order.CustomerID,"POST",endpoint+"/create",regCreate,nil)
 		require.Equal(t,200,w.Code,w.Body.String())
-		require.Contains(t,w.Body.String(),`"stripeAccountId":"acct_fixture"`)
+		require.Contains(t,w.Body.String(),`"stripeAccountId":"`+sdk+`"`)
 	}
 	require.Equal(t,1,created)
 	require.False(t,services.IsChefTransferDeferred(db,order.ID))
@@ -71,7 +87,15 @@ func checkDirectPayment(t *testing.T, db *gorm.DB, order *models.Order, country 
 	r.POST("/hook",NewPaymentHandler().StripeWebhook)
 	send := func(account, payload string) {
 		body := fmt.Sprintf(`{"account":%q,"id":"evt_fixture","type":"payment_intent.succeeded","livemode":false,"data":{"object":%s}}`,account,payload)
-		req := httptest.NewRequest("POST","/hook?market="+country+"&mode=test&connect=1",strings.NewReader(body))
+		path := "/hook?market="+country+"&mode=test&connect=1"
+		if standalone {
+			path = "/hook?market=AU&mode=live&merchant=1"
+			body = fmt.Sprintf(`{"id":"evt_fixture","type":"payment_intent.succeeded","livemode":true,"data":{"object":%s}}`, strings.Replace(payload, "{", `{"livemode":true,`, 1))
+			if account != "acct_fixture" {
+				body = strings.Replace(body, intent, "pi_other", 1)
+			}
+		}
+		req := httptest.NewRequest("POST",path,strings.NewReader(body))
 		ts := time.Now().Unix()
 		mac := hmac.New(sha256.New,[]byte("whsec_direct"))
 		fmt.Fprintf(mac,"%d.%s",ts,body)
@@ -84,7 +108,7 @@ func checkDirectPayment(t *testing.T, db *gorm.DB, order *models.Order, country 
 	if country == "NZ" {
 		otherCurrency = "aud"
 	}
-	send("acct_fixture", strings.Replace(paid, currency, otherCurrency, 1))
+	if !standalone { send("acct_fixture", strings.Replace(paid, currency, otherCurrency, 1)) }
 	send("acct_other", paid)
 	require.NoError(t,db.First(order,order.ID).Error)
 	require.Equal(t,models.PaymentPending,order.PaymentStatus)

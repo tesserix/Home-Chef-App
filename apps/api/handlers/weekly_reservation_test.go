@@ -31,6 +31,7 @@ func TestWeeklyMenuDates(t *testing.T) {
 }
 
 func TestRegionalWeeklyMenu(t *testing.T) {
+	t.Run("standalone AU merchant", func(t *testing.T) { regionalWeeklyOrder(t, false, "merchant") })
 	t.Run("ordinary reservation", func(t *testing.T) { regionalWeeklyOrder(t, false, "") })
 	t.Run("test merchant payment", func(t *testing.T) { regionalWeeklyOrder(t, true, "") })
 	for _, market := range []string{"AU", "NZ"} {
@@ -40,7 +41,7 @@ func TestRegionalWeeklyMenu(t *testing.T) {
 
 func regionalWeeklyOrder(t *testing.T, testPayment bool, direct string) {
 	country := "AU"
-	if direct != "" {
+	if direct != "" && direct != "merchant" {
 		country = direct
 		t.Setenv("STRIPE_"+direct+"_TEST_DIRECT_CHARGES", "true")
 		t.Setenv("STRIPE_"+direct+"_TEST_CONNECT_WEBHOOK_SECRET", "whsec_direct")
@@ -103,6 +104,9 @@ func regionalWeeklyOrder(t *testing.T, testPayment bool, direct string) {
 		require.NoError(t, db.Exec("UPDATE menu_items SET mode='test' WHERE chef_id=?", chef).Error)
 	}
 	require.NoError(t, db.Exec("UPDATE chef_profiles SET offers_pickup=true, accepting_orders=false, stripe_payouts_enabled=true, payout_country=? WHERE id=?", country, chef).Error)
+	if direct == "merchant" {
+		prepareKitchenMerchant(t, db, chef, user)
+	}
 	settings := models.ChefCapacitySettings{ChefID: chef, SlotsEnabled: true, CutoffEnabled: true,
 		DinnerSlotStart: "20:00", DinnerSlotEnd: "21:00", DinnerCutoff: "00:00"}
 	require.NoError(t, db.Create(&settings).Error)
@@ -142,7 +146,7 @@ func regionalWeeklyOrder(t *testing.T, testPayment bool, direct string) {
 	require.Equal(t, services.CurrencyForCountry(country), strings.ToLower(order.Currency))
 	require.Equal(t, 20, order.ScheduledFor.In(loc).Hour())
 	if direct != "" {
-		checkDirectPayment(t, db, &order, direct)
+		checkDirectPayment(t, db, &order, country)
 	} else if testPayment {
 		require.Equal(t, models.ChefModeTest, order.Mode)
 		amount := services.ToMinor(order.Total, order.Currency)
@@ -180,7 +184,7 @@ func regionalWeeklyOrder(t *testing.T, testPayment bool, direct string) {
 			require.EqualValues(t, 1, count)
 		}
 	}
-	if testPayment {
+	if testPayment || direct == "merchant" {
 		checkWeeklyStripeCancellation(t, db, order)
 	} else {
 		require.NoError(t, services.ReleaseOrderCapacity(db, &order))

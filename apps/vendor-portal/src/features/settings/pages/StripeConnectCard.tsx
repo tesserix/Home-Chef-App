@@ -13,6 +13,7 @@ interface Status {
   directCharges?: boolean;
   connected?: boolean;
   liveAvailable?: boolean;
+  standalone?: boolean;
   liveBlocker?: string;
   chargesEnabled?: boolean;
   payoutsEnabled?: boolean;
@@ -27,6 +28,8 @@ interface Status {
 }
 
 const pending: Record<string, string> = {
+  merchant_mismatch: 'The registered merchant does not match this kitchen. Contact support.',
+  merchant_unavailable: 'Check your Stripe account verification and payment permissions.',
   test_kitchen: 'This kitchen is in test mode. Ask an administrator to restore live access.',
   market_pending: 'Live direct payments are not enabled for this market yet. You can still test in Sandbox.',
   provider_disabled: 'Live Stripe payments have been paused for this market. Contact Fe3dr support.',
@@ -65,7 +68,7 @@ export function StripeConnectCard({ country, owner = 'self' }: { country: string
   const action = useMutation({
     mutationFn: async (kind: 'connect' | 'checkout' | 'resume' | 'activate') => {
       if (kind === 'activate') {
-        await apiClient.put('/chef/payment-provider?environment=live', { provider: 'stripe' });
+        await apiClient.put('/chef/payment-provider?environment=live', status.data?.standalone ? { provider: 'stripe', standalone: true } : { provider: 'stripe' });
         return;
       }
       const result = sandbox
@@ -102,6 +105,14 @@ export function StripeConnectCard({ country, owner = 'self' }: { country: string
       </>;
     }
     if (data.warning) return <p>Stripe could not verify your account. Refresh before continuing.</p>;
+    if (data.standalone) {
+      if (!data.directReady) return <p>Refresh to verify your existing account.</p>;
+      if (data.connected) return <p className="text-herb">Connected · Customers pay your Stripe account directly in {country === 'NZ' ? 'NZD' : 'AUD'}. Stripe fees apply.</p>;
+      return <>
+        <p>Enable live {country === 'NZ' ? 'NZD' : 'AUD'} card payments for this kitchen. Stripe pays your bank directly. Fe3dr takes no commission.</p>
+        <Button size="sm" isLoading={busy} onClick={() => action.mutate('activate')}>Enable existing Stripe account</Button>
+      </>;
+    }
     if (!data.connected) return <Button size="sm" isLoading={busy} onClick={() => action.mutate('connect')}>Connect live Stripe account</Button>;
     const ready = data.directReady && data.chargesEnabled && data.payoutsEnabled && data.detailsSubmitted;
     return <>
@@ -137,7 +148,7 @@ export function StripeConnectCard({ country, owner = 'self' }: { country: string
         <p className="font-semibold">{sandbox ? 'Sandbox · Test payments only' : 'Live · Real payments'}</p>
         <p className="text-ink-soft">{sandbox
           ? 'Use Stripe test details. The sample payment creates no customer order, delivery or payout.'
-          : 'Use your business details for live verification. Stripe handles identity and bank checks.'}</p>
+          : data?.standalone ? 'Your existing Stripe account' : 'Use your business details for live verification. Stripe handles identity and bank checks.'}</p>
         {content()}
         {action.isError && <p role="alert">{sandbox ? 'Test action failed. Check your test account and try again.' : 'Live setup could not continue. Refresh your status or contact support.'}</p>}
         <button type="button" disabled={busy} className="block font-medium text-herb underline" onClick={() => { action.reset(); void status.refetch(); }}>Refresh status</button>

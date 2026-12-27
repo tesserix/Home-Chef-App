@@ -39,6 +39,9 @@ func vendorPortalBaseURL() string {
 // The workspace is an assertion, never a credential selector. Older clients
 // without this parameter also get the guard for direct live writes.
 func liveWorkspaceBlocked(c *gin.Context, chef *models.ChefProfile) bool {
+	if kitchenStripeWorkspace(c, chef, false) {
+		return true
+	}
 	values, requested := c.Request.URL.Query()["environment"]
 	directWrite := c.Request.Method != http.MethodGet && chef.Mode == models.ChefModeLive &&
 		services.DirectStripeEnabled(chef.PayoutCountry, chef.Mode)
@@ -518,6 +521,7 @@ func (h *StripeConnectHandler) SetPaymentProvider(c *gin.Context) {
 
 	var req struct {
 		Provider string `json:"provider" binding:"required"`
+		Standalone bool `json:"standalone"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -546,6 +550,10 @@ func (h *StripeConnectHandler) SetPaymentProvider(c *gin.Context) {
 	market, supported := markets.Lookup(country)
 	if !supported || req.Provider != market.PaymentProvider {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": "Payment provider is determined by your registered country", "code": "market_provider_mismatch"})
+		return
+	}
+	if req.Standalone && req.Provider == models.PaymentProviderStripe {
+		kitchenStripeWorkspace(c, &chef, true)
 		return
 	}
 	if liveWorkspaceBlocked(c, &chef) {

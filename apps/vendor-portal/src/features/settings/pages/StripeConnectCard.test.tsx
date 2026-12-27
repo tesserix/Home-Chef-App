@@ -103,3 +103,16 @@ it('requires explicit activation after live verification and preserves the selec
   await click('Use Stripe for live orders');
   expect(apiClient.put).toHaveBeenCalledExactlyOnceWith('/chef/payment-provider?environment=live', { provider: 'stripe' });
 });
+
+it('links the existing merchant only on explicit activation without creating a Connect account', async () => {
+  vi.mocked(apiClient.get).mockResolvedValue({
+    country: 'AU', standalone: true, liveAvailable: true, directCharges: true, connected: false,
+    directReady: true, chargesEnabled: true, payoutsEnabled: true, detailsSubmitted: true,
+  });
+  vi.mocked(apiClient.put).mockResolvedValue({});
+  render();
+  await click('Live');
+  await click('Enable existing Stripe account');
+  expect(apiClient.post).not.toHaveBeenCalled();
+  expect(apiClient.put).toHaveBeenCalledExactlyOnceWith('/chef/payment-provider?environment=live', { provider: 'stripe', standalone: true });
+});

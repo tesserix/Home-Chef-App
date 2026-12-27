@@ -55,6 +55,11 @@ export function StripeConnectCard({ country, currency }: { country: string; curr
   const test = practice.data;
 
   const { data, isLoading, refetch } = useStripeConnectStatus(open);
+  const enable = useMutation({
+    mutationFn: () => api.put('/chef/payment-provider?environment=live', { provider: 'stripe', standalone: true }),
+    onSuccess: async () => { await refetch(); },
+    onError: e => showAlert('Stripe activation', getServerErrorMessage(e, 'Refresh your account before trying again.')),
+  });
   const createAccount = useCreateStripeAccount();
   const refreshLink = useRefreshStripeOnboardingLink();
 
@@ -161,7 +166,19 @@ export function StripeConnectCard({ country, currency }: { country: string; curr
               </View>
             ) : null}
 
-            {!connected && test?.liveConfigured === false ? (
+            {data?.standalone ? (
+              !data.directReady ? (
+                <Text style={styles.para}>
+                  {data.liveBlocker === 'webhook_pending' ? 'Waiting for Stripe payment notifications to be configured.'
+                    : 'Live payments are pending. Check Stripe verification or contact Fe3dr support.'}
+                </Text>
+              ) : connected ? (
+                <Text style={styles.statusReadyText}>Existing Stripe account connected · {country === 'NZ' ? 'NZD' : 'AUD'} payments enabled</Text>
+              ) : (
+                <PrimaryButton label="Enable existing Stripe account" disabled={enable.isPending}
+                  loading={enable.isPending} onPress={() => enable.mutate()} />
+              )
+            ) : !connected && test?.liveConfigured === false ? (
               <Text style={styles.para}>Live onboarding is not enabled for your kitchen yet.</Text>
             ) : !connected ? (
               <>
