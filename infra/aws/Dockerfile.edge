@@ -22,6 +22,7 @@ ENV NEXT_PUBLIC_SITE_URL=https://dev.fe3dr.com NEXT_PUBLIC_VENDOR_PORTAL_URL=htt
 RUN pnpm --dir apps/web run build && pnpm --dir apps/vendor-portal run build && pnpm --dir apps/delivery-portal run build && pnpm --dir apps/web-landing run build
 FROM ghcr.io/tesserix/base-nginx-spa:latest@sha256:3ac84d6f4bea50e0b20bb083704893badbc1455e2180a2ce8e1cb1ddffb698c8
 USER 0:0
+RUN apk upgrade --no-cache --available busybox busybox-binsh ssl_client
 RUN rm -f /etc/nginx/templates/default.conf.template
 COPY --from=build /app/apps/web/dist /usr/share/nginx/html/web
 COPY --from=build /app/apps/vendor-portal/dist /usr/share/nginx/html/vendor
