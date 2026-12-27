@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -17,6 +18,7 @@ import (
 	"gorm.io/gorm/logger"
 
 	"github.com/homechef/api/models"
+	"github.com/homechef/api/services"
 )
 
 // setupDB builds a throwaway in-memory sqlite DB with the users table.
@@ -443,9 +445,10 @@ func TestSignupSlackOutbox(t *testing.T) {
 	}
 	var events []models.OutboxEvent
 	require.NoError(t, db.Find(&events).Error)
-	require.Len(t, events, 4)
+	require.Len(t, events, 3)
 	for _, e := range events {
 		require.Equal(t, "slack.signup", e.Subject)
+		require.NotContains(t, e.Payload, `"pool":"business"`)
 		require.NotContains(t, e.Payload, "alice")
 		require.NotContains(t, e.Payload, "Private")
 		require.Contains(t, e.Payload, e.AggregateID)
@@ -493,4 +496,31 @@ func TestFederatedProfileProof(t *testing.T) {
 		u.AuthPool = "business"
 		require.False(t, verifiedSignIn(db, u, req.Email))
 	}
+}
+
+func TestFirstKitchenApplicationNotice(t *testing.T) {
+	t.Setenv("SLACK_SIGNUP_WEBHOOK", "https://hooks.slack.com/services/fake/test/fixture")
+	db := setupDB(t)
+	require.NoError(t, db.Exec("CREATE TABLE approval_requests (id TEXT PRIMARY KEY, submitted_by_id TEXT, type TEXT)").Error)
+	require.NoError(t, db.Exec("CREATE TABLE outbox_events (id TEXT PRIMARY KEY, subject TEXT, msg_id TEXT UNIQUE, aggregate_type TEXT, aggregate_id TEXT, payload TEXT,status TEXT,attempts INTEGER,last_error TEXT,next_retry_at DATETIME,created_at DATETIME,updated_at DATETIME,published_at DATETIME)").Error)
+	owner := uuid.New()
+	req := models.ApprovalRequest{SubmittedByID: owner, Type: models.ApprovalKitchenOnboarding, Status: models.ApprovalPending, CreatedAt: time.Now()}
+	submit := func(tx *gorm.DB) {
+		req.ID = uuid.New()
+		require.NoError(t, tx.Exec("INSERT INTO approval_requests VALUES (?,?,?)", req.ID, owner, req.Type).Error)
+		require.NoError(t, services.EnqueueFirstKitchenApplication(tx, req))
+	}
+	tx := db.Begin()
+	submit(tx)
+	require.NoError(t, tx.Rollback().Error)
+	var events []models.OutboxEvent
+	require.NoError(t, db.Find(&events).Error)
+	require.Empty(t, events)
+	submit(db)
+	require.NoError(t, services.EnqueueFirstKitchenApplication(db, req))
+	submit(db)
+	require.NoError(t, db.Find(&events).Error)
+	require.Len(t, events, 1)
+	require.Contains(t, events[0].Payload, owner.String())
+	require.Contains(t, events[0].Payload, "kitchen_application")
 }

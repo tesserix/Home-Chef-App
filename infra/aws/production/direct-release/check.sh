@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
-fixture='{"family":"fe3dr-production","revision":35,"taskRoleArn":"arn:aws:iam::838547582458:role/fe3dr-production-runtime","containerDefinitions":[{"name":"api","image":"current","environment":[{"name":"FE3DR_PRIVATE_OCR","value":"enabled"},{"name":"STRIPE_AU_TEST_DIRECT_CHARGES","value":"true"},{"name":"STRIPE_NZ_TEST_DIRECT_CHARGES","value":"true"}],"secrets":[{"name":"STRIPE_AU_TEST_SECRET_KEY","valueFrom":"arn:aws:secretsmanager:ap-south-1:838547582458:secret:/fe3dr/production/runtime-Example:stripe_au_test_secret_key::"}]},{"name":"auth-bff","image":"unchanged"}]}'
+fixture='{"family":"fe3dr-production","revision":36,"taskRoleArn":"arn:aws:iam::838547582458:role/fe3dr-production-runtime","containerDefinitions":[{"name":"api","image":"current","environment":[{"name":"FE3DR_PRIVATE_OCR","value":"enabled"},{"name":"STRIPE_AU_TEST_DIRECT_CHARGES","value":"true"},{"name":"STRIPE_NZ_TEST_DIRECT_CHARGES","value":"true"}],"secrets":[{"name":"STRIPE_AU_TEST_SECRET_KEY","valueFrom":"arn:aws:secretsmanager:ap-south-1:838547582458:secret:/fe3dr/production/runtime-Example:stripe_au_test_secret_key::"}]},{"name":"auth-bff","image":"unchanged"}]}'
 fixture=$(jq '
   .containerDefinitions[0].environment += [{"name":"STRIPE_KITCHEN_COUNTRY","value":"AU"},{"name":"STRIPE_AU_PILOT_KITCHEN","value":"2bf166b6-9eff-4eca-aae5-e69f476f07f2"}]
   | .containerDefinitions[0].secrets += [

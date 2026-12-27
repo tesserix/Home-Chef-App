@@ -1,4 +1,4 @@
-select(.family == "fe3dr-production" and .revision == 35 and
+select(.family == "fe3dr-production" and .revision == 36 and
   ([.containerDefinitions[] | select(.name == "api") | .secrets[] | select(.name == "STRIPE_AU_TEST_SECRET_KEY") | .valueFrom] |
     length == 1 and (.[0] | startswith("arn:aws:secretsmanager:ap-south-1:838547582458:secret:/fe3dr/production/runtime-") and endswith(":stripe_au_test_secret_key::"))) and
   .taskRoleArn == "arn:aws:iam::838547582458:role/fe3dr-production-runtime" and

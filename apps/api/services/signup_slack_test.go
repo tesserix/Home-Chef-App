@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
@@ -45,4 +46,37 @@ func TestSlackSignupDelivery(t *testing.T) {
 		require.Contains(t, signupNotice{ID: id, Pool: pool, When: time.Now()}.message(), host)
 	}
 	require.Contains(t, signupNotice{ID: id, Pool: "customer", When: time.Now()}.message(), "Customer")
+}
+
+func TestKitchenNoticeNamesSubmission(t *testing.T) {
+	n := signupNotice{ID: uuid.New(), Pool: "business", When: time.Now(), Event: "kitchen_application"}
+	require.Contains(t, n.message(), "Kitchen application submitted")
+	require.NotContains(t, n.message(), "New Fe3dr signup")
+}
+
+func TestVendorSignupDeliveryRequiresApplication(t *testing.T) {
+	const hook = "https://hooks.slack.com/services/fixture/only/private"
+	calls := 0
+	tr := signupTransport(func(r *http.Request) (*http.Response, error) {
+		calls++
+		body, err := io.ReadAll(r.Body)
+		require.NoError(t, err)
+		require.Contains(t, string(body), "Kitchen application submitted")
+		require.NotContains(t, string(body), "New Fe3dr signup")
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader("ok"))}, nil
+	})
+	notice := signupNotice{ID: uuid.New(), Pool: "business", When: time.Now()}
+	deliver := func() error {
+		raw, err := json.Marshal(notice)
+		require.NoError(t, err)
+		return postSignup(context.Background(), hook, raw, tr)
+	}
+	require.NoError(t, deliver(), "acknowledge a queued legacy login without posting")
+	require.Zero(t, calls)
+	notice.Event = "kitchen_application"
+	require.NoError(t, deliver())
+	require.Equal(t, 1, calls)
+	notice.Pool = "customer"
+	require.Error(t, deliver())
+	require.Equal(t, 1, calls)
 }
