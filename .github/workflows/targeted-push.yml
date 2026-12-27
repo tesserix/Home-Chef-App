@@ -1,0 +1,68 @@
+name: Targeted mobile push
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/targeted-push.yml'
+      - 'apps/api/services/push_smoke*.go'
+      - 'apps/api/cmd/push-smoke/**'
+      - 'infra/aws/push-smoke/**'
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['127.0.0.1:5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
+      - working-directory: apps/api
+        env:
+          PUSH_TEST_POSTGRES: postgres://postgres@127.0.0.1:5432/postgres?sslmode=disable
+        run: go test -race ./services -run '^TestTargetedPushSmoke$' -count=1
+      - name: Validate the isolated task
+        run: |
+          bash -n infra/aws/push-smoke/run.sh
+          jq -n --arg image fixture -f infra/aws/push-smoke/task.jq
+          cd apps/api
+          CGO_ENABLED=0 GOARCH=arm64 go build -o "$RUNNER_TEMP/push-smoke" ./cmd/push-smoke
+  send:
+    needs: check
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.actor_id == '5081358' && github.run_attempt == 1
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    concurrency: fe3dr-targeted-push
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
+      - name: Build one-off sender
+        run: |
+          mkdir "$RUNNER_TEMP/image"
+          cp infra/aws/certs/rds-global-bundle.pem infra/aws/push-smoke/Dockerfile "$RUNNER_TEMP/image/"
+          (cd apps/api && CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/image/push-smoke" ./cmd/push-smoke)
+          docker build -t "838547582458.dkr.ecr.ap-south-1.amazonaws.com/fe3dr-production/api:push-smoke-$GITHUB_RUN_ID" "$RUNNER_TEMP/image"
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
+        with:
+          role-to-assume: arn:aws:iam::838547582458:role/fe3dr-vendor-release-ci
+          aws-region: ap-south-1
+          allowed-account-ids: '838547582458'
+      - run: bash infra/aws/push-smoke/run.sh
