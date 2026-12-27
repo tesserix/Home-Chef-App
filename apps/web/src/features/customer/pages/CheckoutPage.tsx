@@ -1634,7 +1634,7 @@ function CheckoutPageContent({ currency, testMode }: { currency?: string; testMo
               {/* Breakdown */}
               <div className="mt-4 space-y-2 text-sm">
                 <div className="flex justify-between text-ink-soft">
-                  <span>Subtotal</span>
+                  <span>Food subtotal</span>
                   <span>{fp(subtotal, { currency: orderCurrency })}</span>
                 </div>
                 <div className="flex justify-between text-ink-soft">
@@ -1754,10 +1754,9 @@ function CheckoutPageContent({ currency, testMode }: { currency?: string; testMo
                 fullWidth
                 isLoading={isProcessing}
                 onClick={quoteError ? () => { void retryQuote(); } : handlePlaceOrder}
-                disabled={!quoteError && (
+                disabled={isProcessing || (!quoteError && (
                   !quoteReady ||
                   missingWindow ||
-                  isProcessing ||
                   // Pickup needs no address — requiring one would make the CTA
                   // permanently dead for a customer who has never saved one.
                   (!isPickup && !selectedAddress) ||
@@ -1768,7 +1767,7 @@ function CheckoutPageContent({ currency, testMode }: { currency?: string; testMo
                   // A bake ordered sooner than its lead time is rejected by the
                   // server — block it here, where the fix is one tap away (#1065).
                   bakeryTimeTooSoon
-                )}
+                ))}
                 rightIcon={
                   !isProcessing ? (
                     <ChevronRight aria-hidden="true" className="h-5 w-5" />
@@ -1778,7 +1777,7 @@ function CheckoutPageContent({ currency, testMode }: { currency?: string; testMo
               >
                 {isProcessing
                   ? "Placing Order..."
-                  : quoteError ? "Retry pricing" : !quoteReady ? "Checking price…" : `Place Order - ${fp(payable, { currency: orderCurrency })}`}
+                  : quoteError ? "Retry pricing" : !quoteReady ? "Place Order · Checking price…" : `Place Order - ${fp(payable, { currency: orderCurrency })}`}
               </Button>
             </div>
           </div>

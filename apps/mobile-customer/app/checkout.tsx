@@ -1491,7 +1491,7 @@ export default function CheckoutScreen() {
           </Text>
           <View className="mx-4 pb-4 gap-2">
             <View className="flex-row justify-between">
-              <Text className="text-sm text-charcoal-soft">Subtotal</Text>
+              <Text className="text-sm text-charcoal-soft">Food subtotal</Text>
               <Text
                 className="text-sm text-charcoal"
                 style={{

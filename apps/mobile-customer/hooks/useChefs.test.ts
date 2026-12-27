@@ -112,6 +112,12 @@ describe('mapChef', () => {
 describe('mapMenuItem', () => {
   const categories = new Map([['cat-1', 'Starters']]);
 
+  it('keeps the vendor base separate from the all-in customer price', () => {
+    const item = mapMenuItem({ id: 'm', chefId: 'c', name: 'Thali', price: 12.50, customerPrice: 13.75 }, categories);
+    expect(item.price).toBe(12.50);
+    expect(item.customerPrice).toBe(13.75);
+  });
+
   it('maps fields and resolves category name', () => {
     const mi = mapMenuItem(
       { id: 'm1', chefId: 'c1', categoryId: 'cat-1', name: 'Samosa', price: 40 },

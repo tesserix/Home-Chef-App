@@ -1,4 +1,5 @@
 import { formatMoney } from "../lib/format";
+import { useDeliveryQuote } from "../hooks/useDeliveryQuote";
 import { useChef } from "../hooks/useChefs";
 import React, { useState } from "react";
 import {
@@ -209,7 +210,11 @@ export default function CartScreen() {
   const chefName = useCartStore((s) => s.chefName);
   const chefId = useCartStore((s) => s.chefId);
   const { data: chef } = useChef(chefId ?? "");
-  const currency = chef?.data?.currency ?? "INR";
+  const { data: preview, isPlaceholderData } = useDeliveryQuote(items.length ? chefId ?? undefined : undefined, {
+    subtotal: total, fulfillment: "pickup",
+  });
+  const quote = isPlaceholderData ? undefined : preview;
+  const currency = quote?.currency?.toUpperCase() ?? chef?.data?.currency ?? "INR";
   const hasHydrated = useCartStore((s) => s.hasHydrated);
   const clearCart = useCartStore((s) => s.clearCart);
   const dialog = useDialog();
@@ -349,7 +354,7 @@ export default function CartScreen() {
           >
             <View className="flex-row justify-between mb-3">
               <Text className="text-base font-semibold text-charcoal-soft">
-                Subtotal
+                Food subtotal
               </Text>
               <Text
                 className="text-base font-medium text-charcoal"
@@ -358,6 +363,13 @@ export default function CartScreen() {
                 {formatMoney(total, currency)}
               </Text>
             </View>
+            {quote && (
+              <View className="mb-3">
+                {quote.platformFee > 0 && <Text>Platform fee · {formatMoney(quote.platformFee, currency)}</Text>}
+                {quote.taxLines?.map(row => <Text key={row.code}>{row.label} · {formatMoney(row.amount, currency)}</Text>)}
+                <Text className="font-semibold">Before delivery · {formatMoney(quote.total, currency)}</Text>
+              </View>
+            )}
             <Pressable
               onPress={() => {
                 // A guest can build a cart — that needs no account — but paying

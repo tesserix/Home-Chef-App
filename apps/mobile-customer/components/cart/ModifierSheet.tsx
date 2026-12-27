@@ -9,6 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Check, Minus, Plus, X } from 'lucide-react-native';
 import { customerColors } from '@homechef/mobile-shared/theme';
 import type { MenuItem, SelectedModifier } from '../../types/customer';
+import { useDeliveryQuote } from '../../hooks/useDeliveryQuote';
 import { formatMoney } from '../../lib/format';
 
 // Android ripple tints — translucent colours derived from existing tokens
@@ -64,6 +65,9 @@ export function ModifierSheet({ item, currency, visible, onClose, onConfirm }: M
   }, [groups, selected]);
 
   const unitPrice = item.price + delta;
+  const { data: preview, isPlaceholderData } = useDeliveryQuote(visible && valid ? item.chefId : undefined, {
+    subtotal: unitPrice * qty, fulfillment: 'pickup',
+  });
 
   function confirm() {
     if (!valid) return;
@@ -217,7 +221,7 @@ export function ModifierSheet({ item, currency, visible, onClose, onConfirm }: M
                 }`}
               >
                 <Text className="text-canvas font-semibold text-base tabular-nums">
-                  Add {qty} · {formatMoney((unitPrice * qty), currency)}
+                  Add {qty} · {preview && !isPlaceholderData ? formatMoney(preview.total, currency) : 'Base ' + formatMoney(unitPrice * qty, currency)}
                 </Text>
               </View>
             )}

@@ -337,7 +337,7 @@ function CartPageContent({ currency, testMode }: { currency?: string; testMode?:
               {/* Breakdown */}
               <div className="mt-6 space-y-3 border-t pt-6">
                 <div className="flex justify-between text-ink-soft">
-                  <span>Subtotal</span>
+                  <span>Food subtotal</span>
                   <span>{fp(subtotal)}</span>
                 </div>
                 <div className="flex justify-between text-ink-soft">
@@ -348,6 +348,11 @@ function CartPageContent({ currency, testMode }: { currency?: string; testMode?:
                   <span>Platform fee</span>
                   <span>{quote ? fp(quote.platformFee) : "At checkout"}</span>
                 </div>
+                {quote?.taxLines?.map(row => (
+                  <div key={row.code} className="flex justify-between text-ink-soft">
+                    <span>{row.label}</span><span>{fp(row.amount)}</span>
+                  </div>
+                ))}
                 {discount > 0 && (
                   <div className="flex justify-between text-herb">
                     <span>Discount</span>
