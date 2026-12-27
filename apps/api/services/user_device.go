@@ -102,15 +102,25 @@ func SetDeviceToken(db *gorm.DB, userID uuid.UUID, deviceID, app, token string) 
 	if db == nil || userID == uuid.Nil || strings.TrimSpace(deviceID) == "" {
 		return nil
 	}
+	sealed, err := sealDeviceToken(userID, deviceID, token)
+	if err != nil {
+		return err
+	}
+	return db.Transaction(func(tx *gorm.DB) error {
+		return writeDeviceToken(tx, userID, deviceID, app, token, sealed)
+	})
+}
+
+func writeDeviceToken(db *gorm.DB, userID uuid.UUID, deviceID, app, token, sealed string) error {
 	now := time.Now().UTC()
 	row := models.UserDevice{
 		ID: uuid.New(), UserID: userID, DeviceID: deviceID, App: app,
-		FCMToken: token, FirstSeenAt: now, LastSeenAt: now,
+		FCMToken: sealed, FirstSeenAt: now, LastSeenAt: now,
 	}
 	if err := db.Clauses(clause.OnConflict{
 		Columns: []clause.Column{{Name: "user_id"}, {Name: "device_id"}},
 		DoUpdates: clause.Assignments(map[string]any{
-			"fcm_token":    token,
+			"fcm_token":    sealed,
 			"last_seen_at": now,
 			"revoked_at":   nil,
 		}),
@@ -126,8 +136,8 @@ func SetDeviceToken(db *gorm.DB, userID uuid.UUID, deviceID, app, token string) 
 	if token == "" {
 		return nil
 	}
-	return db.Model(&models.UserDevice{}).
-		Where("fcm_token = ? AND NOT (user_id = ? AND device_id = ?)", token, userID, deviceID).
+	return matchingPushToken(db.Model(&models.UserDevice{}), token).
+		Where("NOT (user_id = ? AND device_id = ?)", userID, deviceID).
 		Update("fcm_token", "").Error
 }
 
@@ -138,12 +148,23 @@ func ActiveDeviceTokens(db *gorm.DB, userID uuid.UUID) ([]string, error) {
 	if db == nil {
 		return nil, nil
 	}
-	var tokens []string
-	err := db.Model(&models.UserDevice{}).
+	var rows []models.UserDevice
+	err := db.Select("device_id", "fcm_token").
 		Where("user_id = ? AND revoked_at IS NULL AND fcm_token <> ''", userID).
 		Order("last_seen_at DESC").
-		Pluck("fcm_token", &tokens).Error
-	return tokens, err
+		Find(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	tokens := make([]string, 0, len(rows))
+	for _, row := range rows {
+		token, err := openDeviceToken(userID, row.DeviceID, row.FCMToken)
+		if err != nil {
+			return nil, err
+		}
+		tokens = append(tokens, token)
+	}
+	return tokens, nil
 }
 
 // SharesDevice reports whether two accounts have been signed in on the same
@@ -169,7 +190,7 @@ func DropDeviceToken(db *gorm.DB, userID uuid.UUID, token string) error {
 	if db == nil || token == "" {
 		return nil
 	}
-	return db.Model(&models.UserDevice{}).
-		Where("user_id = ? AND fcm_token = ?", userID, token).
+	return matchingPushToken(db.Model(&models.UserDevice{}), token).
+		Where("user_id = ?", userID).
 		Update("fcm_token", "").Error
 }
