@@ -47,6 +47,7 @@ func TestTargetedPushSmoke(t *testing.T) {
 	}
 	require.Error(t, sendPushSmoke(tx, target, "vendor", send))
 	require.Error(t, sendPushSmoke(tx, target, "customer", send))
+	add(email, "customer", "customer", "older-device", true, false, 5)
 	add("Tester@example.org", "business", "vendor", "vendor-device", true, false, 1)
 	add(email, "customer", "customer", "customer-device", true, false, 1)
 	require.Error(t, sendPushSmoke(tx, target, "admin", send))

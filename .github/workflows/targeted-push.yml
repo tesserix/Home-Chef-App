@@ -31,3 +31,38 @@ jobs:
         env:
           PUSH_TEST_POSTGRES: postgres://postgres@127.0.0.1:5432/postgres?sslmode=disable
         run: go test -race ./services -run '^TestTargetedPushSmoke$' -count=1
+      - name: Validate the isolated task
+        run: |
+          bash -n infra/aws/push-smoke/run.sh
+          jq -n --arg image fixture -f infra/aws/push-smoke/task.jq
+          cd apps/api
+          CGO_ENABLED=0 GOARCH=arm64 go build -o "$RUNNER_TEMP/push-smoke" ./cmd/push-smoke
+  send:
+    needs: check
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.actor_id == '5081358' && github.run_attempt == 1
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    concurrency: fe3dr-targeted-push
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
+      - name: Build one-off sender
+        run: |
+          mkdir "$RUNNER_TEMP/image"
+          cp infra/aws/certs/rds-global-bundle.pem infra/aws/push-smoke/Dockerfile "$RUNNER_TEMP/image/"
+          (cd apps/api && CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/image/push-smoke" ./cmd/push-smoke)
+          docker build -t "838547582458.dkr.ecr.ap-south-1.amazonaws.com/fe3dr-production/api:push-smoke-$GITHUB_RUN_ID" "$RUNNER_TEMP/image"
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
+        with:
+          role-to-assume: arn:aws:iam::838547582458:role/fe3dr-vendor-release-ci
+          aws-region: ap-south-1
+          allowed-account-ids: '838547582458'
+      - run: bash infra/aws/push-smoke/run.sh
