@@ -51,7 +51,7 @@ locals {
   account = "838547582458"
   hosts   = keys(local.sites)
   images = {
-    api        = "sha256:1ef1eff36a7b023db6b498b2c5dc41bc78ad606934d922df30439be3ae1e5766"
+    api        = "sha256:b6d37937acfa47406b270d75689b4d497d317ae6c181e932d6102e18c64b421d"
     chef-agent = "sha256:d7bc39b9881f2a81d9d2cd15a1e380f54ae43b74c1a4e9d435309657358fc6b9"
     auth-bff   = "sha256:33718d70f0a4f48b461c54ea2d9007f56639d7d1f5e2c10c9763b3c1f5783311"
   }
