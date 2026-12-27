@@ -5,8 +5,14 @@ function id(value: unknown) {
   return typeof value === 'string' && /^[a-zA-Z0-9_-]+$/.test(value) ? value : null;
 }
 
-export function notificationRoute(app: Audience, data: Payload): string | null {
+export function notificationRoute(app: Audience, data: Payload, kitchenStatus?: string): string | null {
   const type = typeof data.type === 'string' ? data.type.toLowerCase() : '';
+  if (type === "vendor_setup") {
+    if (app !== "vendor") return null;
+    if (kitchenStatus === "verified") return "/(tabs)/menu";
+    if (kitchenStatus === "pending_review" || kitchenStatus === "submitted") return "/(tabs)";
+    return "/(onboarding)/personal-info";
+  }
   const order = id(data.order_id ?? data.orderId);
   const plan = id(data.meal_plan_id ?? data.mealPlanId ?? data.plan_id ?? data.planId);
   const group = id(data.group_order_id ?? data.groupOrderId ?? data.group_id ?? data.groupId);

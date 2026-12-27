@@ -412,7 +412,8 @@ function AppNavigator() {
       void queryClient.invalidateQueries({ queryKey: ['kitchen-activity'] });
     };
     return startMobilePush(api, 'vendor', refresh, (data, action) => {
-      const route = notificationRoute('vendor', data) ?? '/notifications';
+      const current = queryClient.getQueryData<{ data: OnboardingStatusResponse }>(['chef', 'onboarding', 'status']);
+      const route = notificationRoute('vendor', data, current?.data.status) ?? '/notifications';
       if ((action === 'ACCEPT_ORDER' || action === 'REJECT_ORDER') && route.startsWith('/orders/')) {
         // Use the current authenticated kitchen and the same endpoint as the order screen.
         const status = action === 'ACCEPT_ORDER' ? 'accepted' : 'rejected';

@@ -147,9 +147,24 @@ func dispatchDocket(ctx context.Context, q *sqs.Client, queue string) error {
 }
 
 func notifyDocket(tx *gorm.DB, d vendorDocket, message string) error {
-	return tx.Create(&models.Notification{
-		UserID: d.UserID, Type: "system", Title: "Fe3dr assisted setup", Message: message,
-	}).Error
+	const title = "Fe3dr assisted setup"
+	if err := tx.Create(&models.Notification{
+		UserID: d.UserID, Type: "system", Title: title, Message: message,
+		Data: `{"type":"vendor_setup"}`,
+	}).Error; err != nil {
+		return err
+	}
+	active, err := d.ownerActive(tx)
+	if err != nil || !active {
+		return err
+	}
+	// Keep prices, dish names and permission IDs off the lock screen. The
+	// normal notification consumer applies vendor preferences and quiet hours.
+	return services.EnqueueNotificationEvent(tx, services.NotificationEvent{
+		UserID: d.UserID, Type: "push", Title: title,
+		Message: "Your setup has an update. Open Fe3dr to check the next step.",
+		Data: map[string]any{"type": "vendor_setup"},
+	})
 }
 
 func processDocket(ctx context.Context, job docketJob) error {

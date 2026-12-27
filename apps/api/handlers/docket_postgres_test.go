@@ -16,6 +16,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/homechef/api/database"
+	"github.com/homechef/api/models"
+	"github.com/homechef/api/services"
 	"github.com/stretchr/testify/require"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
@@ -125,4 +127,18 @@ func TestDocketPostgres(t *testing.T) {
 	active, err = stored.ownerActive(tx)
 	require.NoError(t, err)
 	require.False(t, active)
+	require.NoError(t, tx.Exec("CREATE TABLE notifications (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid, type text, title text, message text, data jsonb, is_read boolean, read_at timestamptz, created_at timestamptz)").Error)
+	require.NoError(t, tx.Migrator().CreateTable(&models.OutboxEvent{}))
+	require.NoError(t, tx.Exec("UPDATE users SET is_active = true WHERE id = ?", owner).Error)
+	require.NoError(t, notifyDocket(tx, stored, "Ready for review"))
+	var event models.OutboxEvent
+	require.NoError(t, tx.First(&event).Error)
+	require.Equal(t, services.SubjectNotificationPush, event.Subject)
+	var push services.NotificationEvent
+	require.NoError(t, json.Unmarshal([]byte(event.Payload), &push))
+	require.Equal(t, owner, push.UserID)
+	require.Equal(t, "vendor_setup", push.Data["type"])
+	require.NotContains(t, event.Payload, d.ID.String())
+	require.NotContains(t, event.Payload, stored.GrantID.String())
+	require.NotContains(t, event.Payload, "Soup")
 }
