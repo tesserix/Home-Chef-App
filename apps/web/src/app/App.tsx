@@ -29,7 +29,7 @@ export function App() {
               <AuthProvider>
                 <SkipLink />
                 <AppRoutes />
-                <OttoChat />
+                {import.meta.env.VITE_CUSTOMER_SUPPORT_CHAT === 'true' && <OttoChat />}
                 {/* Top-right, tucked under the sticky header (~64px): toasts
                     can never collide with the Otto launcher or its open panel
                     in the bottom-right corner, and stay clear of the header
