@@ -10,14 +10,12 @@ import {
   ActivityIndicator,
   AppState,
   type AppStateStatus,
-  Platform,
   Text,
   View,
 } from 'react-native';
 import { Stack, router, usePathname, useSegments } from 'expo-router';
 import { OfflineBanner } from '@homechef/mobile-shared';
 import * as Notifications from 'expo-notifications';
-import * as SecureStore from 'expo-secure-store';
 import {
   QueryClient,
   QueryClientProvider,
@@ -33,7 +31,7 @@ import { analytics } from '../lib/analytics';
 import { useAnalytics } from '@homechef/mobile-shared/analytics';
 import { useAuthStore } from '../store/auth-store';
 import { useBiometricLock } from '@homechef/mobile-shared/hooks';
-import { getRawFCMToken, registerDeviceTokenSafe } from '@homechef/mobile-shared/hooks';
+import { startMobilePush, notificationRoute } from '@homechef/mobile-shared/hooks';
 import { api } from '../lib/api';
 import { hydratePersistedLocale } from '../lib/i18n';
 import { ErrorBoundary } from '../components/ErrorBoundary';
@@ -87,50 +85,6 @@ Notifications.setNotificationHandler({
   }),
 });
 
-// API base URL for background fetch (no React context available in background).
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? '';
-
-// resolvePushRoute maps a notification's data payload to an in-app route for
-// tap-through, covering every push category:
-//   - order pushes carry `orderId`        → /orders/<id>
-//   - other pushes carry a `deeplink`     → homechef-vendor:///<path> → /<path>
-//   - and a `type` fallback map for older payloads without a deeplink.
-// Returns null when nothing actionable is present (stay put).
-function resolvePushRoute(data: Record<string, string> | undefined): string | null {
-  if (!data) return null;
-  if (data.orderId) return `/orders/${data.orderId}`;
-
-  if (data.deeplink) {
-    const m = data.deeplink.match(/^homechef-vendor:\/\/(.*)$/);
-    if (m) {
-      const path = m[1] && m[1] !== '/' ? m[1] : '/(tabs)';
-      return path.startsWith('/') ? path : `/${path}`;
-    }
-  }
-
-  switch (data.type) {
-    case 'fssai_expiring':
-      return '/documents/renew';
-    case 'weekly_statement':
-      return '/earnings';
-    // Money events (#notify-money) carry an aggregate_id, not an orderId, so
-    // they fall through the orderId branch above — send them to Earnings, which
-    // is where the payout they describe actually shows up.
-    case 'payout_hold_release_eligible':
-    case 'payout_hold_released':
-    case 'payout_hold_disputed':
-    case 'earnings_threshold_met':
-    case 'tip_received':
-      return '/earnings';
-    case 'availability_resumed':
-      return '/(tabs)';
-    case 'new_order':
-      return '/(tabs)/orders';
-    default:
-      return null;
-  }
-}
-
 // Maps the API's `step` field (count of completed wizard sections — see
 // apps/api/handlers/upload.go:382-395) to the next screen the chef should
 // land on. The API skips step=1 because personal-info isn't persisted
@@ -168,12 +122,6 @@ function AppNavigator() {
   const { isAuthenticated, isLoading, hydrateFromStorage } = useAuthStore();
   const segments = useSegments();
 
-  // Cleanup ref for push subscription teardown.
-  const pushCleanupRef = useRef<(() => void) | null>(null);
-  // Whether a token is already registered for this session — guards the
-  // AppState reattempt below so it doesn't re-register on every foreground.
-  const tokenRegisteredRef = useRef(false);
-
   useEffect(() => {
     // Fresh-install guard MUST finish before hydrateFromStorage reads the
     // Keychain: a reinstall leaves stale access/session tokens behind that
@@ -194,24 +142,6 @@ function AppNavigator() {
   useEffect(() => {
     const sub = AppState.addEventListener('change', (status: AppStateStatus) => {
       focusManager.setFocused(status === 'active');
-
-      // Push reattempt: a chef who denied the permission prompt and later
-      // granted it in Settings gets registered on the next foreground,
-      // without a second prompt (getRawFCMToken only prompts when the
-      // status isn't already decided) and without re-registering once
-      // already registered this session.
-      if (
-        status === 'active' &&
-        !tokenRegisteredRef.current &&
-        useAuthStore.getState().isAuthenticated
-      ) {
-        void getRawFCMToken().then((token) => {
-          if (!token) return;
-          void registerDeviceTokenSafe(api, token).then((ok) => {
-            tokenRegisteredRef.current = ok;
-          });
-        });
-      }
     });
     return () => sub.remove();
   }, []);
@@ -243,7 +173,8 @@ function AppNavigator() {
         identifier: 'ACCEPT_ORDER',
         buttonTitle: 'Accept',
         options: {
-          opensAppToForeground: false,
+          opensAppToForeground: true,
+          isAuthenticationRequired: true,
         },
       },
       {
@@ -251,7 +182,8 @@ function AppNavigator() {
         buttonTitle: 'Reject',
         options: {
           isDestructive: true,
-          opensAppToForeground: false,
+          opensAppToForeground: true,
+          isAuthenticationRequired: true,
         },
       },
     ]).catch((err: unknown) => {
@@ -279,148 +211,6 @@ function AppNavigator() {
     // to false, so we just want the next render to route to /login.
     retry: false,
   });
-
-  // Register Android channels and FCM token after auth is confirmed.
-  useEffect(() => {
-    if (!isAuthenticated || isLoading) return;
-
-    async function setupPushNotifications(): Promise<void> {
-      // Request push notification permissions.
-      const { status } = await Notifications.requestPermissionsAsync();
-      if (status !== 'granted') return;
-
-      // Android channels MUST be created before first notification arrives.
-      if (Platform.OS === 'android') {
-        await Notifications.setNotificationChannelAsync('new-orders', {
-          name: 'New Orders',
-          importance: Notifications.AndroidImportance.MAX,
-          // No sound key → default notification sound. Passing the string
-          // 'default' makes expo-notifications look for a bundled custom sound
-          // file named 'default' and log a dev warning when it's absent.
-          vibrationPattern: [0, 250, 250, 250],
-        });
-        await Notifications.setNotificationChannelAsync('order-updates', {
-          name: 'Order Updates',
-          importance: Notifications.AndroidImportance.HIGH,
-          // No sound key → default notification sound (see new-orders above).
-        });
-      }
-
-      // Register FCM token with the API.
-      const token = await getRawFCMToken();
-      if (token) {
-        tokenRegisteredRef.current = await registerDeviceTokenSafe(api, token);
-      }
-
-      // Handle FCM token rotation.
-      const tokenSub = Notifications.addPushTokenListener((event) => {
-        void registerDeviceTokenSafe(api, event.data).then((ok) => {
-          tokenRegisteredRef.current = ok;
-        });
-      });
-
-      // Increment badge on foreground notification receipt, and — for an order /
-      // meal-plan / group-order push — live-refresh the dashboard instead of
-      // waiting for the 10s poll. This turns the existing chef_new_order push
-      // pipeline into a real-time order feed across every order type (#435).
-      const notifSub = Notifications.addNotificationReceivedListener(
-        async (notification) => {
-          const active = useKitchen.getState().selected;
-          if (active && !active.primary) return;
-          const current = await Notifications.getBadgeCountAsync();
-          await Notifications.setBadgeCountAsync(current + 1);
-          const type = String(
-            (notification.request.content.data as Record<string, unknown> | undefined)
-              ?.type ?? '',
-          );
-          if (/order|meal_plan|group/i.test(type)) {
-            queryClient.invalidateQueries({ queryKey: ['chef', 'orders'] });
-            queryClient.invalidateQueries({ queryKey: ['chef', 'dashboard'] });
-            queryClient.invalidateQueries({ queryKey: ['chef', 'meal-plans'] });
-          }
-        },
-      );
-
-      // Handle notification tap and lock-screen actions.
-      // CRITICAL: Accept/Reject MUST use SecureStore + fetch — NOT the React-context-bound
-      // axios instance. The listener fires when the app is backgrounded or killed;
-      // React context is unavailable and axios auth headers are not set.
-      const responseSub = Notifications.addNotificationResponseReceivedListener(
-        async (response) => {
-          const data = response.notification.request.content.data as Record<
-            string,
-            string
-          >;
-          const actionId = response.actionIdentifier;
-          if (useKitchen.getState().selected && !useKitchen.getState().selected?.primary) return;
-
-          if (
-            (actionId === 'ACCEPT_ORDER' || actionId === 'REJECT_ORDER') &&
-            data?.orderId
-          ) {
-            // Lock-screen action — fetch token from SecureStore (no React context).
-            const authToken = await SecureStore.getItemAsync('access_token');
-            if (!authToken) return;
-            const orderStatus =
-              actionId === 'ACCEPT_ORDER' ? 'accepted' : 'rejected';
-            await fetch(
-              `${API_BASE_URL}/chef/orders/${data.orderId}/status`,
-              {
-                method: 'PUT',
-                headers: {
-                  'X-Auth-Token': authToken,
-                  'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({ status: orderStatus }),
-              }
-            );
-            return; // do not navigate
-          }
-
-          // Default tap: route to wherever the notification points. Order
-          // pushes open the order; FSSAI/statement/availability pushes carry
-          // a `deeplink` (homechef-vendor:///<path>); everything else falls
-          // back to a type→route map, then the dashboard.
-          const path = resolvePushRoute(data);
-          if (path) {
-            router.push(path as never);
-          }
-        }
-      );
-
-      // Cold-start: if the app was launched by tapping a push (killed state),
-      // the live listener above may have missed it — replay the last response.
-      const last = await Notifications.getLastNotificationResponseAsync();
-      if (last) {
-        const data = last.notification.request.content.data as Record<
-          string,
-          string
-        >;
-        const path = resolvePushRoute(data);
-        if (path) {
-          router.push(path as never);
-        }
-      }
-
-      pushCleanupRef.current = () => {
-        tokenSub.remove();
-        notifSub.remove();
-        responseSub.remove();
-      };
-    }
-
-    setupPushNotifications().catch((err: unknown) => {
-      console.warn('[push] Setup failed', err);
-    });
-
-    return () => {
-      if (pushCleanupRef.current) {
-        pushCleanupRef.current();
-        pushCleanupRef.current = null;
-      }
-      tokenRegisteredRef.current = false;
-    };
-  }, [isAuthenticated, isLoading]);
 
   // Watch for status transitioning into 'verified'. When admin approves
   // a chef while their app is open, the next status refetch flips the
@@ -612,6 +402,28 @@ function AppNavigator() {
     (!fontsLoaded ||
       authKey === 'resolving' ||
       routedFor.current !== authKey);
+
+  const pushReady = isAuthenticated && !isLoading && !isRouting && !upgradeRequired;
+  useEffect(() => {
+    if (!pushReady) return;
+    const refresh = () => {
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      void queryClient.invalidateQueries({ queryKey: ['chef'] });
+      void queryClient.invalidateQueries({ queryKey: ['kitchen-activity'] });
+    };
+    return startMobilePush(api, 'vendor', refresh, (data, action) => {
+      const route = notificationRoute('vendor', data) ?? '/notifications';
+      if ((action === 'ACCEPT_ORDER' || action === 'REJECT_ORDER') && route.startsWith('/orders/')) {
+        // Use the current authenticated kitchen and the same endpoint as the order screen.
+        const status = action === 'ACCEPT_ORDER' ? 'accepted' : 'rejected';
+        void api.put(`/chef${route}/status`, { status })
+          .then(refresh)
+          .catch(() => router.push(route as never));
+        return;
+      }
+      router.push(route as never);
+    });
+  }, [pushReady, userId]);
 
   // Surface what we're waiting on so the splash reads as "in progress",
   // not "stuck". After a Google sign-in the auth → session → onboarding

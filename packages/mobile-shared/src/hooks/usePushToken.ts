@@ -1,5 +1,5 @@
 // Raw FCM device token registration
-// CRITICAL (D-09): Use getDevicePushTokenAsync() NOT getExpoPushTokenAsync()
+// Expo returns an APNs token on iOS. Only Firebase registration tokens go to the API.
 // Reason: apps/api/services/push.go calls FCM HTTP v1 API directly with raw device tokens.
 // Expo Push Tokens (ExponentPushToken[...]) are incompatible and cause silent FCM 404 errors.
 
@@ -28,10 +28,16 @@ export async function getRawFCMToken(): Promise<string | null> {
     return null;
   }
 
+  // Android 13 requires a channel before the permission prompt, even on sign-in.
+  if (Platform.OS === 'android') {
+    await Notifications.setNotificationChannelAsync('order-updates', {
+      name: 'Order updates', importance: Notifications.AndroidImportance.HIGH,
+    });
+  }
   const { status: existingStatus } = await Notifications.getPermissionsAsync();
   let finalStatus = existingStatus;
 
-  if (existingStatus !== 'granted') {
+  if (existingStatus === 'undetermined') {
     const { status } = await Notifications.requestPermissionsAsync();
     finalStatus = status;
   }
@@ -41,9 +47,16 @@ export async function getRawFCMToken(): Promise<string | null> {
     return null;
   }
 
-  // D-09: raw FCM token via getDevicePushTokenAsync(), NOT getExpoPushTokenAsync()
+  // The native token is an FCM registration only on Android.
   const tokenData = await Notifications.getDevicePushTokenAsync();
-  const token = tokenData.data;
+  let token = tokenData.data;
+  if (typeof token !== 'string' || !token) return null;
+  if (Platform.OS === 'ios') {
+    const { getMessaging, setAPNSToken, getToken } = await import('@react-native-firebase/messaging');
+    const messaging = getMessaging();
+    await setAPNSToken(messaging, token);
+    token = await getToken(messaging);
+  }
 
   // Guard: detect if Expo Push Token was accidentally returned
   if (typeof token === 'string' && token.startsWith('ExponentPushToken')) {
@@ -89,6 +102,7 @@ export async function registerDeviceToken(
   // is a best-effort call. The client's response interceptor honours this flag.
   const config: AxiosRequestConfig & { skipAuthFailure: boolean } = {
     skipAuthFailure: true,
+    timeout: 5000,
   };
   await client.put(deviceTokenPath(client), { token }, config);
 }
@@ -109,10 +123,9 @@ export async function registerDeviceTokenSafe(
 ): Promise<boolean> {
   try {
     await registerDeviceToken(client, token);
-    console.log('[push] Device token registered:', token.slice(0, 12) + '...');
     return true;
-  } catch (err: unknown) {
-    console.warn('[push] Device token registration failed', err);
+  } catch {
+    console.warn('[push] Device token registration failed');
     return false;
   }
 }

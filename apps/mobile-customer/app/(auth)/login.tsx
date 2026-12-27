@@ -2,9 +2,8 @@ import { router } from 'expo-router';
 import { LoginScreen } from '@homechef/mobile-shared/screens';
 import { customerColors } from '@homechef/mobile-shared/theme';
 import { useAuth, autoLogin, signInWithCognito } from '@homechef/mobile-shared/auth';
-import { getRawFCMToken, registerDeviceToken, authenticateWithBiometrics } from '@homechef/mobile-shared/hooks';
+import { authenticateWithBiometrics } from '@homechef/mobile-shared/hooks';
 import { useAuthStore } from '../../store/auth-store';
-import { api } from '../../lib/api';
 import type { AuthResponse } from '@homechef/mobile-shared/types';
 
 const BFF_URL = process.env.EXPO_PUBLIC_BFF_URL ?? '';
@@ -56,10 +55,6 @@ export default function LoginPage() {
     const body = await autoLogin(BFF_URL, idToken, AUTH_POOL);
     await setAuthResponse(bffToAuthResponse(body));
     await completeSignIn();
-    try {
-      const fcmToken = await getRawFCMToken();
-      if (fcmToken) await registerDeviceToken(api, fcmToken);
-    } catch { /* non-fatal */ }
   };
 
   const handleBiometricLogin = async () => {

@@ -31,6 +31,8 @@ import {
   useMarkAllNotificationsRead,
   useNotificationSocket,
   parseNotificationData,
+  notificationRoute,
+  usePushSettings,
   type AppNotification,
 } from '@homechef/mobile-shared/hooks';
 import { theme } from '@homechef/mobile-shared/theme';
@@ -65,12 +67,7 @@ function iconFor(n: AppNotification): LucideIcon {
 
 /** Vendor deep-links: an order or a meal-plan request. */
 function destinationFor(n: AppNotification): string | null {
-  const d = parseNotificationData(n);
-  const orderId = d.order_id ?? d.orderId;
-  if (orderId) return `/orders/${orderId}`;
-  const planId = d.meal_plan_id ?? d.mealPlanId ?? d.planId;
-  if (planId) return `/meal-plans/${planId}`;
-  return null;
+  return notificationRoute('vendor', { ...parseNotificationData(n), type: n.type });
 }
 
 export default function NotificationsScreen() {
@@ -86,6 +83,7 @@ export default function NotificationsScreen() {
     getToken: () => useAuthStore.getState().accessToken,
   });
 
+  const openPushSettings = usePushSettings();
   const hasUnread = notifications.some((n) => !n.isRead);
 
   const onPressRow = useCallback(
@@ -164,6 +162,11 @@ export default function NotificationsScreen() {
         )}
       </View>
 
+      {openPushSettings && (
+        <Pressable accessibilityRole="button" style={{ padding: 16 }} onPress={openPushSettings}>
+          <Text style={styles.markAllText}>Turn on notifications in device settings</Text>
+        </Pressable>
+      )}
       {isLoading ? (
         <View style={styles.center}>
           <ActivityIndicator color={theme.colors.ink.DEFAULT} />

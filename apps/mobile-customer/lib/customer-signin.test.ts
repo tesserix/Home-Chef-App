@@ -30,17 +30,10 @@ jest.mock('../store/auth-store', () => ({
 }));
 jest.mock('./api', () => ({ api: {} }));
 
-it.each([Login, Register])('%p never replaces a route after late push registration', async screen => {
+it.each([Login, Register])('%p leaves push setup and routing to the signed-in layout', async screen => {
   jest.clearAllMocks();
-  let finish!: () => void;
-  const pending = new Promise<void>(resolve => { finish = resolve; });
-  mockRegisterPush.mockReturnValueOnce(pending);
-  const signIn = screen().props.onHostedSignIn('Google');
-  await new Promise<void>(resolve => setImmediate(resolve));
+  await screen().props.onHostedSignIn('Google');
   expect(mockSetSession).toHaveBeenCalledTimes(1);
-  expect(mockRegisterPush).toHaveBeenCalledTimes(1);
-  // The root may already have opened the details form or a later wizard step.
-  finish();
-  await signIn;
+  expect(mockRegisterPush).not.toHaveBeenCalled();
   expect(mockReplace).not.toHaveBeenCalled();
 });

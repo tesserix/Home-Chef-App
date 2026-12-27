@@ -2,6 +2,7 @@
 // This is the single source of truth for auth state across all three apps
 // Pattern: matches Zustand v5 API (no deprecated createStore pattern)
 
+import { endPushSession } from './push-session';
 import { create } from 'zustand';
 import { clearDeviceToken } from '../mfa/device-token';
 import {
@@ -104,6 +105,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
 
   logout: async () => {
+    await endPushSession();
     await clearTokens();
     // Drop the two-factor device token for the same reason: it is credential
     // material scoped to the user who just left. The server would refuse it for
