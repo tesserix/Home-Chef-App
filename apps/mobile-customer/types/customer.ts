@@ -93,6 +93,7 @@ export interface Chef {
 }
 
 export interface MenuItem {
+  customerPrice?: number;
   serviceDate?: string;
   unavailableReason?: string;
   availableDays?: number[];

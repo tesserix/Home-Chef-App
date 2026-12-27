@@ -67,7 +67,7 @@ func MealPlanFeeTotals(subtotal float64, numDays int) (models.OrderPricing, mode
 	//
 	// IntraState is only a presentation choice (CGST+SGST vs IGST) and never
 	// changes the amount; each spawned day order resolves it from its own address.
-	return models.ComputeOrderPricing(models.PricingInput{
+	return models.PriceMenuOrder(models.PricingInput{
 		Subtotal:    subtotal,
 		DeliveryFee: policy.BaseDeliveryFee * float64(numDays),
 		PlatformFee: subtotal * policy.PlatformFeePercent / 100.0,

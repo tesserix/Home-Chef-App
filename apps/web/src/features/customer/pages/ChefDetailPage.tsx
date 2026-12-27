@@ -863,7 +863,12 @@ function MenuItemCard({
                 </span>
               ) : (
                 <span className="text-lg font-semibold text-ink">
-                  {fp(item.price)}
+                  {fp(item.customerPrice ?? item.price)}
+                  {item.customerPrice != null && item.customerPrice > item.price && (
+                    <span className="block text-sm font-normal text-ink-muted">
+                      Includes tax and applicable fees · Base {fp(item.price)}
+                    </span>
+                  )}
                 </span>
               )}
               {!isBake && item.comparePrice && (

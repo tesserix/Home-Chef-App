@@ -667,7 +667,7 @@ export default function CheckoutScreen() {
   // Declared before the quote because the credit ceiling is computed on the
   // DISCOUNTED food value, so the server needs it.
   const discount = appliedPromo ? Math.min(appliedPromo.discount, subtotal) : 0;
-  const { data: quoteFresh } = useDeliveryQuote(cartStore.chefId ?? undefined, {
+  const { data: quoteFresh, isPlaceholderData, isError: quoteError, refetch: retryQuote } = useDeliveryQuote(cartStore.chefId ?? undefined, {
     latitude: selectedAddr?.latitude,
     longitude: selectedAddr?.longitude,
     city: selectedAddr?.city,
@@ -679,9 +679,10 @@ export default function CheckoutScreen() {
     tip,
     credit,
   });
-  const quote = useStaleValue(quoteFresh);
-  const currency = quote?.currency?.toUpperCase() || "INR";
-  const money = (amount: number) => formatMoney(amount, currency);
+  const quote = quoteFresh;
+  const quoteReady = !!quote && !isPlaceholderData && !quoteError;
+  const currency = quote?.currency?.toUpperCase() || chefData?.data?.currency?.toUpperCase() || "";
+  const money = (amount: number) => currency ? formatMoney(amount, currency) : "…";
   // Out-of-range guard (#709): the kitchen's delivery has a hard radius (the chef's
   // own range, else the platform's 10 km default). When the selected address is
   // beyond it, delivery isn't possible — block placing and tell the customer why,
@@ -714,13 +715,14 @@ export default function CheckoutScreen() {
   // The Place Order button is live only when the order is placeable AND not an
   // out-of-range delivery (which the server would reject anyway).
   const placeEnabled =
-    canPlaceOrder && !deliveryOutOfRange && !deliveryNeedsLocation;
+    quoteReady && canPlaceOrder && !deliveryOutOfRange && !deliveryNeedsLocation;
   // The RN `disabled` prop only hard-blocks the conditions that have no
   // "fix by scrolling" path (loading, empty cart, out-of-range/needs-location —
   // both already surfaced by an always-visible banner). Missing address / unchecked
   // terms stay tappable so handlePlaceOrder's own guards can scroll-to-fix (R14);
   // they never let an order through — same gating as before, just reachable by tap.
   const hardBlocked =
+    (!quoteReady && !quoteError) ||
     isLoading ||
     cartStore.items.length === 0 ||
     !cartStore.chefId ||
@@ -1794,7 +1796,7 @@ export default function CheckoutScreen() {
                   textAlign: "right",
                 }}
               >
-                {money(payable)}
+                {quoteReady ? money(payable) : "…"}
               </Text>
             </View>
           </View>
@@ -2230,10 +2232,10 @@ export default function CheckoutScreen() {
       >
         {/* iOS Pressable inner-View pattern */}
         <Pressable
-          onPress={handlePlaceOrder}
+          onPress={quoteError ? () => { void retryQuote(); } : handlePlaceOrder}
           disabled={hardBlocked}
           accessibilityRole="button"
-          accessibilityLabel="Place Order"
+          accessibilityLabel={quoteError ? "Retry pricing" : "Place Order"}
           // Announced state must match actual tappability — VoiceOver suppresses
           // activation on elements announced as disabled, which would silently
           // block the R14 scroll-to-first-invalid path (missing address / unchecked
@@ -2263,7 +2265,7 @@ export default function CheckoutScreen() {
                 >
                   {isLoading
                     ? "Processing..."
-                    : `Place Order · ${money(payable)}`}
+                    : quoteError ? "Retry pricing" : !quoteReady ? "Checking price…" : `Place Order · ${money(payable)}`}
                 </Text>
               )}
             </View>

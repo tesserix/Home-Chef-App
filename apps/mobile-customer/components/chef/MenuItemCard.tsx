@@ -231,7 +231,10 @@ export function MenuItemCard({
         ) : null}
 
         {/* Price — tabular figures per spec */}
-        <Text style={styles.price}>{formatMoney(item.price, currency)}</Text>
+        <Text style={styles.price}>{formatMoney(item.customerPrice ?? item.price, currency)}</Text>
+        {item.customerPrice != null && item.customerPrice > item.price && (
+          <Text style={styles.ratingText}>Includes tax and applicable fees · Base {formatMoney(item.price, currency)}</Text>
+        )}
 
         {/* Capacity (#48): low-stock hint for a capped dish that isn't sold out. */}
         {item.remainingToday != null &&

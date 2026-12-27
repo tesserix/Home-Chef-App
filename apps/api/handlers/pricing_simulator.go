@@ -153,7 +153,7 @@ func (h *PricingSimulatorHandler) SimulatePricing(c *gin.Context) {
 			byPlatform = true
 		}
 		rates := rule.ComponentRates(byPlatform)
-		pricing := models.ComputeOrderPricing(models.PricingInput{
+		pricing := models.PriceMenuOrder(models.PricingInput{
 			Subtotal:    req.Subtotal,
 			DeliveryFee: m.delivery,
 			PlatformFee: req.Subtotal * feePct / 100,

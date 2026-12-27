@@ -625,7 +625,7 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 	// restate a tax invoice already issued (services/gst.go).
 	deliveryByPlatform := services.DeliveryByPlatform(fulfillment, !direct && services.ThirdPartyDeliveryEnabled())
 	rates := taxRule.ComponentRates(deliveryByPlatform)
-	pricing := models.ComputeOrderPricing(models.PricingInput{
+	pricing := models.PriceMenuOrder(models.PricingInput{
 		Subtotal:    subtotal,
 		DeliveryFee: deliveryFee,
 		PlatformFee: platformFee,
@@ -732,7 +732,7 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 		Tax:               tax,
 		TaxRate:           taxRule.Rate,
 		TaxName:           taxRule.TaxName,
-		TaxInclusive:      taxRule.Inclusive,
+		TaxInclusive:      false,
 		// Freeze the rule per supply, so a rate the admin edits tomorrow cannot
 		// restate this invoice or misprice its refund.
 		TaxFood:               pricing.TaxFood,

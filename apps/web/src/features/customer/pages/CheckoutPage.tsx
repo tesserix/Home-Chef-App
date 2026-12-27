@@ -286,7 +286,7 @@ function CheckoutPageContent({ currency, testMode }: { currency?: string; testMo
   // fee (the chef's flat column) and service fee (a hardcoded 5%), so the total
   // it showed was not the total it charged — and it had no access to the credit
   // block at all, which is why wallet and points were unspendable here.
-  const { data: quote } = useDeliveryQuote(cart.chefId ?? undefined, {
+  const { data: quote, isPlaceholderData, isError: quoteError, refetch: retryQuote } = useDeliveryQuote(cart.chefId ?? undefined, {
     latitude: selectedAddressObj?.latitude,
     longitude: selectedAddressObj?.longitude,
     city: selectedAddressObj?.city,
@@ -335,7 +335,7 @@ function CheckoutPageContent({ currency, testMode }: { currency?: string; testMo
   }, [offersDelivery, offersPickup, fulfillment]);
 
   // Pickup is always free — the customer carries it. Delivery is the quoted fee.
-  const deliveryFee = isPickup ? 0 : (quote?.deliveryFee ?? 0);
+  const deliveryFee = isPickup ? 0 : (quote?.effectiveDeliveryFee ?? quote?.deliveryFee ?? 0);
   const selfDeliveryBreakdown = quote?.selfDeliveryBreakdown;
   // Why delivery costs more today, in words. null when conditions are normal.
   const surgeReason = surgeReasonText(quote?.surge);
@@ -348,6 +348,7 @@ function CheckoutPageContent({ currency, testMode }: { currency?: string; testMo
   // the one the receipt then printed.
   const platformFee = quote?.platformFee ?? 0;
   const taxLines = quote?.taxLines ?? [];
+  const quoteReady = !!quote && !isPlaceholderData && !quoteError;
   const total = quote?.total ?? 0;
 
   // Wallet + loyalty credit. Every figure comes from the server quote; the page
@@ -1715,7 +1716,7 @@ function CheckoutPageContent({ currency, testMode }: { currency?: string; testMo
               <div className="mt-4 flex justify-between border-t pt-4 text-lg font-semibold">
                 <span>{creditApplied > 0 ? "To pay" : "Total"}</span>
                 <span className="tabular-nums">
-                  {fp(payable, { currency: orderCurrency })}
+                  {quoteReady ? fp(payable, { currency: orderCurrency }) : "…"}
                 </span>
               </div>
 
@@ -1752,8 +1753,9 @@ function CheckoutPageContent({ currency, testMode }: { currency?: string; testMo
                 size="lg"
                 fullWidth
                 isLoading={isProcessing}
-                onClick={handlePlaceOrder}
-                disabled={
+                onClick={quoteError ? () => { void retryQuote(); } : handlePlaceOrder}
+                disabled={!quoteError && (
+                  !quoteReady ||
                   missingWindow ||
                   isProcessing ||
                   // Pickup needs no address — requiring one would make the CTA
@@ -1766,7 +1768,7 @@ function CheckoutPageContent({ currency, testMode }: { currency?: string; testMo
                   // A bake ordered sooner than its lead time is rejected by the
                   // server — block it here, where the fix is one tap away (#1065).
                   bakeryTimeTooSoon
-                }
+                )}
                 rightIcon={
                   !isProcessing ? (
                     <ChevronRight aria-hidden="true" className="h-5 w-5" />
@@ -1776,7 +1778,7 @@ function CheckoutPageContent({ currency, testMode }: { currency?: string; testMo
               >
                 {isProcessing
                   ? "Placing Order..."
-                  : `Place Order - ${fp(payable, { currency: orderCurrency })}`}
+                  : quoteError ? "Retry pricing" : !quoteReady ? "Checking price…" : `Place Order - ${fp(payable, { currency: orderCurrency })}`}
               </Button>
             </div>
           </div>
