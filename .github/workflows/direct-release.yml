@@ -21,8 +21,8 @@ jobs:
       - run: |
           bash -n infra/aws/production/direct-release/release.sh
           bash infra/aws/production/direct-release/check.sh
-          git fetch --no-tags --depth=1 origin c9d9393668f7b55737a99dee849c9fbea9141393
-          git diff --exit-code c9d9393668f7b55737a99dee849c9fbea9141393 HEAD -- apps/api apps/vendor-portal packages pnpm-lock.yaml infra/aws/Dockerfile.api
+          git fetch --no-tags --depth=1 origin 20391a7829093f05e92287f286f645f6e389818e
+          git diff --exit-code 20391a7829093f05e92287f286f645f6e389818e HEAD -- apps/api apps/vendor-portal packages pnpm-lock.yaml infra/aws/Dockerfile.api
   site:
     if: inputs.phase != 'publish'
     runs-on: ubuntu-latest
