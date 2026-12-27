@@ -17,7 +17,7 @@ jest.mock('./api', () => ({api:{post:jest.fn(async()=>({data:{}}))}}));
 jest.mock('@tanstack/react-query', () => ({
   useQueryClient:()=>({}),
   useQuery:()=>({
-    data:{kitchens:[{id:'a',name:'Olive',primary:true,role:'owner'}],members:[],invites:[]},
+    data:{kitchens:[{id:'a',name:'Olive',primary:true,role:'owner'}],members:[{id:'me',role:'owner',self:true,email:'owner@example.org'}],invites:[]},
     refetch:async()=>({}),
   }),
 }));
@@ -29,8 +29,12 @@ it('invites a limited chef by default for the displayed kitchen', async () => {
   try {
     const buttons=()=>screen.root.findAllByType('Pressable' as never);
     await act(async()=>{buttons()[0]!.props.onPress();});
+    expect(JSON.stringify(screen.toJSON())).not.toContain('owner@example.org (you) · Co-owner');
+    expect(screen.root.findByProps({accessibilityLabel:'owner@example.org, you, Owner'})).toBeTruthy();
+    expect(screen.root.findByProps({accessibilityLabel:'Send invitation'}).props.disabled).toBe(true);
+    expect(screen.root.findAllByProps({accessibilityLabel:'Invitation code'})).toHaveLength(0);
     await act(async()=>screen.root.findByProps({accessibilityLabel:'Email address'}).props.onChangeText('team@example.org'));
-    const send=buttons().find(node=>node.findByType('Text' as never).props.children==='Send invitation');
+    const send=screen.root.findByProps({accessibilityLabel:'Send invitation'});
     await act(async()=>{send!.props.onPress();});
     expect(api.post).toHaveBeenCalledWith('/chef/team',{action:'invite',role:'chef',email:'team@example.org',kitchenId:'a'});
     expect(JSON.stringify(screen.toJSON())).toContain('Invitation sent');

@@ -2,7 +2,7 @@ import { SavedCartSync } from '../hooks/useSavedCarts';
 import '../global.css';
 
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, type AppStateStatus, Platform, View, Text, Pressable, StyleSheet } from 'react-native';
+import { ActivityIndicator, AppState, type AppStateStatus, View, Text, Pressable, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { Stack, router, useSegments } from 'expo-router';
@@ -20,7 +20,7 @@ import { analytics } from '../lib/analytics';
 import { useAnalytics } from '@homechef/mobile-shared/analytics';
 import { useAuthStore } from '../store/auth-store';
 import { useBiometricLock } from '@homechef/mobile-shared/hooks';
-import { getRawFCMToken, registerDeviceTokenSafe } from '@homechef/mobile-shared/hooks';
+import { startMobilePush, notificationRoute } from '@homechef/mobile-shared/hooks';
 import { api } from '../lib/api';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
@@ -79,12 +79,6 @@ export default function RootLayout() {
   const [attempt, retry] = useState(0);
   const pendingRedirect = useRef<string | null>(null);
 
-  // Cleanup ref for push subscription teardown.
-  const pushCleanupRef = useRef<(() => void) | null>(null);
-  // Whether a token is already registered for this session — guards the
-  // AppState reattempt below so it doesn't re-register on every foreground.
-  const tokenRegisteredRef = useRef(false);
-
   useEffect(() => {
     // Fresh-install guard MUST run (and finish) before hydrateFromStorage reads
     // the Keychain: a reinstall leaves stale access/session tokens behind that
@@ -106,24 +100,6 @@ export default function RootLayout() {
   useEffect(() => {
     const sub = AppState.addEventListener('change', (status: AppStateStatus) => {
       focusManager.setFocused(status === 'active');
-
-      // Push reattempt: a user who denied the permission prompt and later
-      // granted it in Settings gets registered on the next foreground,
-      // without a second prompt (getRawFCMToken only prompts when the
-      // status isn't already decided) and without re-registering once
-      // already registered this session.
-      if (
-        status === 'active' &&
-        !tokenRegisteredRef.current &&
-        useAuthStore.getState().isAuthenticated
-      ) {
-        void getRawFCMToken().then((token) => {
-          if (!token) return;
-          void registerDeviceTokenSafe(api, token).then((ok) => {
-            tokenRegisteredRef.current = ok;
-          });
-        });
-      }
     });
     return () => sub.remove();
   }, []);
@@ -151,102 +127,6 @@ export default function RootLayout() {
   useEffect(() => {
     if (!isLocked) setUnlockFailed(false);
   }, [isLocked]);
-
-  // Register Android channels and FCM token after auth is confirmed.
-  useEffect(() => {
-    if (!isAuthenticated || isLoading) return;
-
-    async function setupPushNotifications(): Promise<void> {
-      // Request push notification permissions.
-      const { status } = await Notifications.requestPermissionsAsync();
-      if (status !== 'granted') return;
-
-      // Android channels MUST be created before first notification arrives.
-      if (Platform.OS === 'android') {
-        await Notifications.setNotificationChannelAsync('order-updates', {
-          name: 'Order Updates',
-          importance: Notifications.AndroidImportance.HIGH,
-          // No sound key → default notification sound. Passing the string
-          // 'default' makes expo-notifications look for a bundled custom sound
-          // file named 'default' and log a dev warning when it's absent.
-          vibrationPattern: [0, 250, 250, 250],
-        });
-        await Notifications.setNotificationChannelAsync('promotions', {
-          name: 'Promotions',
-          importance: Notifications.AndroidImportance.DEFAULT,
-        });
-      }
-
-      // Register FCM token with the API.
-      const token = await getRawFCMToken();
-      if (token) {
-        tokenRegisteredRef.current = await registerDeviceTokenSafe(api, token);
-      }
-
-      // Handle FCM token rotation.
-      const tokenSub = Notifications.addPushTokenListener((event) => {
-        void registerDeviceTokenSafe(api, event.data).then((ok) => {
-          tokenRegisteredRef.current = ok;
-        });
-      });
-
-      // Increment badge on foreground notification receipt.
-      const notifSub = Notifications.addNotificationReceivedListener(async () => {
-        const current = await Notifications.getBadgeCountAsync();
-        await Notifications.setBadgeCountAsync(current + 1);
-      });
-
-      // Deep link routing on notification tap.
-      const responseSub = Notifications.addNotificationResponseReceivedListener(
-        (response) => {
-          const data = response.notification.request.content.data as Record<
-            string,
-            string
-          >;
-          // Accept both key casings: the backend sends snake_case `order_id` on
-          // newer notifications (order_voided, #694) and camelCase `orderId` on
-          // others. Reading either keeps a tap from silently falling through.
-          const orderId = data?.order_id ?? data?.orderId;
-          const type = data?.type ?? '';
-          // Any order-scoped notification opens the order. Previously only the
-          // (never-actually-sent) `order_update` type routed, so real order pushes
-          // — status changes, and the void apology — landed nowhere. Match on the
-          // presence of an order id + an order-ish type instead.
-          // Order-scoped types (including the payment result, which carries the
-          // same orderId) open the order. `payment_*` does not start with
-          // "order", so without it here a payment push tapped nowhere.
-          if (orderId && (type === '' || type.startsWith('order') || type.startsWith('payment'))) {
-            router.push(`/order/${orderId}`);
-          } else if (type === 'loyalty_earned' || type === 'loyalty_redeemed') {
-            router.push('/loyalty');
-          } else if (type === 'referral_rewarded') {
-            router.push('/referral');
-          } else if (data?.chefId && type === 'weekly_menu_published') {
-            // A favorited chef dropped a new weekly menu (#239) → open the chef.
-            router.push(`/chef/${data.chefId}`);
-          }
-        }
-      );
-
-      pushCleanupRef.current = () => {
-        tokenSub.remove();
-        notifSub.remove();
-        responseSub.remove();
-      };
-    }
-
-    setupPushNotifications().catch((err: unknown) => {
-      console.warn('[push] Setup failed', err);
-    });
-
-    return () => {
-      if (pushCleanupRef.current) {
-        pushCleanupRef.current();
-        pushCleanupRef.current = null;
-      }
-      tokenRegisteredRef.current = false;
-    };
-  }, [isAuthenticated, isLoading]);
 
   // Reconcile onboarding state with the server whenever the user is authenticated
   // but the device flag says not-onboarded. A returning user (who onboarded on a
@@ -303,6 +183,21 @@ export default function RootLayout() {
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync().catch(() => {});
   }, [ready]);
+  const pushReady = ready && isAuthenticated && !isLocked && !checking && !redirect;
+  useEffect(() => {
+    if (!pushReady) return;
+    return startMobilePush(api, 'customer', data => {
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      if (data.order_id || data.orderId) {
+        for (const key of ['orders', 'order', 'order-status', 'order-messages']) {
+          void queryClient.invalidateQueries({ queryKey: [key] });
+        }
+      }
+      const route = notificationRoute('customer', data);
+      if (route) void queryClient.invalidateQueries({ queryKey: [route.split('/')[1]] });
+    }, data => router.push((notificationRoute('customer', data) ?? '/notifications') as never));
+  }, [pushReady, userId]);
+
   if (!ready) return null;
 
   return (

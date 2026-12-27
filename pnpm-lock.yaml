@@ -611,6 +611,9 @@ importers:
       '@react-native-community/netinfo':
         specifier: 12.0.1
         version: 12.0.1(react-native@0.88.2(@babel/core@7.29.17(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
+      '@react-native-firebase/messaging':
+        specifier: 24.1.1
+        version: 24.1.1(@react-native-firebase/app@24.1.1(959ddaa59b1e306fab9b73ea3fcb97b8))(expo@58.1.5(e953f2bc1212fa8410f43897d0370d01))
       '@react-native-firebase/app':
         specifier: ^24.0.0
         version: 24.1.1(959ddaa59b1e306fab9b73ea3fcb97b8)
@@ -955,6 +958,9 @@ importers:
       '@react-native-community/netinfo':
         specifier: 12.0.1
         version: 12.0.1(react-native@0.88.2(@babel/core@7.29.17(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
+      '@react-native-firebase/messaging':
+        specifier: 24.1.1
+        version: 24.1.1(@react-native-firebase/app@24.1.1(959ddaa59b1e306fab9b73ea3fcb97b8))(expo@58.1.5(e953f2bc1212fa8410f43897d0370d01))
       '@react-native-firebase/app':
         specifier: ^24.0.0
         version: 24.1.1(959ddaa59b1e306fab9b73ea3fcb97b8)
@@ -1532,6 +1538,9 @@ importers:
       '@react-native-community/netinfo':
         specifier: 12.0.1
         version: 12.0.1(react-native@0.88.2(@babel/core@7.29.17(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
+      '@react-native-firebase/messaging':
+        specifier: 24.1.1
+        version: 24.1.1(@react-native-firebase/app@24.1.1(959ddaa59b1e306fab9b73ea3fcb97b8))(expo@58.1.5(e953f2bc1212fa8410f43897d0370d01))
       '@react-native-firebase/app':
         specifier: ^24.0.0
         version: 24.1.1(959ddaa59b1e306fab9b73ea3fcb97b8)
@@ -4276,6 +4285,21 @@ packages:
     peerDependenciesMeta:
       expo:
         optional: true
+
+  '@react-native-firebase/messaging@24.1.1':
+    resolution: {integrity: sha512-tMb75+4ehbQshlH+PifbxKbP+pyDgK/dfBIvlFJeDVEAbdaM2nVpMkVyV6s5WJ3WRPUt6v+hyU1P3krQPYhkig==}
+    peerDependencies:
+      '@react-native-firebase/app': 24.1.1
+      expo: '>=47.0.0'
+    peerDependenciesMeta:
+      expo:
+        optional: true
+
+  '@react-native-firebase/messaging@24.1.1(@react-native-firebase/app@24.1.1(959ddaa59b1e306fab9b73ea3fcb97b8))(expo@58.1.5(e953f2bc1212fa8410f43897d0370d01))':
+    dependencies:
+      '@react-native-firebase/app': 24.1.1(959ddaa59b1e306fab9b73ea3fcb97b8)
+    optionalDependencies:
+      expo: 58.1.5(e953f2bc1212fa8410f43897d0370d01)
 
   '@react-native/asset-utils@0.88.2':
     resolution: {integrity: sha512-pgCxATgFs5rR7f61ZluwEIW4WDc3qH9HlFqY9NxBO02SgoO9pfhMG/RmDu3TlVLprsfXGLb5hStbd2VEnnARCg==}

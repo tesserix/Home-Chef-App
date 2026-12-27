@@ -32,6 +32,8 @@ import {
   useMarkAllNotificationsRead,
   useNotificationSocket,
   parseNotificationData,
+  notificationRoute,
+  usePushSettings,
   type AppNotification,
 } from '@homechef/mobile-shared/hooks';
 import { customerColors } from '@homechef/mobile-shared/theme';
@@ -66,22 +68,7 @@ function iconFor(n: AppNotification): LucideIcon {
 
 /** Route a tapped notification to the screen it references. */
 function destinationFor(n: AppNotification): string | null {
-  const d = parseNotificationData(n);
-  const orderId = d.order_id ?? d.orderId;
-  if (orderId) return `/order/${orderId}`;
-  const planId = d.meal_plan_id ?? d.mealPlanId ?? d.planId;
-  if (planId) return `/meal-plans/${planId}`;
-  const chefId = d.chef_id ?? d.chefId;
-  if (chefId) return `/chef/${chefId}`;
-
-  // Not everything worth opening names a row. Loyalty, wallet and referral notices carry
-  // no entity id at all, so id-only routing left them dead on tap — the customer read
-  // "you earned 32 points", pressed it, and nothing happened.
-  const t = (n.type ?? '').toLowerCase();
-  if (t.includes('loyalty')) return '/loyalty';
-  if (t.includes('wallet') || t.includes('refund')) return '/wallet';
-  if (t.includes('referral')) return '/referral';
-  return null;
+  return notificationRoute('customer', { ...parseNotificationData(n), type: n.type });
 }
 
 export default function NotificationsScreen() {
@@ -97,6 +84,7 @@ export default function NotificationsScreen() {
     getToken: () => useAuthStore.getState().accessToken,
   });
 
+  const openPushSettings = usePushSettings();
   const hasUnread = notifications.some((n) => !n.isRead);
 
   const onPressRow = useCallback(
@@ -175,6 +163,11 @@ export default function NotificationsScreen() {
         )}
       </View>
 
+      {openPushSettings && (
+        <Pressable accessibilityRole="button" style={{ padding: 16 }} onPress={openPushSettings}>
+          <Text style={styles.markAllText}>Turn on notifications in device settings</Text>
+        </Pressable>
+      )}
       {isLoading ? (
         <View style={styles.center}>
           <ActivityIndicator color={customerColors.coral.DEFAULT} />

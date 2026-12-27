@@ -84,7 +84,7 @@ jest.mock('@homechef/mobile-shared/ui', () => ({
 }));
 jest.mock('@homechef/mobile-shared/hooks', () => ({
   useBiometricLock: () => ({ isLocked: false }),
-  getRawFCMToken: async () => null,
+  startMobilePush: () => () => {},
 }));
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;

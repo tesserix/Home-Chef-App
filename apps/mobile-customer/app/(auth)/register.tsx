@@ -2,7 +2,6 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { LoginScreen } from '@homechef/mobile-shared/screens';
 import { customerColors } from '@homechef/mobile-shared/theme';
 import { useAuth, autoLogin, signInWithCognito } from '@homechef/mobile-shared/auth';
-import { getRawFCMToken, registerDeviceToken } from '@homechef/mobile-shared/hooks';
 import { useAuthStore } from '../../store/auth-store';
 import { api } from '../../lib/api';
 
@@ -55,10 +54,6 @@ export default function RegisterPage() {
       accessToken: body.session_token,
     });
     await completeSignIn();
-    try {
-      const fcmToken = await getRawFCMToken();
-      if (fcmToken) await registerDeviceToken(api, fcmToken);
-    } catch { /* non-fatal */ }
     await applyReferral();
   };
 

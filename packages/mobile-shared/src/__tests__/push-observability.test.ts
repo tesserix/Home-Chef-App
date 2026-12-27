@@ -17,6 +17,8 @@ const { mockPlatform, mockDevice, mockNotifications } = vi.hoisted(() => ({
   mockDevice: { isDevice: false as boolean },
   mockNotifications: {
     getPermissionsAsync: vi.fn(),
+    setNotificationChannelAsync: vi.fn(),
+    AndroidImportance: { HIGH: 4 },
     requestPermissionsAsync: vi.fn(),
     getDevicePushTokenAsync: vi.fn(),
   },
@@ -25,6 +27,12 @@ const { mockPlatform, mockDevice, mockNotifications } = vi.hoisted(() => ({
 vi.mock('react-native', () => ({ Platform: mockPlatform }));
 vi.mock('expo-device', () => mockDevice);
 vi.mock('expo-notifications', () => mockNotifications);
+
+vi.mock('@react-native-firebase/messaging', () => ({
+  getMessaging: () => ({}),
+  setAPNSToken: vi.fn(),
+  getToken: async () => 'firebase-registration',
+}));
 
 import { getRawFCMToken, registerDeviceTokenSafe } from '../hooks/usePushToken';
 
@@ -46,6 +54,14 @@ describe('getRawFCMToken', () => {
 
   afterEach(() => {
     warnSpy.mockRestore();
+  });
+
+  it('exchanges a physical iPhone APNs token for an FCM registration', async () => {
+    mockPlatform.OS = 'ios';
+    mockDevice.isDevice = true;
+    mockNotifications.getPermissionsAsync.mockResolvedValue({ status: 'granted' });
+    mockNotifications.getDevicePushTokenAsync.mockResolvedValue({ data: 'apple-token' });
+    expect(await getRawFCMToken()).toBe('firebase-registration');
   });
 
   it('skips iOS simulators without calling getPermissionsAsync', async () => {
@@ -98,17 +114,14 @@ describe('registerDeviceTokenSafe', () => {
     warnSpy.mockRestore();
   });
 
-  it('returns true and logs a truncated token on success', async () => {
+  it('returns true without logging token material', async () => {
     const put = vi.fn().mockResolvedValue({});
     const client = clientWith(put);
 
     const result = await registerDeviceTokenSafe(client, 'fcm-token-abcdefghijklmnop');
 
     expect(result).toBe(true);
-    expect(logSpy).toHaveBeenCalledWith(
-      '[push] Device token registered:',
-      expect.stringContaining('fcm-token-ab')
-    );
+    expect(logSpy).not.toHaveBeenCalled();
   });
 
   it('returns false, warns, and does not throw when the PUT rejects', async () => {
@@ -118,9 +131,6 @@ describe('registerDeviceTokenSafe', () => {
     const result = await registerDeviceTokenSafe(client, 'fcm-token-xyz');
 
     expect(result).toBe(false);
-    expect(warnSpy).toHaveBeenCalledWith(
-      '[push] Device token registration failed',
-      expect.any(Error)
-    );
+    expect(warnSpy).toHaveBeenCalledWith('[push] Device token registration failed');
   });
 });
