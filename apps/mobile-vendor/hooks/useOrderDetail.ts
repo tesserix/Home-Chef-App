@@ -93,6 +93,11 @@ export type OrderDetailStatus =
 // 'pickup' → customer collects from the chef; the chef confirms handover.
 export type FulfillmentType = "delivery" | "chef_delivery" | "pickup";
 
+type StripeReceipt =
+  | { status: "confirmed"; gross: number; fee: number; net: number }
+  | { status: "pending"; gross: number }
+  | { status: "unavailable" };
+
 export interface OrderDetail {
   currency: string;
   id: string;
@@ -111,6 +116,7 @@ export interface OrderDetail {
    *  penalty. Served from one persisted row the admin view reads too — never
    *  recomputed here. Absent until the order is delivered. */
   chefPayout?: ChefPayout;
+  stripeReceipt?: StripeReceipt;
   // Authoritative self-delivery CAPABILITY (the chef's "I deliver myself"
   // toggle). The Mark-Ready carrier choice is gated on THIS — not on the
   // distance fields below, which are 0 when the chef set no radius / coords are
@@ -169,6 +175,7 @@ interface RawOrderItemResponse {
 interface RawChefOrderDetailResponse {
   currency?: string;
   chefPayout?: ChefPayout;
+  stripeReceipt?: StripeReceipt;
   id: string;
   orderNumber: string;
   status: OrderDetailStatus;
@@ -243,6 +250,7 @@ function adaptOrderDetail(raw: RawChefOrderDetailResponse): OrderDetail {
       confirmedFulfillmentAt: raw.confirmedFulfillmentAt ?? null,
       fulfillmentTimeStatus: raw.fulfillmentTimeStatus ?? null,
     },
+    stripeReceipt: raw.stripeReceipt,
     chefPayout: raw.chefPayout ?? undefined,
     pricing: {
       subtotal: raw.subtotal ?? 0,
@@ -278,6 +286,10 @@ export function useOrderDetail(orderId: string | null | undefined) {
         .get<RawChefOrderDetailResponse>(`/chef/orders/${orderId}`)
         .then((r) => adaptOrderDetail(r.data));
     },
+    refetchInterval: (query) =>
+      query.state.data?.stripeReceipt?.status === "pending" && query.state.dataUpdateCount < 6
+        ? 10_000
+        : false,
     staleTime: 15_000,
   });
 }

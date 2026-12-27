@@ -1158,6 +1158,7 @@ func chefDashboardOrderRows(db *gorm.DB, orders []models.Order) []gin.H {
 			// What the CHEF is paid for it. `total` stays on the row for older
 			// app builds, which fall back to it when this is absent.
 			"chefPayout": payouts[o.ID],
+			"hasStripeReceipt": services.HasDirectReceipt(&o),
 			"status":     o.Status,
 			"createdAt":  o.CreatedAt,
 			// Drives the dashboard in-flight card's pickup-vs-delivery stepper
@@ -1459,6 +1460,7 @@ func (h *ChefHandler) GetChefOrders(c *gin.Context) {
 		responses[i].RiderDispatchAvailable = riderDispatchAvailable
 		if c.GetString("kitchenRole") != "chef" {
 			responses[i].ChefPayout = payouts[order.ID]
+			responses[i].HasStripeReceipt = services.HasDirectReceipt(&order)
 		}
 	}
 
@@ -2289,6 +2291,9 @@ func (h *ChefHandler) GetOrderDetail(c *gin.Context) {
 	// protect themselves with a handover photo. No score, no counts, no identity attached
 	// to a judgement — and nil unless risk enforcement is on.
 	detail.DisputeSignal = services.GetChefDisputeSignal(database.DB, order.CustomerID)
+	if c.GetString("kitchenRole") != "chef" {
+		detail.StripeReceipt = services.DirectReceipt(c.Request.Context(), &order)
+	}
 
 	// The authoritative self-delivery CAPABILITY flag — the vendor app gates the
 	// Mark-Ready carrier choice on this, NOT on the distance fields below (which

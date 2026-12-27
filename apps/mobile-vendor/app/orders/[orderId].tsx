@@ -1353,6 +1353,7 @@ export default function OrderDetailScreen() {
   const { timing, pricing } = order;
   // Served by the API: the persisted row once delivered, the same formula
   // estimated from the live order before that. Never recomputed here.
+  const receipt = order.stripeReceipt;
   const payout = order.chefPayout;
   const payoutIsEstimate = isPayoutEstimated(payout);
   const isPickup = order.fulfillmentType === "pickup";
@@ -1762,56 +1763,85 @@ export default function OrderDetailScreen() {
 
             Every figure is served by the API from one persisted row that the
             tesserix-home admin view reads too. Nothing here is recomputed. */}
-        <SectionLabel>YOUR EARNINGS</SectionLabel>
-        <View style={styles.card}>
-          <TotalRow
-            currency={order.currency}
-            label="Food"
-            value={payout ? payout.foodAmount : pricing.subtotal}
-          />
-          {/* Delivery shows ONLY when the chef carried the leg and it was charged
-              — a free-zone or platform-carried order omits the line rather than
-              stating a ₹0 the chef has to interpret. */}
-          {payoutDeliveryFee > 0 ? (
-            <TotalRow
-              currency={order.currency}
-              label="Delivery you charged"
-              value={payoutDeliveryFee}
-            />
-          ) : null}
-          {payout && payout.chefTip > 0 ? (
-            <TotalRow
-              currency={order.currency}
-              label="Tip"
-              value={payout.chefTip}
-            />
-          ) : null}
-          {payout && payout.penalty > 0 ? (
-            <TotalRow
-              currency={order.currency}
-              label="Penalty"
-              value={-payout.penalty}
-            />
-          ) : null}
-          {payout ? (
-            <TotalRow
-              currency={order.currency}
-              label={payoutHeadlineLabel(payout)}
-              value={payoutNet}
-              emphasis
-              hasBorderBottom={false}
-            />
-          ) : (
-            <Text style={styles.deliveryHint}>
-              Your earnings are confirmed once this order is delivered.
-            </Text>
-          )}
-        </View>
-        {payoutIsEstimate ? (
-          <Text style={styles.deliveryHint}>
-            Confirmed when the order is delivered.
-          </Text>
-        ) : null}
+        {receipt ? (
+          <>
+            <SectionLabel>STRIPE PAYMENT</SectionLabel>
+            <View style={styles.card}>
+              {receipt.status === "unavailable" ? (
+                <Text style={styles.deliveryHint}>Fee details unavailable. Check the original charge in Stripe.</Text>
+              ) : (
+                <>
+                  <TotalRow currency={order.currency} label="Gross payment" value={receipt.gross} />
+                  {receipt.status === "confirmed" ? (
+                    <>
+                      <TotalRow currency={order.currency} label="Stripe fee" value={-receipt.fee} />
+                      <TotalRow currency={order.currency} label="Net after Stripe fee" value={receipt.net} emphasis hasBorderBottom={false} />
+                    </>
+                  ) : <Text style={styles.deliveryHint}>Stripe fee and net payment pending</Text>}
+                  <Text style={styles.deliveryHint}>Original payment before any refunds or disputes.</Text>
+                </>
+              )}
+              {receipt.status !== "confirmed" ? (
+                <Pressable accessibilityRole="button" onPress={() => void refetch()}>
+                  <Text style={styles.deliveryHint}>Refresh Stripe details</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          </>
+        ) : (
+          <>
+            <SectionLabel>YOUR EARNINGS</SectionLabel>
+            <View style={styles.card}>
+              <TotalRow
+                currency={order.currency}
+                label="Food"
+                value={payout ? payout.foodAmount : pricing.subtotal}
+              />
+              {/* Delivery shows ONLY when the chef carried the leg and it was charged
+                  — a free-zone or platform-carried order omits the line rather than
+                  stating a ₹0 the chef has to interpret. */}
+              {payoutDeliveryFee > 0 ? (
+                <TotalRow
+                  currency={order.currency}
+                  label="Delivery you charged"
+                  value={payoutDeliveryFee}
+                />
+              ) : null}
+              {payout && payout.chefTip > 0 ? (
+                <TotalRow
+                  currency={order.currency}
+                  label="Tip"
+                  value={payout.chefTip}
+                />
+              ) : null}
+              {payout && payout.penalty > 0 ? (
+                <TotalRow
+                  currency={order.currency}
+                  label="Penalty"
+                  value={-payout.penalty}
+                />
+              ) : null}
+              {payout ? (
+                <TotalRow
+                  currency={order.currency}
+                  label={payoutHeadlineLabel(payout)}
+                  value={payoutNet}
+                  emphasis
+                  hasBorderBottom={false}
+                />
+              ) : (
+                <Text style={styles.deliveryHint}>
+                  Your earnings are confirmed once this order is delivered.
+                </Text>
+              )}
+            </View>
+            {payoutIsEstimate ? (
+              <Text style={styles.deliveryHint}>
+                Confirmed when the order is delivered.
+              </Text>
+            ) : null}
+          </>
+        )}
         {deliveryFeeRefund > 0 ? (
           <Text style={styles.deliveryHint}>
             Was {formatMoney(pricing.total, order.currency)} —

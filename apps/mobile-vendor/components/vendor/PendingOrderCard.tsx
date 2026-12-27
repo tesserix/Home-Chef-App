@@ -123,7 +123,7 @@ export function PendingOrderCard({
             earning, not the customer's bill it used to show. */}
         <View style={styles.earningBlock}>
           <Text style={styles.total}>{formatMoney(earning, order.currency)}</Text>
-          <Text style={styles.earningLabel}>you earn</Text>
+          <Text style={styles.earningLabel}>{order.hasStripeReceipt ? "before Stripe fees" : "you earn"}</Text>
         </View>
       </View>
       <View style={styles.metaRow}>
@@ -154,7 +154,7 @@ export function PendingOrderCard({
         onPress={onOpenDetail}
         disabled={disabled}
         accessibilityRole="button"
-        accessibilityLabel={`Review order from ${order.customerName}, you earn ${formatMoney(earning, order.currency)}`}
+        accessibilityLabel={`Review order from ${order.customerName}, ${order.hasStripeReceipt ? "before Stripe fees" : "you earn"} ${formatMoney(earning, order.currency)}`}
         accessibilityHint="Opens the order to review and respond"
         android_ripple={{ color: `${theme.colors.ink.DEFAULT}14`, borderless: false }}
       >

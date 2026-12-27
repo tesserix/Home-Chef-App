@@ -75,6 +75,7 @@ export interface Order {
    *  carried it) + tip − penalty. Served on every chef-facing row, `estimated`
    *  until the order is delivered and the row is frozen. */
   chefPayout?: ChefPayout;
+  hasStripeReceipt?: boolean;
   status:
     | "pending"
     | "accepted"
