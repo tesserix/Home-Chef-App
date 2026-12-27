@@ -10,6 +10,7 @@ export type StripeCheckoutPayment = {
   publishableKey: string;
   stripeAccountId?: string;
   merchantName?: string;
+  standalone?: boolean;
   stripePaymentIntentId: string;
 };
 
@@ -101,7 +102,7 @@ export function StripeCheckout({ orderId, payment, onConfirmed, onCancel }: Prop
   return (
     <section className="mx-auto max-w-lg space-y-4 p-6" aria-label="Stripe payment">
       <h1 className="text-2xl font-semibold">Complete your payment</h1>
-      {payment.stripeAccountId && <p>Paying {payment.merchantName || 'the kitchen'} directly.</p>}
+      {(payment.standalone || payment.stripeAccountId) && <p>Paying {payment.merchantName || 'the kitchen'} directly.</p>}
       <p>Your payment details are collected securely by Stripe.</p>
       {payment.currency === 'AUD' && payment.amount != null && (
         <p className="text-xl font-semibold">A${(payment.amount / 100).toFixed(2)}</p>

@@ -59,3 +59,11 @@ it('shares only an authenticated order link for eligible PayTo checkouts', async
   expect(link).toHaveAttribute('href', window.location.origin + '/orders/order-1?payto=1');
   expect(screen.getByRole('img', { name: /Scan/ })).toBeInTheDocument();
 });
+
+it('names the direct merchant without passing a Connect account for standalone checkout', async () => {
+  const sdk = gateway();
+  render(<StripeCheckout orderId="order-1" payment={{ ...payment, standalone: true, merchantName: 'Test Kitchen' }} onConfirmed={vi.fn()} onCancel={vi.fn()} />);
+  await waitFor(() => expect(sdk.element.mount).toHaveBeenCalled());
+  expect(screen.getByText('Paying Test Kitchen directly.')).toBeInTheDocument();
+  expect(window.Stripe).toHaveBeenCalledWith(payment.publishableKey);
+});
