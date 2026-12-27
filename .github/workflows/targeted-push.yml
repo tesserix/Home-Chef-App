@@ -1,0 +1,33 @@
+name: Targeted mobile push
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/targeted-push.yml'
+      - 'apps/api/services/push_smoke*.go'
+      - 'apps/api/cmd/push-smoke/**'
+      - 'infra/aws/push-smoke/**'
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['127.0.0.1:5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
+      - working-directory: apps/api
+        env:
+          PUSH_TEST_POSTGRES: postgres://postgres@127.0.0.1:5432/postgres?sslmode=disable
+        run: go test -race ./services -run '^TestTargetedPushSmoke$' -count=1
