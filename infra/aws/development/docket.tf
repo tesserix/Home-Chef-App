@@ -10,7 +10,7 @@ variable "onboarding_agent_digest" {
 
 module "vendor_onboarding" {
   source       = "../modules/vendor-onboarding"
-  count        = local.onboarding_enabled ? 1 : 0
+  count        = local.onboarding_enabled || var.docket_schema_api_digest != "" ? 1 : 0
   name         = local.name
   account      = local.account
   runtime_role = aws_iam_role.runtime.id

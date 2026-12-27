@@ -70,3 +70,24 @@ jobs:
       - name: Remove package registry secret
         if: always()
         run: rm -f "$RUNNER_TEMP/homechef-npmrc"
+  onboarding-candidate:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          role-to-assume: arn:aws:iam::737498657979:role/homechef-development-github-build
+          allowed-account-ids: '737498657979'
+          aws-region: ap-south-1
+      - name: Verify immutable development release inputs after scans
+        run: |
+          set -euo pipefail
+          echo "Development candidate $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          for name in api auth-bff edge database-bootstrap chef-agent; do
+            repo=$name
+            tag=$GITHUB_SHA
+            if [[ "$name" == chef-agent ]]; then repo=api; tag=agent-$tag; fi
+            digest=$(aws ecr batch-get-image --repository-name "homechef-development/$repo" --image-ids imageTag="$tag" --query 'images[0].imageId.imageDigest' --output text)
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            echo "$name $digest" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
