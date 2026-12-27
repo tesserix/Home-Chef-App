@@ -96,6 +96,7 @@ resource "aws_ecs_task_definition" "application" {
         FE3DR_MARKET_SEARCH         = "true"
         FE3DR_PRIVATE_OCR           = "enabled"
         STRIPE_KITCHEN_COUNTRY        = "AU"
+        STRIPE_AU_PILOT_KITCHEN       = "2bf166b6-9eff-4eca-aae5-e69f476f07f2"
         STRIPE_AU_TEST_DIRECT_CHARGES = "true"
         STRIPE_NZ_TEST_DIRECT_CHARGES = "true"
         EMAIL_PROVIDER              = "ses"
