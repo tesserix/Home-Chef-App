@@ -173,13 +173,18 @@ func (h *FavoriteHandler) ListFavoriteDishes(c *gin.Context) {
 	}
 
 	responses := make([]models.FavoriteDishResponse, 0, len(favorites))
+	var pricing menuPricing
 	for _, fav := range favorites {
 		// The Preload skips soft-deleted dishes, leaving a zero-valued MenuItem.
 		// Skip those so a deleted dish doesn't render as a blank ₹0 row.
 		if fav.MenuItem.ID == uuid.Nil {
 			continue
 		}
-		priced := customerMenuItem(&fav.MenuItem.Chef, fav.MenuItem)
+		bps, ok := pricing.rate(c, &fav.MenuItem.Chef)
+		if !ok {
+			return
+		}
+		priced := customerMenuItem(&fav.MenuItem.Chef, bps, fav.MenuItem)
 		responses = append(responses, models.FavoriteDishResponse{
 			ID:         fav.ID,
 			MenuItemID: fav.MenuItemID,
