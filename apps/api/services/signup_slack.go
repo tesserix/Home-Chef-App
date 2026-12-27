@@ -24,10 +24,10 @@ var signupHook = regexp.MustCompile(`^https://hooks\.slack\.com/services/[A-Za-z
 
 // Only the account ID, pool and time belong in the public support channel.
 type signupNotice struct {
-	ID   uuid.UUID `json:"id"`
-	Pool string    `json:"pool"`
+	ID    uuid.UUID `json:"id"`
+	Pool  string    `json:"pool"`
 	Event string    `json:"event,omitempty"`
-	When time.Time `json:"when"`
+	When  time.Time `json:"when"`
 }
 
 var signupApps = map[string]struct{ label, classification, link string }{
@@ -80,6 +80,14 @@ func postSignup(ctx context.Context, hook string, payload []byte, transport http
 	var n signupNotice
 	if !signupHook.MatchString(hook) || json.Unmarshal(payload, &n) != nil || n.ID == uuid.Nil || n.When.IsZero() || signupApps[n.Pool].label == "" {
 		return errors.New("invalid signup notice or webhook configuration")
+	}
+	// An earlier release may still have first-login notices pending in the
+	// outbox. Acknowledge them without sending a false application alert.
+	if n.Pool == string(models.PoolBusiness) && n.Event == "" {
+		return nil
+	}
+	if n.Event != "" && (n.Pool != string(models.PoolBusiness) || n.Event != "kitchen_application") {
+		return errors.New("invalid signup notice event")
 	}
 	body, err := json.Marshal(map[string]any{"text": n.message(), "unfurl_links": false, "unfurl_media": false})
 	if err != nil {

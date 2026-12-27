@@ -319,7 +319,7 @@ func TestDirectStripeMenuQuotePreservesBase(t *testing.T) {
 			require.True(t, matchesQuotedTotal(nil, tc.total))
 			chef := models.ChefProfile{PayoutCountry: tc.country}
 			chef.Mode = "live"
-			item := customerMenuItem(&chef, models.MenuItem{Price: 12.50})
+			item := customerMenuItem(&chef, 399, models.MenuItem{Price: 12.50})
 			body, err := json.Marshal(gin.H{"subtotal": item.Price, "fulfillment": "pickup"})
 			require.NoError(t, err)
 			current := quote(t, id, string(body))
