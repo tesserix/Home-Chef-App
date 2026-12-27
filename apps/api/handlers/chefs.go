@@ -430,10 +430,15 @@ func (h *ChefHandler) SearchDishes(c *gin.Context) {
 		return
 	}
 
+	var pricing menuPricing
 	for i := range items {
 		chef := &items[i].Chef
 		if adjustedKitchen(chef) {
-			priced := customerMenuItem(chef, items[i])
+			bps, ok := pricing.rate(c, chef)
+			if !ok {
+				return
+			}
+			priced := customerMenuItem(chef, bps, items[i])
 			rates := services.ResolveTaxRate(chef.PayoutCountry, chef.State).ComponentRates(false)
 			items[i].Price = models.PriceMenuOrder(models.PricingInput{
 				Subtotal: priced.Price, Rates: rates, Country: chef.PayoutCountry,
@@ -671,6 +676,7 @@ func (h *ChefHandler) GetChefMenu(c *gin.Context) {
 	rates := services.ResolveTaxRate(country, chef.State).ComponentRates(false)
 	feePercent := services.CheckoutFeePercent(database.DB, chef, services.GetPlatformPolicy().PlatformFeePercent)
 	responses := make([]models.MenuItemResponse, 0, len(items))
+	var pricing menuPricing
 	for i := range items {
 		if date == "" && !items[i].OfferedOn(capDay) {
 			continue
@@ -679,11 +685,15 @@ func (h *ChefHandler) GetChefMenu(c *gin.Context) {
 			items[i].RemainingToday = rem
 			items[i].SoldOut = soldOut
 		}
-		priced := customerMenuItem(chef, items[i])
+		bps, ok := pricing.rate(c, chef)
+		if !ok {
+			return
+		}
+		priced := customerMenuItem(chef, bps, items[i])
 		response := priced.ToResponse()
-		if adjustedKitchen(chef) {
+		if bps > 0 {
 			response.VendorBasePrice = items[i].Price
-			response.MenuAdjustmentPercent = float64(menuAdjustmentBPS) / 100
+			response.MenuAdjustmentPercent = bps / 100
 		}
 		response.IsAvailable = items[i].OfferedOn(capDay)
 		response.CustomerPrice = models.PriceMenuOrder(models.PricingInput{

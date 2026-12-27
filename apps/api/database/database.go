@@ -600,6 +600,9 @@ func Migrate() error {
 	if err := applySchedulingMigrations(context.Background(), DB); err != nil {
 		return fmt.Errorf("regional scheduling migration: %w", err)
 	}
+	if err := DB.Exec(directMenuSettingsSQL).Error; err != nil {
+		return fmt.Errorf("direct menu configuration: %w", err)
+	}
 	log.Println("Database migrations completed")
 	return nil
 }

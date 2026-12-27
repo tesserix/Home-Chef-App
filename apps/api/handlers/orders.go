@@ -425,6 +425,7 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 	// The longest advance notice any bakery line on this order needs (#1065).
 	maxBakeryLeadHours := 0
 
+	var menuRates menuPricing
 	for i, item := range req.Items {
 		var menuItem models.MenuItem
 		// is_approved gate: an unapproved dish is never orderable, even via a direct
@@ -455,7 +456,11 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 			Where("menu_item_id = ?", item.MenuItemID).First(&spec).Error; err == nil {
 			menuItem.Bakery = &spec
 		}
-		menuItem = customerMenuItem(&chef, menuItem)
+		bps, ok := menuRates.rate(c, &chef)
+		if !ok {
+			return
+		}
+		menuItem = customerMenuItem(&chef, bps, menuItem)
 		modDelta, modSnapshot, merr := validateAndPriceModifiers(menuItem.ModifierGroups, item.ModifierOptionIDs)
 		if merr != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": merr.Error()})
