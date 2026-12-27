@@ -448,6 +448,7 @@ func TestSignupSlackOutbox(t *testing.T) {
 	require.Len(t, events, 3)
 	for _, e := range events {
 		require.Equal(t, "slack.signup", e.Subject)
+		require.NotContains(t, e.Payload, `"pool":"business"`)
 		require.NotContains(t, e.Payload, "alice")
 		require.NotContains(t, e.Payload, "Private")
 		require.Contains(t, e.Payload, e.AggregateID)
