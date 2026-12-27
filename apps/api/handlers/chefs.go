@@ -424,9 +424,7 @@ func (h *ChefHandler) SearchDishes(c *gin.Context) {
 	base.Count(&total)
 
 	var items []models.MenuItem
-	if err := base.Preload("Chef", func(db *gorm.DB) *gorm.DB {
-		return db.Select("id", "payout_country", "mode", "stripe_account_id", "state")
-	}).Order("rating DESC, total_reviews DESC").
+	if err := base.Preload("Chef").Order("rating DESC, total_reviews DESC").
 		Offset(offset).Limit(limit).Find(&items).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Search failed"})
 		return

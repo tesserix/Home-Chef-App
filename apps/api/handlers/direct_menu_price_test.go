@@ -48,3 +48,16 @@ func TestDirectMenuRounding(t *testing.T) {
 	require.Equal(t, 0.0, directMenuAmount(0))
 	require.Equal(t, -1.04, directMenuAmount(-1))
 }
+
+func TestAdjustedBakeryAndExtrasUseVendorSource(t *testing.T) {
+	chef := models.ChefProfile{PayoutCountry: "NZ", StripeAccountID: "merchant:acct_fixture"}
+	chef.Mode = "live"
+	raw := models.MenuItem{Price: 10, Bakery: &models.BakerySpec{PricePerKg: 20, Options: []models.BakeryOption{{PriceDelta: 1}}},
+		ModifierGroups: []models.ModifierGroup{{Options: []models.ModifierOption{{PriceDelta: 2}}}}}
+	got := customerMenuItem(&chef, raw)
+	require.Equal(t, 20.80, got.Bakery.PricePerKg)
+	require.Equal(t, 1.04, got.Bakery.Options[0].PriceDelta)
+	require.Equal(t, 2.08, got.ModifierGroups[0].Options[0].PriceDelta)
+	require.Equal(t, 20.0, raw.Bakery.PricePerKg)
+	require.Equal(t, 1.0, raw.Bakery.Options[0].PriceDelta)
+}
