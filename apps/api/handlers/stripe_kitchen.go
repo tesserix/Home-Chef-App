@@ -6,6 +6,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/homechef/api/database"
 	"github.com/homechef/api/models"
+	"github.com/homechef/api/middleware"
 	"github.com/homechef/api/services"
 )
 
@@ -14,6 +15,28 @@ import (
 func kitchenStripeWorkspace(c *gin.Context, chef *models.ChefProfile, activate bool) bool {
 	route := services.KitchenRoute(chef.ID)
 	bound := services.IsKitchenRoute(chef.StripeAccountID)
+	if !services.KitchenBound(chef.ID) && bound {
+		route = chef.StripeAccountID
+	}
+	if !bound && services.OwnerProfileEligible(chef) {
+		c.Header("Cache-Control", "no-store")
+		if activate || c.Request.Method != http.MethodGet {
+			c.AbortWithStatus(409)
+			return true
+		}
+		actor, ok := middleware.GetUserID(c)
+		if !ok || actor != chef.UserID {
+			c.AbortWithStatus(403)
+			return true
+		}
+		if !services.PaymentProviderActive(database.DB, chef.PayoutCountry, "stripe") {
+			c.JSON(200, gin.H{"country": chef.PayoutCountry, "standalone":true, "liveBlocker":"provider_disabled"})
+			return true
+		}
+		c.JSON(200, gin.H{"country":chef.PayoutCountry, "ownerSetup":true, "standalone":true,
+			"kitchenId":chef.ID.String(), "accountId":chef.StripeAccountID, "kitchenName":chef.BusinessName})
+		return true
+	}
 	if !activate && !bound && (!services.KitchenBound(chef.ID) || chef.Mode != models.ChefModeLive) {
 		return false
 	}

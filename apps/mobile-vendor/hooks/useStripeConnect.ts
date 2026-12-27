@@ -1,3 +1,5 @@
+import { useKitchen } from '../store/kitchen';
+import { useAuthStore } from '../store/auth-store';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
 
@@ -15,6 +17,7 @@ export type PaymentProvider = 'cashfree' | 'stripe';
 
 export interface StripeConnectStatus {
   standalone?: boolean;
+  ownerSetup?: boolean;
   liveBlocker?: string;
   directCharges?: boolean;
   directReady?: boolean;
@@ -38,8 +41,12 @@ export interface OnboardingLink {
 
 
 export function useStripeConnectStatus(enabled = true) {
+  const kitchen = useKitchen(state => state.selected?.id);
+  const owner = useAuthStore(state => state.user?.id);
   return useQuery<StripeConnectStatus>({
-    queryKey: ['chef', 'stripe-status'],
+    queryKey: ['chef', 'stripe-status', owner, kitchen ?? 'own'],
+    staleTime: 0,
+    refetchOnMount: 'always',
     queryFn: () => api.get<StripeConnectStatus>('/chef/stripe/status').then((r) => r.data),
     enabled,
     // KYC completes on Stripe's hosted pages, outside the app, and nothing

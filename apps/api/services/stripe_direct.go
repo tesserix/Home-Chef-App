@@ -50,10 +50,10 @@ func StripeForOrder(order *models.Order) *StripeClient {
 		return nil
 	}
 	if IsKitchenRoute(order.StripeDirectAccount) {
-		if order.Currency != strings.ToUpper(CurrencyForCountry(KitchenMarket())) || order.Mode != models.ChefModeLive {
+		if (order.Currency != "AUD" && order.Currency != "NZD") || order.Mode != models.ChefModeLive {
 			return nil
 		}
-		return kitchenStripe(order.ChefID, order.StripeDirectAccount)
+		return MerchantClient(order.ChefID, StripeMarketForCurrency(order.Currency), order.StripeDirectAccount)
 	}
 	client := GetStripeFor(order.Mode, StripeMarketForCurrency(order.Currency)).ForOrder(order)
 	if order.StripeDirectAccount != "" && client != nil && client.IsTestMode() != (order.Mode == models.ChefModeTest) {
