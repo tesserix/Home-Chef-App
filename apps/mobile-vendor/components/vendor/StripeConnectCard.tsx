@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
+import { useKitchen } from '../../store/kitchen';
+import { useAuthStore } from '../../store/auth-store';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { CheckCircle2, ChevronDown, ChevronUp, Globe, TriangleAlert } from 'lucide-react-native';
@@ -35,8 +37,10 @@ interface PracticeStatus {
 export function StripeConnectCard({ country, currency }: { country: string; currency: string }) {
   const { showAlert } = useAlert();
   const [open, setOpen] = useState(true);
+  const kitchen = useKitchen(state => state.selected?.id);
+  const owner = useAuthStore(state => state.user?.id);
   const practice = useQuery({
-    queryKey: ['chef', 'stripe-sandbox', country],
+    queryKey: ['chef', 'stripe-sandbox', country, owner, kitchen ?? 'own'],
     queryFn: () => api.get<PracticeStatus>('/chef/stripe/sandbox').then(r => r.data),
     refetchOnMount: 'always',
     retry: false,
@@ -154,6 +158,9 @@ export function StripeConnectCard({ country, currency }: { country: string; curr
           </View>
         ) : (
           <View style={styles.body}>
+            <Pressable accessibilityRole="button" onPress={() => void refetch()}>
+              <Text style={styles.para}>Refresh live status</Text>
+            </Pressable>
             {data?.directCharges && (
               <Text style={styles.para}>
                 Customers pay your Stripe account directly. Stripe deducts its processing fees. Fe3dr takes no commission.

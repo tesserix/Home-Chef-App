@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"regexp"
@@ -124,4 +125,20 @@ func OwnerRouteMatches(db *gorm.DB, id uuid.UUID, country, route string) bool {
 func OwnerProfileEligible(chef *models.ChefProfile) bool {
 	return OwnerStripeReady(chef.ID, chef.PayoutCountry) && chef.Mode == models.ChefModeLive &&
 		chef.IsVerified && (chef.StripeAccountID == "" || ValidStripeAccount(chef.StripeAccountID))
+}
+
+// Report only booleans for deployment verification. Never log account IDs,
+// credential data, device details or customer orders.
+func StripeOwnerReadiness(db *gorm.DB) string {
+	id, _ := uuid.Parse(os.Getenv("STRIPE_KITCHEN_ID"))
+	route := KitchenRoute(id)
+	_, vaultErr := stripeVault()
+	var matches int64
+	bound := route != "" && db.Model(&models.ChefProfile{}).
+		Where("id=? AND stripe_account_id=? AND is_verified AND mode='live' AND payment_provider='stripe' AND payout_country=? AND stripe_charges_enabled AND stripe_payouts_enabled", id, route, KitchenMarket()).
+		Count(&matches).Error == nil && matches == 1
+	return fmt.Sprintf("table=%t vault=%t dedicated_bound=%t au=%t nz=%t",
+		db.Migrator().HasTable(&models.StripeCredential{}), vaultErr == nil, bound,
+		vaultErr == nil && !SecretWritesPaused() && PaymentProviderActive(db, "AU", "stripe"),
+		vaultErr == nil && !SecretWritesPaused() && PaymentProviderActive(db, "NZ", "stripe"))
 }

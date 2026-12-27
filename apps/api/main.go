@@ -104,6 +104,10 @@ func main() {
 		log.Fatalf("Failed to run migrations: %v", err)
 	}
 
+	if os.Getenv("STRIPE_OWNER_SETUP") == "true" {
+		log.Printf("Stripe owner readiness: %s", services.StripeOwnerReadiness(database.DB))
+	}
+
 	// Seed baseline per-country tax rules so the invoicing pipeline has
 	// something to resolve on day one. Idempotent — existing admin edits
 	// via the /admin/tax-rates endpoint survive future restarts.

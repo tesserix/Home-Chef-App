@@ -38,7 +38,7 @@ func checkDirectPayment(t *testing.T, db *gorm.DB, order *models.Order, country 
 	token, signing := "rk_live_fixture", "whsec_direct"
 	var canonical string
 	if ownerSetup {
-		token, signing = "rk_live_ownerfixture123456", "whsec_ownerfixture123456"
+		token, signing = "rk_live_" + strings.Repeat("x", 32), "whsec_" + strings.Repeat("x", 32)
 		intent += "_owner"
 	}
 	paid := fmt.Sprintf(`{"id":%q,"amount":1000,"amount_received":1000,"currency":%q,"status":"succeeded","payment_method":{"type":"card"}}`,intent,currency)

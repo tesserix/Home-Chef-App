@@ -54,16 +54,16 @@ func prepareKitchenMerchant(t *testing.T, db *gorm.DB, chef, user uuid.UUID, cou
 		join := func(actor uuid.UUID, country, key string, want int) {
 			w := callPay(actor, "PUT", "/merchant", func(r *gin.Engine, _ *PaymentHandler) {
 				r.PUT("/merchant", NewStripeConnectHandler().EnableOwnerStripe)
-			}, map[string]any{"country":country, "secretKey":key, "publishableKey":"pk_live_ownerfixture123456",
-				"webhookSecret":"whsec_ownerfixture123456", "account":"acct_fixture", "kitchenId":chef.String()})
+			}, map[string]any{"country":country, "secretKey":key, "publishableKey":"pk_live_" + strings.Repeat("x", 32),
+				"webhookSecret":"whsec_" + strings.Repeat("x", 32), "account":"acct_fixture", "kitchenId":chef.String()})
 			require.Equal(t, want, w.Code, w.Body.String())
 			require.NotContains(t, w.Body.String(), key)
 			require.NotContains(t, w.Body.String(), "whsec_")
 		}
-		key := "rk_live_ownerfixture123456"
+		key := "rk_live_" + strings.Repeat("x", 32)
 		join(uuid.New(), country, key, 403)
 		join(user, "IN", key, 422)
-		join(user, country, "sk_live_ownerfixture123456", 422)
+		join(user, country, "sk_live_" + strings.Repeat("x", 32), 422)
 		join(user, country, key, 200)
 		join(user, country, key, 409)
 		require.False(t, services.MarketLiveEnabled(db, country))
