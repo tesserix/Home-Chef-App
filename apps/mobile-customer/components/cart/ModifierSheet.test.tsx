@@ -4,6 +4,9 @@ import { act, create } from 'react-test-renderer';
 import { ModifierSheet } from './ModifierSheet';
 jest.mock('react-native-css-interop/jsx-runtime', () => require('react/jsx-runtime'));
 jest.mock('react-native-css-interop/jsx-dev-runtime', () => require('react/jsx-dev-runtime'));
+jest.mock('../../hooks/useDeliveryQuote', () => ({ useDeliveryQuote: (id: string, input: { subtotal: number }) => ({
+  data: id === 'chef' && input.subtotal === 15.5 ? { total: 17.05 } : undefined,
+}) }));
 jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: 'SafeAreaView' }));
 jest.mock('react-native', () => ({
   Platform: { OS: 'ios' }, Modal: 'Modal', ScrollView: 'ScrollView', View: 'View', Text: 'Text',
@@ -20,7 +23,7 @@ it('prices thali sizes and the pay button in kitchen currency', async () => {
           options: [{ id: 'med', name: 'Medium', isAvailable: true, priceDelta: 3 }] }] }} />);
   });
   await act(async () => { sheet.root.findByProps({ accessibilityLabel: 'Medium, +$3' }).props.onPress(); });
-  expect(JSON.stringify(sheet.toJSON())).toContain('$15.50');
+  expect(JSON.stringify(sheet.toJSON())).toContain('$17.05');
   expect(JSON.stringify(sheet.toJSON())).not.toContain('₹');
   await act(async () => sheet.unmount());
 });

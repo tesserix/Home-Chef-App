@@ -72,6 +72,7 @@ interface ApiChefProfile {
 }
 
 interface ApiMenuItem {
+  customerPrice?: number;
   id: string;
   chefId: string;
   categoryId?: string;
@@ -147,6 +148,7 @@ export function mapMenuItem(
     name: m.name,
     description: m.description,
     price: m.price,
+    customerPrice: m.customerPrice,
     imageUrl: firstNonEmpty(m.imageUrl, m.images?.[0]?.url),
     category: m.categoryId ? categoryNames.get(m.categoryId) : undefined,
     availableDays: m.availableDays,

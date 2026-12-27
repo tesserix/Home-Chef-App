@@ -1,3 +1,4 @@
+import { useDeliveryQuote } from "../hooks/useDeliveryQuote";
 import type { DeliverySlotsResponse } from "./delivery-slots";
 import { useState } from "react";
 import { formatRating } from '@/shared/utils/format-rating';
@@ -716,6 +717,10 @@ function MenuItemCard({
         });
     }
   }
+  const selectionBase = quantity * (item.price + selectedModifiers.reduce((s, m) => s + m.priceDelta, 0));
+  const { data: preview, isPlaceholderData } = useDeliveryQuote(modOpen && modValid ? chefInfo.id : undefined, {
+    subtotal: selectionBase, fulfillment: "pickup",
+  });
   const toggleOption = (groupId: string, optionId: string, single: boolean) =>
     setPicks((prev) => {
       const cur = prev[groupId] ?? [];
@@ -863,7 +868,12 @@ function MenuItemCard({
                 </span>
               ) : (
                 <span className="text-lg font-semibold text-ink">
-                  {fp(item.price)}
+                  {fp(item.customerPrice ?? item.price)}
+                  {item.customerPrice != null && item.customerPrice > item.price && (
+                    <span className="block text-sm font-normal text-ink-muted">
+                      Includes tax and applicable fees · Base {fp(item.price)}
+                    </span>
+                  )}
                 </span>
               )}
               {!isBake && item.comparePrice && (
@@ -1003,9 +1013,7 @@ function MenuItemCard({
               }}
             >
               Add ·{" "}
-              {fp(
-                quantity * (item.price + selectedModifiers.reduce((s, m) => s + m.priceDelta, 0)),
-              )}
+              {preview && !isPlaceholderData ? fp(preview.total) : "Base " + fp(selectionBase)}
             </Button>
             {!modValid && (
               <p className="text-center text-xs text-ink-muted">

@@ -656,6 +656,9 @@ func (h *ChefHandler) GetChefMenu(c *gin.Context) {
 	database.DB.Where("chef_id = ? AND is_active = ?", chefID, true).
 		Order("sort_order, name").Find(&categories)
 
+	country, _ := services.NormalizeKitchenCountry(chef.PayoutCountry)
+	rates := services.ResolveTaxRate(country, chef.State).ComponentRates(false)
+	feePercent := services.CheckoutFeePercent(database.DB, chef, services.GetPlatformPolicy().PlatformFeePercent)
 	responses := make([]models.MenuItemResponse, 0, len(items))
 	for i := range items {
 		if date == "" && !items[i].OfferedOn(capDay) {
@@ -667,6 +670,10 @@ func (h *ChefHandler) GetChefMenu(c *gin.Context) {
 		}
 		response := items[i].ToResponse()
 		response.IsAvailable = items[i].OfferedOn(capDay)
+		response.CustomerPrice = models.PriceMenuOrder(models.PricingInput{
+			Subtotal: response.Price, PlatformFee: response.Price * (feePercent / 100),
+			Rates: rates, Country: country, IntraState: true,
+		}).Total
 		responses = append(responses, response)
 	}
 

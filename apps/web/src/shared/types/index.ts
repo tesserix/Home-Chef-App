@@ -115,6 +115,7 @@ export interface MenuCategory {
 }
 
 export interface MenuItem {
+  customerPrice?: number;
   id: string;
   chefId: string;
   categoryId?: string;

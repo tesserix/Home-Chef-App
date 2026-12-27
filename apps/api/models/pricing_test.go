@@ -305,3 +305,29 @@ func TestSummaryKeepsTheRateWhenThereIsOnlyOne(t *testing.T) {
 	require.Equal(t, "CGST (2.5%)", p.TaxLines[0].Label)
 	require.Equal(t, "SGST (2.5%)", p.TaxLines[1].Label)
 }
+
+func TestMenuBaseExcludesFoodTax(t *testing.T) {
+	for _, tc := range []struct {
+		country string
+		rate, want float64
+	}{
+		{"AU", 10, 13.75}, {"NZ", 15, 14.38}, {"IN", 5, 13.13}, {"HK", 0, 12.50},
+	} {
+		for _, inclusive := range []bool{true, false} {
+			in := PricingInput{Subtotal: 12.50, Country: tc.country, Rates: TaxRates{Name: "GST", Food: tc.rate, FoodInclusive: inclusive}}
+			p := PriceMenuOrder(in)
+			require.Equal(t, 12.50, p.Subtotal)
+			require.Equal(t, tc.want, p.Total)
+			require.Equal(t, tc.want, RoundAmount(p.Subtotal+p.TaxFood))
+		}
+	}
+	// Preserve separately configured delivery and service tax conventions.
+	in := PricingInput{Subtotal: 12.50, DeliveryFee: 2.20, PlatformFee: 1.10, Tip: 1, Discount: 2.50,
+		Rates: TaxRates{Food: 10, FoodInclusive: true, Delivery: 10, Service: 10, ServiceInclusive: true}}
+	p := PriceMenuOrder(in)
+	require.Equal(t, 15.30, p.Total)
+	require.Equal(t, 1.0, p.TaxFood)
+	require.Equal(t, 0.20, p.TaxDelivery)
+	require.Equal(t, 0.10, p.TaxService)
+	require.Equal(t, 12.50, p.Subtotal)
+}

@@ -34,12 +34,13 @@ func (h *TaxHandler) GetPublicTaxRate(c *gin.Context) {
 	}
 	rule := services.ResolveTaxRate(country, region)
 	rates := rule.ComponentRates(services.DeliveryByPlatform(models.FulfillmentDelivery, services.ThirdPartyDeliveryEnabled()))
+	rates.FoodInclusive = false
 	c.JSON(http.StatusOK, gin.H{
 		"country":   country,
 		"region":    region,
 		"taxName":   rule.TaxName,
 		"rate":      rule.Rate,
-		"inclusive": rule.Inclusive,
+		"inclusive": false,
 		// The resolved per-supply rates — what each part of an order is actually
 		// taxed at, with any component left unset taking `rate`.
 		"rates": rates,

@@ -72,6 +72,7 @@ func NewOrderHandler() *OrderHandler {
 
 // CreateOrderRequest represents the order creation payload
 type CreateOrderRequest struct {
+	QuotedTotal *float64 `json:"quotedTotal"`
 	PayAtReader          bool                  `json:"payAtReader,omitempty"`
 	CheckoutID           *uuid.UUID            `json:"checkoutId,omitempty"`
 	ChefID               uuid.UUID             `json:"chefId" binding:"required"`
@@ -625,7 +626,7 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 	// restate a tax invoice already issued (services/gst.go).
 	deliveryByPlatform := services.DeliveryByPlatform(fulfillment, !direct && services.ThirdPartyDeliveryEnabled())
 	rates := taxRule.ComponentRates(deliveryByPlatform)
-	pricing := models.ComputeOrderPricing(models.PricingInput{
+	pricing := models.PriceMenuOrder(models.PricingInput{
 		Subtotal:    subtotal,
 		DeliveryFee: deliveryFee,
 		PlatformFee: platformFee,
@@ -638,6 +639,10 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 	deliveryFee, platformFee = pricing.DeliveryFee, pricing.PlatformFee
 	subtotal, discount, tip = pricing.Subtotal, pricing.Discount, pricing.Tip
 	tax, total := pricing.Tax, pricing.Total
+	if !matchesQuotedTotal(req.QuotedTotal, total) {
+		c.JSON(http.StatusConflict, gin.H{"code": "price_changed", "error": "Prices have changed. Refresh checkout and review the new total."})
+		return
+	}
 	// The chef is billed their share of the discount ACTUALLY applied, which
 	// pricing caps at the charge — never of a promo larger than the order.
 	if chefFundedDiscount > discount {
@@ -732,7 +737,7 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 		Tax:               tax,
 		TaxRate:           taxRule.Rate,
 		TaxName:           taxRule.TaxName,
-		TaxInclusive:      taxRule.Inclusive,
+		TaxInclusive:      false,
 		// Freeze the rule per supply, so a rate the admin edits tomorrow cannot
 		// restate this invoice or misprice its refund.
 		TaxFood:               pricing.TaxFood,
@@ -1425,4 +1430,10 @@ func generateOrderNumber(businessName string) string {
 	timestamp := time.Now().Format("0601021504")
 	random := rand.Intn(9999)
 	return services.ChefRef(businessName, fmt.Sprintf("HC%s%04d", timestamp, random))
+}
+
+// A quote is a customer expectation, never an input to the charge. Older
+// clients omit it. Compare the full total before wallet and loyalty credits.
+func matchesQuotedTotal(quoted *float64, total float64) bool {
+	return quoted == nil || models.RoundAmount(*quoted) == total
 }

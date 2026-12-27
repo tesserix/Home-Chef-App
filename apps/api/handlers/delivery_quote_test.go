@@ -251,7 +251,8 @@ func TestQuoteEndpoint_KitchenTaxCountry(t *testing.T) {
 				require.Equal(t, rate, out["taxRatePercent"])
 				require.Equal(t, "GST", out["taxName"])
 				require.Contains(t, out, "subtotal")
-				require.Less(t, out["subtotal"].(float64), 100.0)
+				require.Equal(t, 100.0, out["subtotal"])
+				require.Equal(t, false, out["taxInclusive"])
 				require.InDelta(t, out["total"], out["subtotal"].(float64)+out["effectiveDeliveryFee"].(float64)+out["platformFee"].(float64)+out["tax"].(float64), 0.001)
 				lines, err := json.Marshal(out["taxLines"])
 				require.NoError(t, err)
@@ -286,5 +287,35 @@ func TestQuoteEndpoint_PlatformFeeByMarket(t *testing.T) {
 			chefID.String(), uuid.NewString(), country).Error)
 		out := quote(t, chefID, `{"country":"`+country+`","subtotal":100,"fulfillment":"pickup"}`)
 		require.Equal(t, want, out["platformFee"], country)
+	}
+}
+
+func TestDirectStripeMenuQuotePreservesBase(t *testing.T) {
+	for _, tc := range []struct {
+		country string
+		rate, tax, total float64
+	}{
+		{"AU", 10, 1.25, 13.75},
+		{"NZ", 15, 1.88, 14.38},
+	} {
+		t.Run(tc.country, func(t *testing.T) {
+			t.Setenv("STRIPE_"+tc.country+"_LIVE_DIRECT_CHARGES", "true")
+			db := setupQuoteDB(t)
+			services.InvalidateTaxCache()
+			t.Cleanup(services.InvalidateTaxCache)
+			require.NoError(t, db.Exec("CREATE TABLE tax_rates (country_code text, region text, tax_name text, rate real, is_active boolean, inclusive boolean)").Error)
+			require.NoError(t, db.Exec("INSERT INTO tax_rates VALUES (?, '', 'GST', ?, true, true)", tc.country, tc.rate).Error)
+			id := uuid.New()
+			require.NoError(t, db.Exec("INSERT INTO chef_profiles (id,user_id,payout_country,offers_pickup) VALUES (?,?,?,1)", id, uuid.New(), tc.country).Error)
+			out := quote(t, id, `{"subtotal":12.50,"fulfillment":"pickup"}`)
+			require.Equal(t, 12.50, out["subtotal"])
+			require.Equal(t, 0.0, out["platformFee"])
+			require.Equal(t, tc.tax, out["tax"])
+			require.Equal(t, tc.total, out["total"])
+			stale := 12.50
+			require.False(t, matchesQuotedTotal(&stale, tc.total))
+			require.True(t, matchesQuotedTotal(&tc.total, tc.total))
+			require.True(t, matchesQuotedTotal(nil, tc.total))
+		})
 	}
 }

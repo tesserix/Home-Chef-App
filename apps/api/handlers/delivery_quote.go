@@ -146,7 +146,7 @@ func (h *OrderHandler) QuoteDeliveryFee(c *gin.Context) {
 	// renders at checkout are the ones its receipt will carry. Clients render these
 	// rather than recomputing — four surfaces doing their own arithmetic is how
 	// checkout came to show ₹264.58 for an order the receipt called ₹264.57.
-	pricing := models.ComputeOrderPricing(models.PricingInput{
+	pricing := models.PriceMenuOrder(models.PricingInput{
 		Subtotal:    req.Subtotal,
 		DeliveryFee: effectiveDelivery,
 		PlatformFee: req.Subtotal * (services.CheckoutFeePercent(database.DB, &chef, policy.PlatformFeePercent) / 100.0),
@@ -172,7 +172,7 @@ func (h *OrderHandler) QuoteDeliveryFee(c *gin.Context) {
 		// Kept for app builds already in the field that still compute their own tax.
 		"taxRatePercent": taxRule.Rate,
 		"taxName":        taxRule.TaxName,
-		"taxInclusive":   taxRule.Inclusive,
+		"taxInclusive":   false,
 		"taxCountry":     country,
 		"taxIntraState":  services.IsIntraStateSupply(chef.State, req.State),
 		// pickupSaving is what the customer keeps by collecting. 0 when delivery is

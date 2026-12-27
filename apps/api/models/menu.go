@@ -115,6 +115,9 @@ type MenuItemImageResponse struct {
 }
 
 type MenuItemResponse struct {
+	// Customer menu preview, excluding delivery and optional extras. Price
+	// remains the vendor base used for cart arithmetic and discount validation.
+	CustomerPrice float64 `json:"customerPrice,omitempty"`
 	ID           uuid.UUID               `json:"id"`
 	ChefID       uuid.UUID               `json:"chefId"`
 	CategoryID   *uuid.UUID              `json:"categoryId,omitempty"`

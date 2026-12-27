@@ -500,17 +500,19 @@ func (h *GroupOrderHandler) LockGroupOrder(c *gin.Context) {
 	// The same pricing every other order path uses (models/pricing.go), so a group
 	// order's receipt splits GST and foots exactly like an à la carte one — this
 	// path had its own copy of the arithmetic and stored unrounded fees.
+	feePercent := policy.PlatformFeePercent
 	var chefState string
 	if g.Chef != nil {
 		chefState = g.Chef.State
+		feePercent = services.CheckoutFeePercent(database.DB, g.Chef, feePercent)
 	}
 	// A group order is always plain delivery, so the carrier question resolves the
 	// same way a single order's does.
 	rates := taxRule.ComponentRates(services.DeliveryByPlatform(models.FulfillmentDelivery, services.ThirdPartyDeliveryEnabled()))
-	pricing := models.ComputeOrderPricing(models.PricingInput{
+	pricing := models.PriceMenuOrder(models.PricingInput{
 		Subtotal:    subtotal,
 		DeliveryFee: deliveryFee,
-		PlatformFee: subtotal * policy.PlatformFeePercent / 100,
+		PlatformFee: subtotal * feePercent / 100,
 		Rates:       rates,
 		Country:     addr.Country,
 		IntraState:  services.IsIntraStateSupply(chefState, addr.State),
@@ -583,7 +585,7 @@ func (h *GroupOrderHandler) LockGroupOrder(c *gin.Context) {
 				"tax":                          round2(tax),
 				"tax_rate":                     taxRate(taxRule),
 				"tax_name":                     taxName(taxRule),
-				"tax_inclusive":                taxRule != nil && taxRule.Inclusive,
+				"tax_inclusive":                false,
 				"tax_food":                     pricing.TaxFood,
 				"tax_service":                  pricing.TaxService,
 				"tax_delivery":                 pricing.TaxDelivery,

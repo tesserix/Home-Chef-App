@@ -102,6 +102,13 @@ type OrderPricing struct {
 	Total    float64 `json:"total"`
 }
 
+// PriceMenuOrder treats the vendor's food price as the pre-tax base. Preserve
+// the delivery convention and service fee rule independently. Never use this
+// entry point to reprice a stored order.
+func PriceMenuOrder(in PricingInput) OrderPricing {
+	return computePricing(in, false)
+}
+
 // ComputeOrderPricing prices an order that has not been charged yet.
 //
 // One rule, applied three times: every supply is split into the net the seller
@@ -109,6 +116,10 @@ type OrderPricing struct {
 // Inclusive and exclusive pricing differ only in how that split is derived — see
 // splitSupply — so there is no second code path for either.
 func ComputeOrderPricing(in PricingInput) OrderPricing {
+	return computePricing(in, in.Rates.FoodInclusive)
+}
+
+func computePricing(in PricingInput, foodInclusive bool) OrderPricing {
 	p := OrderPricing{
 		Subtotal:    RoundAmount(nonNegative(in.Subtotal)),
 		DeliveryFee: RoundAmount(nonNegative(in.DeliveryFee)),
@@ -127,7 +138,7 @@ func ComputeOrderPricing(in PricingInput) OrderPricing {
 	// base it actually kept.
 	kept, absorbed := spendDiscount(p.Subtotal, p.DeliveryFee, p.PlatformFee, p.Discount)
 
-	foodNet, taxFood := splitSupply(kept[0], in.Rates.Food, in.Rates.FoodInclusive)
+	foodNet, taxFood := splitSupply(kept[0], in.Rates.Food, foodInclusive)
 	deliveryNet, taxDelivery := splitSupply(kept[1], in.Rates.Delivery, in.Rates.FoodInclusive)
 	feeNet, taxService := splitSupply(kept[2], in.Rates.Service, in.Rates.ServiceInclusive)
 
