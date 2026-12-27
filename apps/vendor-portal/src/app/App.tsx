@@ -35,7 +35,7 @@ export function App() {
                 <MFAChallengeOverlay />
                 {/* Inside AuthProvider — the launcher passes the signed-in chef
                     through so they skip OTP on their own support thread. */}
-                <OttoChat />
+                {import.meta.env.VITE_VENDOR_SUPPORT_CHAT === 'true' && <OttoChat />}
                 <ThemedToaster
                   position="bottom-right"
                   expand={false}
