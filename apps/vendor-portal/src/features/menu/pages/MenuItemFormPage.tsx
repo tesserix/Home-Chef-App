@@ -236,6 +236,10 @@ function AllergenTagInput({
 
 export default function MenuItemFormPage() {
   const { id } = useParams<{ id: string }>();
+  return <MenuItemForm key={id ?? 'new'} id={id} />;
+}
+
+function MenuItemForm({ id }: { id?: string }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const profile = useQuery({
@@ -262,7 +266,8 @@ export default function MenuItemFormPage() {
   // Fetch existing item for edit mode
   const {
     data: existingItem,
-    isLoading: isLoadingItem,
+    isPending: isLoadingItem,
+    refetch: retryItem,
   } = useQuery<MenuItem>({
     queryKey: ['chef-menu-item', id],
     queryFn: () => apiClient.get<MenuItem>(`/chef/menu/items/${id}`),
@@ -294,7 +299,7 @@ export default function MenuItemFormPage() {
       queryClient.invalidateQueries({ queryKey: ['chef-menu-categories'] });
       toast.success(`Category "${newCategory.name}" created`);
       // Auto-select the newly created category
-      setValue('categoryId', newCategory.id);
+      setValue('categoryId', newCategory.id, { shouldDirty: true, shouldValidate: true });
       setShowNewCategoryDialog(false);
       setNewCategoryName('');
     },
@@ -352,7 +357,7 @@ export default function MenuItemFormPage() {
     draftLoadedRef.current = draftKey;
 
     if (existingItem) {
-      // Edit mode: load from server, then overlay any draft edits
+      // Edit mode starts from the saved dish.
       const serverValues: MenuItemFormValues = {
         name: existingItem.name,
         description: existingItem.description || '',
@@ -442,11 +447,12 @@ export default function MenuItemFormPage() {
       return apiClient.post<{item: MenuItem}>('/chef/menu/items', data).then(result => result.item);
     },
     onSuccess: async (newItem) => {
-      // Upload pending images for the newly created item
-      if (pendingFiles.length > 0) {
-        await uploadPendingImages(newItem.id);
-      }
+      const uploaded = await uploadPendingImages(newItem.id);
       clearDraft();
+      if (!uploaded) {
+        navigate(`/menu/${newItem.id}/edit`, { replace: true });
+        return;
+      }
       queryClient.invalidateQueries({ queryKey: ['chef-menu'] });
       toast.success('Menu item created successfully');
       navigate('/menu');
@@ -459,12 +465,17 @@ export default function MenuItemFormPage() {
   // Update mutation
   const updateItem = useMutation({
     mutationFn: (data: MenuItemSavePayload) => {
-      return apiClient.put<MenuItem>(`/chef/menu/items/${id}`, data);
+      return apiClient.put<{ item: MenuItem }>(`/chef/menu/items/${id}`, data);
     },
-    onSuccess: async () => {
+    onSuccess: async (_, saved) => {
       // Upload any new pending images
       if (pendingFiles.length > 0 && id) {
-        await uploadPendingImages(id);
+        const uploaded = await uploadPendingImages(id);
+        if (!uploaded) {
+          reset(menuItemSchema(profile.data?.country).parse(saved));
+          setAddonsDirty(false);
+          return;
+        }
       }
       clearDraft();
       queryClient.invalidateQueries({ queryKey: ['chef-menu'] });
@@ -476,9 +487,19 @@ export default function MenuItemFormPage() {
       toast.error('Failed to update menu item');
     },
   });
+  const submitPhotos = async () => {
+    if (queue.length || isUploading || isSubmitting) return;
+    if (id && !isDirty && !addonsDirty) {
+      if (pendingFiles.length && await uploadPendingImages(id)) {
+        toast.success('Images uploaded');
+        navigate('/menu');
+      }
+      return;
+    }
+  };
 
   const onSubmit = (data: MenuItemFormValues) => {
-    if (queue.length || isUploading) return;
+    if (queue.length || isUploading || isSubmitting) return;
     if (premium && !validReview(reason, acknowledged)) {
       toast.error('Explain the price and confirm the retention risk.');
       return;
@@ -574,18 +595,23 @@ export default function MenuItemFormPage() {
 
   // Upload pending files to the API (called after item creation or directly in edit mode)
   const uploadPendingImages = async (itemId: string) => {
-    if (pendingFiles.length === 0) return;
+    if (pendingFiles.length === 0) return true;
     setIsUploading(true);
     try {
       for (const file of pendingFiles) {
         const img = await uploadMenuItemImage(itemId, file);
         setItemImages((prev) => [...prev, img]);
+        setPendingFiles((prev) => prev.slice(1));
       }
-      setPendingFiles([]);
-      queryClient.invalidateQueries({ queryKey: ['chef-menu-item', itemId] });
+      return true;
     } catch {
-      toast.error('Some images failed to upload');
+      toast.error(isEditMode
+        ? 'Image upload failed. Retry the pending images.'
+        : 'Dish created. Select the missing photos again to finish uploading.');
+      return false;
     } finally {
+      queryClient.invalidateQueries({ queryKey: ['chef-menu-item', itemId] });
+      queryClient.invalidateQueries({ queryKey: ['chef-menu'] });
       setIsUploading(false);
     }
   };
@@ -601,7 +627,23 @@ export default function MenuItemFormPage() {
     );
   }
 
-  if (!profile.data || (isEditMode && !existingItem)) {
+  if (isEditMode && !existingItem) {
+    return (
+      <Card>
+        <div role="alert" className="space-y-4">
+          <p>We couldn’t load this dish. It may have been removed or your connection may be offline.</p>
+          <div className="flex gap-3">
+            <Button onClick={() => void retryItem()}>Try again</Button>
+            <Button variant="outline" asChild>
+              <Link to="/menu">Back to menu</Link>
+            </Button>
+          </div>
+        </div>
+      </Card>
+    );
+  }
+
+  if (!profile.data) {
     return <p role="alert">Couldn’t load kitchen or dish details. <Link to="/menu">Return to menu</Link></p>;
   }
 
@@ -631,7 +673,10 @@ export default function MenuItemFormPage() {
         </div>
       </motion.div>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+      <form onSubmit={id && !isDirty && !addonsDirty ? (event) => {
+        event.preventDefault();
+        void submitPhotos();
+      } : handleSubmit(onSubmit)} className="space-y-6">
         {/* Images */}
         <motion.div variants={fadeInUp}>
           <Card>
@@ -664,7 +709,9 @@ export default function MenuItemFormPage() {
                   <button
                     type="button"
                     onClick={() => handleDeleteImage(img)}
-                    className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-paprika/90 text-paper opacity-0 transition-opacity group-hover:opacity-100"
+                    aria-label="Delete uploaded image"
+                    disabled={isSubmitting || isUploading}
+                    className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-paprika/90 text-paper transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -681,7 +728,9 @@ export default function MenuItemFormPage() {
                   <button
                     type="button"
                     onClick={() => removePendingFile(i)}
-                    className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-paprika/90 text-paper opacity-0 transition-opacity group-hover:opacity-100"
+                    aria-label="Remove pending image"
+                    disabled={isSubmitting || isUploading}
+                    className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-paprika/90 text-paper transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -722,7 +771,7 @@ export default function MenuItemFormPage() {
                   size="sm"
                   onClick={() => id && uploadPendingImages(id)}
                   isLoading={isUploading}
-                  disabled={isUploading}
+                  disabled={isUploading || isSubmitting}
                   leftIcon={<Upload className="h-4 w-4" />}
                 >
                   Upload {pendingFiles.length} image{pendingFiles.length > 1 ? 's' : ''}
@@ -1037,7 +1086,7 @@ export default function MenuItemFormPage() {
           <Button
             type="submit"
             isLoading={isSubmitting}
-            disabled={isSubmitting || isUploading || queue.length > 0 || (isEditMode && !isDirty && !addonsDirty)}
+            disabled={isSubmitting || isUploading || queue.length > 0 || (isEditMode && !isDirty && !addonsDirty && pendingFiles.length === 0)}
             leftIcon={<Save className="h-4 w-4" />}
           >
             {isEditMode ? 'Save Changes' : 'Create Item'}
