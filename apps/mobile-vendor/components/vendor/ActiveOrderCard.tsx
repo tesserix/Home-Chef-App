@@ -231,6 +231,7 @@ export interface ActiveOrderCardOrder {
   total: number;
   /** What the CHEF is paid for this order. Rendered in place of `total`. */
   chefPayout?: ChefPayout;
+  hasStripeReceipt?: boolean;
   status: Order['status'];
   createdAt: string;
   items?: Order['items'];
@@ -361,9 +362,9 @@ export function ActiveOrderCard({
                   platform's fee and GST. */}
               <View style={styles.earningBlock}>
                 <Text style={styles.total}>
-                  {formatMoney(chefPayoutAmount(order.chefPayout, order.total))}
+                  {formatMoney(chefPayoutAmount(order.chefPayout, order.total), order.chefPayout?.currency)}
                 </Text>
-                <Text style={styles.earningLabel}>you earn</Text>
+                <Text style={styles.earningLabel}>{order.hasStripeReceipt ? "before Stripe fees" : "you earn"}</Text>
               </View>
             </View>
             {/* Items summary + age — items may be absent on dashboard RecentOrder */}

@@ -32,3 +32,14 @@ it.each(["INR", "AUD", "NZD"])(
     expect(result.pricing.total).toBe(23.15);
   },
 );
+
+it("keeps the original charge and Stripe fee separate from the order total", async () => {
+  const stripeReceipt = { status: "confirmed", gross: 12.5, fee: 0.51, net: 11.99 };
+  jest.mocked(api.get).mockResolvedValue({
+    data: { id: "order", currency: "AUD", total: 12.5, stripeReceipt },
+  });
+  useOrderDetail("order");
+  const options = jest.mocked(useQuery).mock.calls.at(-1)![0];
+  const result = await (options.queryFn as () => Promise<unknown>)();
+  expect(result).toMatchObject({ stripeReceipt, pricing: { total: 12.5 } });
+});

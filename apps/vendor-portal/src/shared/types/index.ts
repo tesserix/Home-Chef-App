@@ -297,6 +297,8 @@ export type OrderStatus =
 export type FulfillmentType = 'delivery' | 'chef_delivery' | 'pickup';
 
 export interface Order {
+  hasStripeReceipt?: boolean;
+  currency?: string;
   id: string;
   orderNumber: string;
   customerId: string;

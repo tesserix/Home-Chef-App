@@ -1,3 +1,4 @@
+import { orderMoney, StripeReceipt } from '../components/StripeReceipt';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { motion } from 'framer-motion';
@@ -14,7 +15,6 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient } from '@/shared/services/api-client';
-import { formatCurrency } from '@/shared/utils/format';
 import { Button } from '@/shared/components/ui/Button';
 import { Card } from '@/shared/components/ui/Card';
 import { OrderStatusBadge } from '@/shared/components/ui/Badge';
@@ -223,6 +223,7 @@ export default function LiveOrdersPage() {
       ) : (
         <motion.div variants={staggerContainer} className="space-y-4">
           {filteredOrders.map((order) => {
+            const formatCurrency = orderMoney(order.currency);
             const nextAction = getChefOrderAction(order.status, order.fulfillmentType, {
               offersSelfDelivery: order.offersSelfDelivery,
               riderDispatchAvailable: order.riderDispatchAvailable,
@@ -334,6 +335,8 @@ export default function LiveOrdersPage() {
                       <span>{formatCurrency(order.total ?? 0)}</span>
                     </div>
                   </div>
+
+                  <StripeReceipt order={order} />
 
                   {/* Actions */}
                   <div className="flex gap-2">

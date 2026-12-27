@@ -1,3 +1,4 @@
+import { orderMoney, StripeReceipt } from '../components/StripeReceipt';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { motion } from 'framer-motion';
@@ -201,9 +202,11 @@ export default function OrderHistoryPage() {
                     </p>
                   </div>
                   <span className="text-base font-medium text-foreground">
-                    ${(order.total ?? 0).toFixed(2)}
+                    {orderMoney(order.currency)(order.total ?? 0)}
                   </span>
                 </div>
+
+                <StripeReceipt order={order} />
 
                 {/* Items summary */}
                 <div className="flex items-center justify-between text-xs text-muted-foreground">

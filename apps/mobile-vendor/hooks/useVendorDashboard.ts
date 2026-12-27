@@ -63,6 +63,7 @@ export interface RecentOrder {
   total: number;
   /** What the CHEF is paid for this order. `estimated` until delivery. */
   chefPayout?: ChefPayout;
+  hasStripeReceipt?: boolean;
   status: string;
   createdAt: string;
   // 'pickup' orders show a pickup stepper + chef handover action on the

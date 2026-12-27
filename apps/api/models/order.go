@@ -577,6 +577,7 @@ type OrderResponse struct {
 	// The chef's screens render this and never the customer-facing figures below,
 	// which carry the platform's fee and GST (D-21). Set by the chef-facing and
 	// admin handlers; absent from the base DTO so customer endpoints never carry it.
+	HasStripeReceipt bool `json:"hasStripeReceipt,omitempty"`
 	ChefPayout  *ChefPayoutResponse `json:"chefPayout,omitempty"`
 	PlatformFee float64             `json:"platformFee"`
 	Tax         float64             `json:"tax"`
@@ -716,6 +717,7 @@ type AddressResponse struct {
 // It extends OrderResponse with fields the vendor needs for kitchen operations.
 type ChefOrderDetailResponse struct {
 	OrderResponse
+	StripeReceipt *StripeReceipt `json:"stripeReceipt,omitempty"`
 	// Timing
 	AcceptedAt            *time.Time `json:"acceptedAt,omitempty"`
 	PreparedAt            *time.Time `json:"preparedAt,omitempty"`
@@ -966,4 +968,12 @@ func (o *Order) BeforeSave(*gorm.DB) error {
 	o.DeliveryAddressLine1Enc = encOf(o.DeliveryAddressLine1)
 	o.DeliveryAddressLine2Enc = encOf(o.DeliveryAddressLine2)
 	return nil
+}
+
+// StripeReceipt is only returned to the vendor in order detail.
+type StripeReceipt struct {
+	Status string   `json:"status"`
+	Gross  float64  `json:"gross,omitempty"`
+	Fee    *float64 `json:"fee,omitempty"`
+	Net    *float64 `json:"net,omitempty"`
 }
