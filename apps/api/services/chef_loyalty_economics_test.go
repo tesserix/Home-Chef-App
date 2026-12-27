@@ -11,6 +11,7 @@ package services
 import (
 	"testing"
 
+	"github.com/homechef/api/database"
 	"github.com/stretchr/testify/require"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
@@ -25,7 +26,8 @@ func setupEmptySettingsDB(t *testing.T) *gorm.DB {
 		&gorm.Config{Logger: gormlogger.Default.LogMode(gormlogger.Silent)})
 	require.NoError(t, err)
 	require.NoError(t, db.Exec(
-		`CREATE TABLE platform_settings (key TEXT PRIMARY KEY, value TEXT)`).Error)
+		`CREATE TABLE platform_settings (key TEXT PRIMARY KEY, value TEXT, type TEXT)`).Error)
+	require.NoError(t, database.SeedKitchenRewards(db))
 	return db
 }
 
@@ -92,6 +94,6 @@ func TestChefLoyaltyMonthlyCap_IsSetByDefault(t *testing.T) {
 func TestChefLoyaltyMonthlyCap_ZeroDisablesIt(t *testing.T) {
 	db := setupEmptySettingsDB(t)
 	require.NoError(t, db.Exec(
-		`INSERT INTO platform_settings (key, value) VALUES ('chef_loyalty.monthly_convert_cap', '0')`).Error)
+		`UPDATE platform_settings SET value = '0' WHERE key = 'chef_loyalty.monthly_convert_cap'`).Error)
 	require.Equal(t, 0.0, GetChefLoyaltyConfig(db).MonthlyConvertCap)
 }

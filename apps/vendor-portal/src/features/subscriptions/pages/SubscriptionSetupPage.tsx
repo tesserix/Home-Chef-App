@@ -1,3 +1,4 @@
+import { useKitchenCurrency } from '@/shared/hooks/useKitchenMoney';
 import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -33,6 +34,7 @@ const EMPTY: SubConfig = {
 };
 
 export default function SubscriptionSetupPage() {
+  const currency = useKitchenCurrency();
   const queryClient = useQueryClient();
   const { data, isLoading } = useQuery({
     queryKey: ['chef-subscription-config'],
@@ -126,11 +128,11 @@ export default function SubscriptionSetupPage() {
             </div>
           </div>
           <div>
-            <label className={label}>Price per meal (₹)</label>
+            <label className={label}>Price per meal{currency && ` (${currency})`}</label>
             <input className={field} type="number" min={0} value={form.perMealPrice} onChange={(e) => setForm({ ...form, perMealPrice: Number(e.target.value) })} />
           </div>
           <div>
-            <label className={label}>Flat delivery fee per cycle (₹)</label>
+            <label className={label}>Flat delivery fee per cycle{currency && ` (${currency})`}</label>
             <input className={field} type="number" min={0} value={form.deliveryFee} onChange={(e) => setForm({ ...form, deliveryFee: Number(e.target.value) })} />
           </div>
           <div>
@@ -165,7 +167,7 @@ export default function SubscriptionSetupPage() {
               <input className={field} type="number" min={1} value={form.trialDurationDays} onChange={(e) => setForm({ ...form, trialDurationDays: Number(e.target.value) })} />
             </div>
             <div>
-              <label className={label}>Trial price (₹)</label>
+              <label className={label}>Trial price{currency && ` (${currency})`}</label>
               <input className={field} type="number" min={0} value={form.trialPrice} onChange={(e) => setForm({ ...form, trialPrice: Number(e.target.value) })} />
             </div>
           </div>

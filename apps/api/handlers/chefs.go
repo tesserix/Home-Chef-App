@@ -791,7 +791,7 @@ func (h *ChefHandler) GetChefProfile(c *gin.Context) {
 		resp := chef.ToResponse()
 		c.JSON(http.StatusOK, gin.H{
 			"id": chef.ID, "businessName": chef.BusinessName,
-			"country": resp.Country, "currency": resp.Currency,
+			"country": resp.Country, "currency": services.KitchenCurrency(database.DB, chef.PayoutCountry),
 			"vertical": resp.Vertical, "sellsBakery": resp.SellsBakery,
 		})
 		return
@@ -887,7 +887,7 @@ func (h *ChefHandler) GetChefProfile(c *gin.Context) {
 		"selfDeliveryMaxFee":        chef.SelfDeliveryMaxFee,
 		"selfDeliveryMaxDistanceKm": chef.SelfDeliveryMaxDistanceKm,
 		"country":                   resp.Country,
-		"currency":                  resp.Currency,
+		"currency":                  services.KitchenCurrency(database.DB, chef.PayoutCountry),
 	}
 
 	c.JSON(http.StatusOK, result)
@@ -1127,7 +1127,7 @@ func (h *ChefHandler) GetChefDashboard(c *gin.Context) {
 	activeOrdersResp := chefDashboardOrderRows(database.DB, active)
 
 	c.JSON(http.StatusOK, gin.H{
-		"currency":     strings.ToUpper(services.CurrencyForCountry(chef.PayoutCountry)),
+		"currency":     services.KitchenCurrency(database.DB, chef.PayoutCountry),
 		"todayOrders":  todayOrders,
 		"todayRevenue": todayRevenue,
 		// Mobile reads `todayEarnings`; keep `todayRevenue` for any other
@@ -3131,7 +3131,7 @@ func (h *ChefHandler) GetChefAnalytics(c *gin.Context) {
 		},
 		// Settled earnings on the calendar boundaries the platform pays out on.
 		"earnings": gin.H{
-			"currency": services.EarningsCurrency,
+			"currency": services.KitchenCurrency(database.DB, chef.PayoutCountry),
 			"week":     math.Round(weekEarnings.NetPayout*100) / 100,
 			"month":    math.Round(monthEarnings.NetPayout*100) / 100,
 		},

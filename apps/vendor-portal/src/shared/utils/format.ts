@@ -1,14 +1,8 @@
-// Shared formatting helpers. formatCurrency was previously duplicated verbatim
-// across DashboardPage / PayoutsPage / EarningsPage — one source of truth now.
-
-const inrFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-});
-
-/** Formats an amount as Indian Rupees with no decimals, e.g. ₹1,240. */
-export function formatCurrency(amount: number): string {
-  return inrFormatter.format(amount);
+export function kitchenMoney(currency?: string) {
+  const code = currency?.trim().toUpperCase();
+  if (!code || !/^[A-Z]{3}$/.test(code)) return () => '—';
+  const locale = code === 'INR' ? 'en-IN' : code === 'NZD' ? 'en-NZ' : 'en-AU';
+  return new Intl.NumberFormat(locale, {
+    style: 'currency', currency: code, currencyDisplay: 'code',
+  }).format;
 }

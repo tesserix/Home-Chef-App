@@ -1,10 +1,10 @@
+import { kitchenMoney } from '@/shared/hooks/useKitchenMoney';
 import { Link } from 'react-router';
 import { motion } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, DollarSign, CreditCard } from 'lucide-react';
 import { format } from 'date-fns';
 import { apiClient } from '@/shared/services/api-client';
-import { formatCurrency } from '@/shared/utils/format';
 import { Card } from '@/shared/components/ui/Card';
 import { Badge } from '@/shared/components/ui/Badge';
 import { Button } from '@/shared/components/ui/Button';
@@ -210,7 +210,7 @@ export default function PayoutsPage() {
                           {statement.ordersCount}
                         </td>
                         <td className="whitespace-nowrap px-6 py-4 text-sm font-semibold text-ink">
-                          {formatCurrency(statement.netPayout)}
+                          {kitchenMoney(statement.currency)(statement.netPayout)}
                         </td>
                         <td className="whitespace-nowrap px-6 py-4">
                           <Badge variant={getStatusVariant(statement.status)} size="sm">

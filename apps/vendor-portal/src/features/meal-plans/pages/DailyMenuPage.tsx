@@ -1,3 +1,4 @@
+import { useKitchenCurrency } from '@/shared/hooks/useKitchenMoney';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { addDays, format } from 'date-fns';
@@ -106,6 +107,7 @@ function DayEditor({
   date: string;
   initial?: { isPublished: boolean; items: DailyMenuItem[] };
 }) {
+  const currency = useKitchenCurrency();
   const save = useSaveDailyMenu();
   const [items, setItems] = useState<DailyMenuItem[]>(initial?.items ?? []);
   const [isPublished, setIsPublished] = useState(initial?.isPublished ?? false);
@@ -196,14 +198,14 @@ function DayEditor({
                           a placeholder disappears the moment a chef types,
                           leaving a bare number with no unit. */}
                       <div className="flex h-11 w-24 items-center rounded-lg border border-input bg-background px-2">
-                        <span className="text-sm text-muted-foreground">₹</span>
+                        <span className="text-sm text-muted-foreground">{currency}</span>
                         <input
                           type="number"
                           min={0}
                           inputMode="numeric"
                           value={it.price}
                           onChange={(e) => update(idx, { price: Number(e.target.value) })}
-                          aria-label={`${slot} dish price in rupees`}
+                          aria-label={`${slot} dish price ${currency ?? ''}`}
                           className="w-full bg-transparent px-1 text-sm tabular-nums focus:outline-none"
                         />
                       </div>

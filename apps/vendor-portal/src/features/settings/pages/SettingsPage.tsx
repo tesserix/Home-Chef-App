@@ -1,3 +1,4 @@
+import { useKitchenCurrency } from '@/shared/hooks/useKitchenMoney';
 import { useState, useEffect } from 'react';
 import { StripeConnectCard } from './StripeConnectCard';
 import { useAuth } from '@/app/providers/AuthProvider';
@@ -80,6 +81,7 @@ export default function SettingsPage() {
 }
 
 function KitchenSettings({ settings, owner }: { settings: SettingsData; owner?: string }) {
+  const currency = useKitchenCurrency();
   const queryClient = useQueryClient();
   const payoutKey = ['chef-payout', owner, currentKitchen()?.id ?? 'own'];
   const { data: payoutData, isLoading: payoutLoading, isError: payoutFailed, refetch: retryPayout } = useQuery({
@@ -221,7 +223,7 @@ function KitchenSettings({ settings, owner }: { settings: SettingsData; owner?: 
           {localSettings.autoAcceptOrders && (
             <div className="ml-8">
               <label htmlFor="settings-auto-accept-threshold" className="block text-sm font-medium text-ink-soft">
-                Auto-accept threshold (₹)
+                Auto-accept threshold{currency && ` (${currency})`}
               </label>
               <input
                 id="settings-auto-accept-threshold"

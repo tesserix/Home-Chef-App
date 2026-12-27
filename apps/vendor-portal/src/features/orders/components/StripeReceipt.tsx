@@ -1,3 +1,4 @@
+import { useKitchenMoney } from '@/shared/hooks/useKitchenMoney';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/shared/services/api-client';
@@ -11,10 +12,6 @@ type Detail = {
     | { status: 'unavailable' };
 };
 
-export function orderMoney(currency = 'INR') {
-  return new Intl.NumberFormat('en-AU', { style: 'currency', currency, currencyDisplay: 'code' }).format;
-}
-
 export function StripeReceipt({ order }: { order: Order }) {
   const [open, setOpen] = useState(false);
   const query = useQuery({
@@ -24,9 +21,9 @@ export function StripeReceipt({ order }: { order: Order }) {
     refetchInterval: q => q.state.data?.stripeReceipt?.status === 'pending' && q.state.dataUpdateCount < 6 ? 10000 : false,
     retry: false,
   });
-  if (!order.hasStripeReceipt) return null;
   const receipt = query.data?.stripeReceipt;
-  const money = orderMoney(query.data?.currency ?? order.currency);
+  const money = useKitchenMoney(query.data?.currency ?? order.currency);
+  if (!order.hasStripeReceipt) return null;
   return (
     <details onToggle={event => setOpen(event.currentTarget.open)} className="text-sm">
       <summary className="cursor-pointer font-medium">Stripe payment breakdown</summary>

@@ -1,3 +1,4 @@
+import { useCountries } from '../currency';
 import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 import { useOnboardingStore } from '@/app/store/onboarding-store';
@@ -10,20 +11,6 @@ import { apiClient } from '@/shared/services/api-client';
 
 interface Props {
   errors: Record<string, string>;
-}
-
-// Mirrors GET /locations/countries exactly. It previously declared `id` and
-// `phoneCode`, neither of which the API returns — so TypeScript was validating
-// against a fiction and `selectedCountry.phoneCode` silently produced
-// undefined, rendering the literal placeholder "undefined ...".
-interface Country {
-  code: string;
-  name: string;
-  nativeName?: string;
-  callingCode: string;
-  currencyCode?: string;
-  flagEmoji?: string;
-  region?: string;
 }
 
 interface StateItem {
@@ -46,7 +33,7 @@ export function StepPersonalInfo({ errors }: Props) {
   const [avatarFiles, setAvatarFiles] = useState<File[]>([]);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
 
-  const [countries, setCountries] = useState<Country[]>([]);
+  const countries = useCountries();
   const [states, setStates] = useState<StateItem[]>([]);
   const [cities, setCities] = useState<City[]>([]);
   const [loadingStates, setLoadingStates] = useState(false);
@@ -99,18 +86,6 @@ export function StepPersonalInfo({ errors }: Props) {
       setVerifyingOtp(false);
     }
   }
-
-  // Fetch countries on mount.
-  // GET /locations/countries answers { data: Country[] } (location.go's ok()
-  // helper) — that's `data` WITHOUT a sibling `pagination` key, so apiClient's
-  // auto-unwrap (which only fires for {data, pagination}) leaves it wrapped.
-  // Same shape for /states and /cities below.
-  useEffect(() => {
-    apiClient
-      .get<{ data: Country[] }>('/locations/countries')
-      .then((r) => setCountries(r.data ?? []))
-      .catch(() => {});
-  }, []);
 
   // Fetch states when country changes
   useEffect(() => {

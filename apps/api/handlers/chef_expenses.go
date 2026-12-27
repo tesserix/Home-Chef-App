@@ -134,12 +134,17 @@ func (h *ChefExpensesHandler) CreateExpense(c *gin.Context) {
 		return
 	}
 
+	currency := services.KitchenCurrency(database.DB, chef.PayoutCountry)
+	if currency == "" {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Kitchen currency unavailable. Please try again later."})
+		return
+	}
 	expense := models.ChefExpense{
 		ChefID:      chef.ID,
 		UserID:      userID,
 		Category:    req.Category,
 		Amount:      services.Round2(req.Amount),
-		Currency:    services.ReportingCurrency(chef.PayoutCountry),
+		Currency:    currency,
 		Note:        req.Note,
 		ExpenseDate: day,
 		ReceiptPath: req.ReceiptPath,

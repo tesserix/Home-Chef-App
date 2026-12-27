@@ -1,3 +1,4 @@
+import { kitchenMoney, useKitchenMoney, useKitchenCurrency } from '@/shared/hooks/useKitchenMoney';
 import { motion } from 'framer-motion';
 import { staggerContainer, fadeInUp } from '@/shared/utils/animations';
 import { useQuery } from '@tanstack/react-query';
@@ -13,7 +14,6 @@ import {
   UtensilsCrossed,
   TrendingUp,
 } from 'lucide-react';
-import { formatCurrency } from '@/shared/utils/format';
 import { Badge, OrderStatusBadge } from '@/shared/components/ui/Badge';
 import { Button } from '@/shared/components/ui/Button';
 import { UnacceptedOrdersAlert } from '../components/UnacceptedOrdersAlert';
@@ -24,6 +24,7 @@ import { UpcomingMeals } from '../components/UpcomingMeals';
 // ---------------------------------------------------------------------------
 
 interface DashboardStats {
+  currency?: string;
   todayRevenue: number;
   todayOrders: number;
   pendingOrders: number;
@@ -42,6 +43,7 @@ interface OrderItem {
 }
 
 interface Order {
+  currency?: string;
   id: string;
   orderNumber: string;
   customerName: string;
@@ -112,6 +114,7 @@ function WeeklyRevenueChart({
   data: number[];
   labels: string[];
 }) {
+  const formatCurrency = useKitchenMoney();
   const max = Math.max(...data, 1);
 
   return (
@@ -190,6 +193,7 @@ function WeeklyRevenueChart({
 }
 
 function PendingOrderCard({ order }: { order: Order }) {
+  const formatCurrency = useKitchenMoney(order.currency);
   return (
     <motion.div
       variants={fadeInUp}
@@ -243,6 +247,7 @@ function PendingOrderCard({ order }: { order: Order }) {
 }
 
 function RecentOrdersTable({ orders }: { orders: Order[] }) {
+  const currency = useKitchenCurrency();
   return (
     <motion.div
       variants={fadeInUp}
@@ -305,7 +310,7 @@ function RecentOrdersTable({ orders }: { orders: Order[] }) {
                   {(order.items ?? []).length} item{(order.items ?? []).length !== 1 && 's'}
                 </td>
                 <td className="whitespace-nowrap px-6 py-4 text-sm font-semibold text-ink">
-                  {formatCurrency(order.total)}
+                  {kitchenMoney(order.currency || currency)(order.total)}
                 </td>
                 <td className="whitespace-nowrap px-6 py-4">
                   <OrderStatusBadge status={order.status} size="sm" />
@@ -337,7 +342,7 @@ function RecentOrdersTable({ orders }: { orders: Order[] }) {
             </div>
             <div className="text-right">
               <p className="text-sm font-semibold text-ink">
-                {formatCurrency(order.total)}
+                {kitchenMoney(order.currency || currency)(order.total)}
               </p>
               <p className="text-xs text-ink-muted">{timeAgo(order.createdAt)}</p>
             </div>
@@ -458,6 +463,8 @@ export default function DashboardPage() {
   const recentOrders = orders?.slice(0, 8) ?? [];
 
   // Loading skeleton
+  const formatCurrency = useKitchenMoney(stats?.currency);
+
   if (statsLoading || ordersLoading) {
     return (
       <div className="space-y-6">

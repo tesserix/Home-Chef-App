@@ -1,3 +1,4 @@
+import { useKitchenMoney } from '@/shared/hooks/useKitchenMoney';
 import { useMemo, useState } from 'react';
 import { ChevronDown, Pencil, Check } from 'lucide-react';
 import {
@@ -35,6 +36,7 @@ export function DishPicker({
   label,
   placeholder = 'Choose a dish',
 }: DishPickerProps) {
+  const formatCurrency = useKitchenMoney();
   const { data: all = [], isLoading } = useMenuItemOptions();
   const options = useMemo(() => optionsForVariant(all, variant), [all, variant]);
 
@@ -88,7 +90,7 @@ export function DishPicker({
               </span>
               {picked && (
                 <span className="block truncate text-xs text-ink-muted tabular-nums">
-                  ₹{picked.price}
+                  {formatCurrency(picked.price)}
                   {picked.portionSize ? ` · ${picked.portionSize}` : ''}
                   {picked.serves > 1 ? ` · serves ${picked.serves}` : ''}
                 </span>
@@ -167,6 +169,7 @@ function OptionRow({
   selected: boolean;
   onSelect: () => void;
 }) {
+  const formatCurrency = useKitchenMoney();
   return (
     <button
       type="button"
@@ -180,7 +183,7 @@ function OptionRow({
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium text-foreground">{option.name}</span>
         <span className="block truncate text-xs text-ink-muted tabular-nums">
-          ₹{option.price}
+          {formatCurrency(option.price)}
           {option.portionSize ? ` · ${option.portionSize}` : ''}
           {option.serves > 1 ? ` · serves ${option.serves}` : ''}
           {/* An unavailable dish is still pickable: a plan is a schedule, and a

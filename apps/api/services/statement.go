@@ -108,6 +108,8 @@ func GenerateWeeklyStatements(ctx context.Context, weekStart, weekEnd time.Time)
 	type chefBucket struct {
 		userID         uuid.UUID
 		chefState      string
+		currency       string
+		mixedCurrency  bool
 		commissionRate float64
 		totals         EarningsTotals
 		// billed are the orders this statement bills and the net payout each is
@@ -120,8 +122,11 @@ func GenerateWeeklyStatements(ctx context.Context, weekStart, weekEnd time.Time)
 	for _, r := range rows {
 		b := buckets[r.ChefID]
 		if b == nil {
-			b = &chefBucket{userID: r.UserID, chefState: r.ChefState, commissionRate: flatRate}
+			b = &chefBucket{currency: r.Currency, userID: r.UserID, chefState: r.ChefState, commissionRate: flatRate}
 			buckets[r.ChefID] = b
+		}
+		if b.currency != r.Currency {
+			b.mixedCurrency = true
 		}
 		earnings := ComputeOrderEarnings(r.earningsInput(flatRate), b.chefState)
 		b.billed = append(b.billed, billedOrder{ID: r.OrderID, Net: earnings.NetPayout})
@@ -130,11 +135,15 @@ func GenerateWeeklyStatements(ctx context.Context, weekStart, weekEnd time.Time)
 
 	issued := 0
 	for chefID, b := range buckets {
+		if b.mixedCurrency || b.currency == "" {
+			log.Printf("weekly-statement: missing or mixed order currencies for chef=%s week=%s", chefID, weekStart.Format("2006-01-02"))
+			continue
+		}
 		if !claimStatementGeneration(ctx, chefID, weekStart) {
 			continue
 		}
 		b.totals.Round()
-		created, stmt, err := upsertWeeklyStatement(chefID, b.userID, weekStart, weekEnd, b.totals, b.billed)
+		created, stmt, err := upsertWeeklyStatement(chefID, b.userID, weekStart, weekEnd, b.currency, b.totals, b.billed)
 		if err != nil {
 			log.Printf("weekly-statement: persist failed for chef=%s week=%s: %v",
 				chefID, weekStart.Format("2006-01-02"), err)
@@ -165,7 +174,7 @@ func GenerateWeeklyStatements(ctx context.Context, weekStart, weekEnd time.Time)
 				chefID, weekStart.Format("2006-01-02"), rErr)
 		}
 		// Push the payout AFTER deductions — the number the chef will actually receive.
-		if err := sendStatementReadyPush(b.userID, weekStart, weekEnd, stmt.NetPayout); err != nil {
+		if err := sendStatementReadyPush(b.userID, weekStart, weekEnd, stmt.Currency, stmt.NetPayout); err != nil {
 			log.Printf("weekly-statement: push failed for chef=%s: %v", chefID, err)
 		}
 		issued++
@@ -233,7 +242,7 @@ func loadStatementOrderRows(weekStart, weekEnd time.Time) ([]statementOrderRow, 
 // the authoritative race-winner across pods. The created row is returned so the
 // caller can apply post-creation adjustments (penalty deductions, #834).
 func upsertWeeklyStatement(
-	chefID, userID uuid.UUID, weekStart, weekEnd time.Time, t EarningsTotals, billed []billedOrder,
+	chefID, userID uuid.UUID, weekStart, weekEnd time.Time, currency string, t EarningsTotals, billed []billedOrder,
 ) (bool, *models.WeeklyStatement, error) {
 	var existing models.WeeklyStatement
 	err := database.DB.
@@ -251,7 +260,7 @@ func upsertWeeklyStatement(
 		UserID:             userID,
 		WeekStart:          weekStart,
 		WeekEnd:            weekEnd,
-		Currency:           EarningsCurrency,
+		Currency:           currency,
 		OrdersCount:        t.OrdersCount,
 		GrossRevenue:       t.GrossRevenue,
 		PlatformCommission: t.PlatformCommission,
@@ -297,13 +306,13 @@ func claimStatementGeneration(ctx context.Context, chefID uuid.UUID, weekStart t
 	return acquired
 }
 
-func sendStatementReadyPush(userID uuid.UUID, weekStart, weekEnd time.Time, netPayout float64) error {
+func sendStatementReadyPush(userID uuid.UUID, weekStart, weekEnd time.Time, currency string, netPayout float64) error {
 	title := "Weekly statement ready"
 	body := fmt.Sprintf(
-		"Your settlement statement for %s–%s is ready. Net payout ₹%.2f.",
+		"Your settlement statement for %s–%s is ready. Net payout %s %.2f.",
 		weekStart.In(istLoc).Format("2 Jan"),
 		weekEnd.In(istLoc).AddDate(0, 0, -1).Format("2 Jan"),
-		netPayout,
+		currency, netPayout,
 	)
 	data := map[string]string{
 		"type":      "weekly_statement",

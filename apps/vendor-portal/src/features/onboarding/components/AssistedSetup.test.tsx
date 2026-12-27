@@ -6,6 +6,7 @@ import { apiClient } from '@/shared/services/api-client';
 import { AssistedSetup } from './AssistedSetup';
 
 vi.mock('@/shared/services/api-client', () => ({ apiClient: { get: vi.fn(), post: vi.fn() } }));
+vi.mock('../currency', () => ({ useOnboardingCurrency: () => 'AUD' }));
 vi.mock('@/app/store/onboarding-store', () => ({ useOnboardingStore: () => 'AU' }));
 
 it('asks before delegating, binds the reviewed revision and revokes only its grant', async () => {

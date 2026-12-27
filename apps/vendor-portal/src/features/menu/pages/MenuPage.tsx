@@ -1,3 +1,4 @@
+import { useKitchenMoney } from '@/shared/hooks/useKitchenMoney';
 import { AssistedSetup } from "@/features/onboarding/components/AssistedSetup";
 import { useState, useMemo } from 'react';
 import { Link } from 'react-router';
@@ -344,6 +345,7 @@ function MenuItemCard({
   onToggleAvailability,
   onDelete,
 }: MenuItemCardProps) {
+  const formatCurrency = useKitchenMoney();
   return (
     <Card
       padding="none"
@@ -431,11 +433,11 @@ function MenuItemCard({
           <div className="flex items-baseline gap-1 shrink-0">
             {item.comparePrice && item.comparePrice > item.price && (
               <span className="text-xs text-muted-foreground line-through">
-                ₹{item.comparePrice.toFixed(2)}
+                {formatCurrency(item.comparePrice)}
               </span>
             )}
             <span className="font-semibold text-primary">
-              ₹{item.price.toFixed(2)}
+              {formatCurrency(item.price)}
             </span>
           </div>
         </div>

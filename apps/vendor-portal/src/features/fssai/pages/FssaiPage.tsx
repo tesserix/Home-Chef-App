@@ -5,7 +5,7 @@ import { BadgeCheck, Upload } from 'lucide-react';
 import { Card } from '@/shared/components/ui/Card';
 import { Button } from '@/shared/components/ui/Button';
 import { Skeleton } from '@/shared/components/ui/Skeleton';
-import { formatCurrency } from '@/shared/utils/format';
+import { kitchenMoney } from '@/shared/utils/format';
 import {
   buildCashfreeCheckoutUrl,
   fssaiStatusLabel,
@@ -309,17 +309,18 @@ function NewRequestSection({
 }
 
 function QuoteCard({ quote }: { quote: FssaiQuote }) {
+  const money = kitchenMoney(quote.currency);
   return (
     <Card className="p-5">
       <h2 className="text-sm font-semibold text-foreground">What you pay</h2>
       {/* Every line is the server's. Rendered, never re-added — the figure a
           chef agrees to must be the figure charged. */}
       <dl className="mt-3 space-y-2 text-sm">
-        <QuoteRow label="FSSAI registration fee" value={quote.governmentFee} />
-        <QuoteRow label={`GST on it (${quote.gstPercent}%)`} value={quote.governmentTax} />
-        <QuoteRow label="Our filing fee" value={quote.serviceFee} />
-        <QuoteRow label={`GST on our fee (${quote.gstPercent}%)`} value={quote.serviceTax} />
-        <QuoteRow label="Total" value={quote.total} emphasis />
+        <QuoteRow label="FSSAI registration fee" value={money(quote.governmentFee)} />
+        <QuoteRow label={`GST on it (${quote.gstPercent}%)`} value={money(quote.governmentTax)} />
+        <QuoteRow label="Our filing fee" value={money(quote.serviceFee)} />
+        <QuoteRow label={`GST on our fee (${quote.gstPercent}%)`} value={money(quote.serviceTax)} />
+        <QuoteRow label="Total" value={money(quote.total)} emphasis />
       </dl>
       <p className="mt-3 text-xs text-ink-soft">
         The registration is issued in your name and stays yours. We pay FSSAI on your behalf out
@@ -335,13 +336,13 @@ function QuoteRow({
   emphasis,
 }: {
   label: string;
-  value: number;
+  value: string;
   emphasis?: boolean;
 }) {
   return (
     <div className={`flex justify-between ${emphasis ? 'font-semibold text-foreground' : ''}`}>
       <dt className={emphasis ? '' : 'text-ink-soft'}>{label}</dt>
-      <dd className="tabular-nums">{formatCurrency(value)}</dd>
+      <dd className="tabular-nums">{value}</dd>
     </div>
   );
 }
@@ -361,7 +362,7 @@ function DraftSection({ request, notice, onPay, onCancel, paying }: DraftProps) 
         <h2 className="text-sm font-semibold text-foreground">{request.kitchenName}</h2>
         <p className="mt-1 text-sm text-ink-soft">
           {request.termYears} year{request.termYears === 1 ? '' : 's'} ·{' '}
-          {formatCurrency(request.feeTotal)} · not sent yet
+          {kitchenMoney(request.currency)(request.feeTotal)} · not sent yet
         </p>
       </Card>
 
@@ -388,7 +389,7 @@ function DraftSection({ request, notice, onPay, onCancel, paying }: DraftProps) 
         {paying
           ? 'Opening payment…'
           : request.canPay
-            ? `Pay ${formatCurrency(request.feeTotal)} and apply`
+            ? `Pay ${kitchenMoney(request.currency)(request.feeTotal)} and apply`
             : 'Add your photo and photo ID to continue'}
       </Button>
 
@@ -481,7 +482,7 @@ function Tracker({ request }: { request: FssaiRequest }) {
         </div>
         <p className="mt-1 text-sm text-ink-soft">
           {request.kitchenName} · {request.termYears} year
-          {request.termYears === 1 ? '' : 's'} · {formatCurrency(request.feeTotal)} paid
+          {request.termYears === 1 ? '' : 's'} · {kitchenMoney(request.currency)(request.feeTotal)} paid
         </p>
       </Card>
 

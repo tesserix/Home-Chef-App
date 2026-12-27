@@ -61,8 +61,8 @@ func seedSunsetOrder(t *testing.T, db *gorm.DB, chefID uuid.UUID, number string,
 	id := uuid.New()
 	require.NoError(t, db.Exec(
 		`INSERT INTO orders (id, order_number, chef_id, status, delivered_at, subtotal, tax, tax_food,
-		   total, commission_rate, gateway_split_paise)
-		 VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+		   total, commission_rate, gateway_split_paise, currency)
+		 VALUES (?,?,?,?,?,?,?,?,?,?,?,'INR')`,
 		id.String(), number, chefID.String(), "delivered", weekStart.Add(36*time.Hour),
 		subtotal, 0.0, 0.0, subtotal, 0.06, splitPaise).Error)
 	return id
@@ -161,4 +161,33 @@ func TestGenerateWeeklyStatements_SplitOrderIsNeverPaidOnBothRails(t *testing.T)
 	require.NoError(t, db.Raw(`SELECT billed_statement_id FROM orders WHERE id = ?`, splitID.String()).
 		Row().Scan(&billed))
 	assert.Nil(t, billed, "no number of statement runs may claim an order the gateway already settled")
+}
+
+func TestWeeklyStatementPreservesOrderCurrency(t *testing.T) {
+	db := newSplitSunsetDB(t)
+	chefID := seedSunsetChef(t, db)
+	id := seedSunsetOrder(t, db, chefID, "LOCAL-1", 24, 0)
+	require.NoError(t, db.Exec("UPDATE orders SET currency = 'NZD' WHERE id = ?", id).Error)
+	start, end := splitSunsetWeek()
+	issued, err := GenerateWeeklyStatements(context.Background(), start, end)
+	require.NoError(t, err)
+	require.Equal(t, 1, issued)
+	var stmt models.WeeklyStatement
+	require.NoError(t, db.First(&stmt, "chef_id = ?", chefID).Error)
+	assert.Equal(t, "NZD", stmt.Currency)
+}
+
+func TestWeeklyStatementDoesNotSumMixedCurrencies(t *testing.T) {
+	db := newSplitSunsetDB(t)
+	chefID := seedSunsetChef(t, db)
+	seedSunsetOrder(t, db, chefID, "MIX-1", 500, 0)
+	id := seedSunsetOrder(t, db, chefID, "MIX-2", 20, 0)
+	require.NoError(t, db.Exec("UPDATE orders SET currency = 'AUD' WHERE id = ?", id).Error)
+	start, end := splitSunsetWeek()
+	issued, err := GenerateWeeklyStatements(context.Background(), start, end)
+	require.NoError(t, err)
+	require.Zero(t, issued)
+	var count int64
+	require.NoError(t, db.Model(&models.WeeklyStatement{}).Count(&count).Error)
+	require.Zero(t, count)
 }

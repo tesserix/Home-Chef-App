@@ -1,3 +1,4 @@
+import { useKitchenMoney, kitchenMoney } from '@/shared/hooks/useKitchenMoney';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { motion } from 'framer-motion';
@@ -5,7 +6,6 @@ import { useQuery } from '@tanstack/react-query';
 import { DollarSign, TrendingUp, Clock, Award, ArrowRight } from 'lucide-react';
 import { format } from 'date-fns';
 import { apiClient } from '@/shared/services/api-client';
-import { formatCurrency } from '@/shared/utils/format';
 import { Card } from '@/shared/components/ui/Card';
 import { Badge, type BadgeProps } from '@/shared/components/ui/Badge';
 import { Button } from '@/shared/components/ui/Button';
@@ -205,6 +205,7 @@ export default function EarningsPage() {
       apiClient.get<EarningsBreakdown>(`/chef/earnings/breakdown?period=${period}`),
   });
 
+  const formatCurrency = useKitchenMoney(data?.currency);
   const header = (
     <motion.div
       variants={fadeInUp}
@@ -464,6 +465,7 @@ export default function EarningsPage() {
 
 /** Money taken back out — one entry per refunded order, newest first. */
 function RefundsCard() {
+  const formatCurrency = useKitchenMoney();
   const { data: refunds = [], isLoading } = useRefunds();
 
   return (
@@ -549,7 +551,7 @@ function StatementsCard() {
                 </p>
                 <p className="text-xs text-ink-muted tabular-nums">
                   {s.ordersCount} order{s.ordersCount === 1 ? '' : 's'} ·{' '}
-                  {formatCurrency(s.netPayout)} net
+                  {kitchenMoney(s.currency)(s.netPayout)} net
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-3">

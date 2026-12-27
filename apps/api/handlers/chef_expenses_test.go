@@ -32,6 +32,8 @@ func setupExpenseDB(t *testing.T) *gorm.DB {
 		Logger: logger.Default.LogMode(logger.Silent),
 	})
 	require.NoError(t, err)
+	require.NoError(t, db.Exec("CREATE TABLE countries (code TEXT PRIMARY KEY, currency_code TEXT)").Error)
+	require.NoError(t, db.Exec("INSERT INTO countries VALUES ('IN','INR'),('AU','AUD'),('NZ','NZD')").Error)
 	require.NoError(t, db.Exec(`
 		CREATE TABLE chef_profiles (timezone text DEFAULT '',
 			id            TEXT PRIMARY KEY,

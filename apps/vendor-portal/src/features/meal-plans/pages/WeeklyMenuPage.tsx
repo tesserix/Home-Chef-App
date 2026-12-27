@@ -1,3 +1,4 @@
+import { useKitchenCurrency } from '@/shared/hooks/useKitchenMoney';
 import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { CalendarDays, Copy, Loader2 } from 'lucide-react';
@@ -56,6 +57,7 @@ const EMPTY_CELL: Cell = { name: '', price: '', serves: 1 };
 const cellKey = (dow: number, slot: MealSlot, variant: MealVariant) => `${dow}-${slot}-${variant}`;
 
 export default function WeeklyMenuPage() {
+  const currency = useKitchenCurrency();
   const { data, isLoading } = useWeeklyMenu();
   const save = useSaveWeeklyMenu();
 
@@ -297,7 +299,7 @@ export default function WeeklyMenuPage() {
                         />
 
                         <div className="mt-2 flex h-9 items-center rounded-lg border border-input bg-background px-2">
-                          <span className="text-sm text-muted-foreground">₹</span>
+                          <span className="text-sm text-muted-foreground">{currency}</span>
                           <input
                             className="w-full bg-transparent px-1 text-sm tabular-nums focus:outline-none"
                             placeholder="0"

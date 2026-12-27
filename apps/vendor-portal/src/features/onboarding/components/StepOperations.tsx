@@ -1,7 +1,8 @@
+import { useOnboardingCurrency } from '../currency';
 import { useOnboardingStore } from '@/app/store/onboarding-store';
 import { Input } from '@/shared/components/ui/Input';
 import { Card } from '@/shared/components/ui/Card';
-import { Clock, MapPin, IndianRupee, Truck } from 'lucide-react';
+import { Clock, MapPin, Banknote, Truck } from 'lucide-react';
 import type { OperatingHours } from '@/shared/types';
 
 interface Props {
@@ -29,6 +30,7 @@ const PREP_OPTIONS = [
 export function StepOperations({ errors }: Props) {
   const { data, updateData, updateHours } = useOnboardingStore();
 
+  const currency = useOnboardingCurrency(data.kitchenAddress.country);
   const toggleDay = (day: keyof OperatingHours) => {
     if (data.operatingHours[day]) {
       updateHours(day, undefined);
@@ -83,12 +85,12 @@ export function StepOperations({ errors }: Props) {
 
           <div>
             <label htmlFor="onboarding-minimum-order" className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-foreground">
-              <IndianRupee aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
+              <Banknote aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
               Minimum Order Value (Optional)
             </label>
             <div className="relative">
               <span aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
-                &#8377;
+                {currency}
               </span>
               <input
                 id="onboarding-minimum-order"
@@ -97,7 +99,7 @@ export function StepOperations({ errors }: Props) {
                 min={0}
                 value={data.minimumOrder}
                 onChange={(e) => updateData({ minimumOrder: Number(e.target.value) })}
-                className="w-full rounded-lg border-2 border-input bg-background py-2.5 pl-8 pr-4 text-sm shadow-sm transition-all hover:border-primary/30 focus:border-ring focus:outline-none focus:ring-4 focus:ring-ring/20"
+                className="w-full rounded-lg border-2 border-input bg-background py-2.5 pl-14 pr-4 text-sm shadow-sm transition-all hover:border-primary/30 focus:border-ring focus:outline-none focus:ring-4 focus:ring-ring/20"
                 placeholder="0"
               />
             </div>
@@ -111,7 +113,7 @@ export function StepOperations({ errors }: Props) {
             </label>
             <div className="relative">
               <span aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
-                &#8377;
+                {currency}
               </span>
               <input
                 id="onboarding-delivery-fee"
@@ -120,7 +122,7 @@ export function StepOperations({ errors }: Props) {
                 min={0}
                 value={data.deliveryFee}
                 onChange={(e) => updateData({ deliveryFee: Number(e.target.value) })}
-                className="w-full rounded-lg border-2 border-input bg-background py-2.5 pl-8 pr-4 text-sm shadow-sm transition-all hover:border-primary/30 focus:border-ring focus:outline-none focus:ring-4 focus:ring-ring/20"
+                className="w-full rounded-lg border-2 border-input bg-background py-2.5 pl-14 pr-4 text-sm shadow-sm transition-all hover:border-primary/30 focus:border-ring focus:outline-none focus:ring-4 focus:ring-ring/20"
                 placeholder="30"
               />
             </div>

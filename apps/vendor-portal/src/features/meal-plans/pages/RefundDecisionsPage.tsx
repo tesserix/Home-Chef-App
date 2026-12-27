@@ -1,10 +1,10 @@
+import { useKitchenMoney } from '@/shared/hooks/useKitchenMoney';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { Card } from '@/shared/components/ui/Card';
 import { Button } from '@/shared/components/ui/Button';
 import { Skeleton } from '@/shared/components/ui/Skeleton';
-import { formatCurrency } from '@/shared/utils/format';
 import {
   refundAtPercent,
   useRefundDecisions,
@@ -53,6 +53,7 @@ export function RefundDecisionsPage() {
 }
 
 function DecisionCard({ day }: { day: RefundDecisionDay }) {
+  const formatCurrency = useKitchenMoney();
   const submit = useSubmitRefundDecision();
   // Open at the floor: the chef's most protective option, and the one they are most
   // likely to want when they have already started cooking.
