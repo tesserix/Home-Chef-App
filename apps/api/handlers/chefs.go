@@ -2292,7 +2292,7 @@ func (h *ChefHandler) GetOrderDetail(c *gin.Context) {
 	// to a judgement — and nil unless risk enforcement is on.
 	detail.DisputeSignal = services.GetChefDisputeSignal(database.DB, order.CustomerID)
 	if c.GetString("kitchenRole") != "chef" {
-		detail.StripeReceipt = services.DirectReceipt(c.Request.Context(), &order)
+		detail.StripeReceipt = services.VendorReceipt(c.Request.Context(), database.DB, &order)
 	}
 
 	// The authoritative self-delivery CAPABILITY flag — the vendor app gates the

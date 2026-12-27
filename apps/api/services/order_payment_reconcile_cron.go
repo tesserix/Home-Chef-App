@@ -86,6 +86,9 @@ func runOrderPaymentReconcileScan(ctx context.Context) {
 	if n := reconcileOrderPayments(ctx, database.DB, time.Now()); n > 0 {
 		log.Printf("order-payment-reconcile: settled %d captured-but-unconfirmed order(s)", n)
 	}
+	if err := syncStripeReceipts(ctx, database.DB, time.Now().UTC(), DirectReceipt); err != nil {
+		log.Print("stripe receipt sync: scan failed")
+	}
 }
 
 // reconcileOrderPayments settles captured-but-unconfirmed order payments and
