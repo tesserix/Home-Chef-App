@@ -51,8 +51,8 @@ locals {
   account = "838547582458"
   hosts   = keys(local.sites)
   images = {
-    api        = "sha256:b6d37937acfa47406b270d75689b4d497d317ae6c181e932d6102e18c64b421d"
-    chef-agent = "sha256:d7bc39b9881f2a81d9d2cd15a1e380f54ae43b74c1a4e9d435309657358fc6b9"
+    api        = "sha256:d3800bc34c58deaf44fa46ecf2212f9b9bb0eab73b258b7ae0198594b594016e"
+    chef-agent = "sha256:3dfb958e1bbdf9d6523ad1d6e1d1b6593e695fc0792913e67bb27d413ff38e93"
     auth-bff   = "sha256:33718d70f0a4f48b461c54ea2d9007f56639d7d1f5e2c10c9763b3c1f5783311"
   }
   signup_parameter_arn = "arn:aws:ssm:ap-south-1:838547582458:parameter/fe3dr/production/slack/signup-webhook"
@@ -89,6 +89,7 @@ resource "aws_ecs_task_definition" "application" {
   container_definitions = jsonencode([
     {
       name              = "api", image = "${aws_ecr_repository.images["api"].repository_url}@${local.images["api"]}", essential = true,
+      dependsOn         = [{ containerName = "chef-agent", condition = "HEALTHY" }]
       memoryReservation = 320, portMappings = [{ containerPort = 8000 }], logConfiguration = local.log_configuration,
       environment = [for key, value in merge(local.docket_environment, {
         CHEF_AGENT_URL              = "http://127.0.0.1:8080"
@@ -147,7 +148,11 @@ resource "aws_ecs_task_definition" "application" {
     },
     {
       name              = "chef-agent"
-      image             = "${aws_ecr_repository.images["chef-agent"].repository_url}@${local.images["chef-agent"]}"
+      healthCheck = {
+        command = ["CMD", "/opt/adk-venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz',timeout=3).close()"]
+        interval = 10, timeout = 5, retries = 3, startPeriod = 45
+      }
+      image             = "${aws_ecr_repository.images["api"].repository_url}@${local.images["chef-agent"]}"
       memoryReservation = 256
       memory            = 512
       essential         = false
