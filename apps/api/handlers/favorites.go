@@ -179,10 +179,11 @@ func (h *FavoriteHandler) ListFavoriteDishes(c *gin.Context) {
 		if fav.MenuItem.ID == uuid.Nil {
 			continue
 		}
+		priced := customerMenuItem(&fav.MenuItem.Chef, fav.MenuItem)
 		responses = append(responses, models.FavoriteDishResponse{
 			ID:         fav.ID,
 			MenuItemID: fav.MenuItemID,
-			MenuItem:   fav.MenuItem.ToResponse(),
+			MenuItem:   priced.ToResponse(),
 			Chef: models.FavoriteDishChef{
 				ID:           fav.MenuItem.Chef.ID,
 				BusinessName: fav.MenuItem.Chef.BusinessName,

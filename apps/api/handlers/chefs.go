@@ -424,12 +424,23 @@ func (h *ChefHandler) SearchDishes(c *gin.Context) {
 	base.Count(&total)
 
 	var items []models.MenuItem
-	if err := base.Order("rating DESC, total_reviews DESC").
+	if err := base.Preload("Chef").Order("rating DESC, total_reviews DESC").
 		Offset(offset).Limit(limit).Find(&items).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Search failed"})
 		return
 	}
 
+	for i := range items {
+		chef := &items[i].Chef
+		if adjustedKitchen(chef) {
+			priced := customerMenuItem(chef, items[i])
+			rates := services.ResolveTaxRate(chef.PayoutCountry, chef.State).ComponentRates(false)
+			items[i].Price = models.PriceMenuOrder(models.PricingInput{
+				Subtotal: priced.Price, Rates: rates, Country: chef.PayoutCountry,
+			}).Total
+			items[i].Description = priced.Description
+		}
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"data": items,
 		"pagination": gin.H{
@@ -668,7 +679,12 @@ func (h *ChefHandler) GetChefMenu(c *gin.Context) {
 			items[i].RemainingToday = rem
 			items[i].SoldOut = soldOut
 		}
-		response := items[i].ToResponse()
+		priced := customerMenuItem(chef, items[i])
+		response := priced.ToResponse()
+		if adjustedKitchen(chef) {
+			response.VendorBasePrice = items[i].Price
+			response.MenuAdjustmentPercent = float64(menuAdjustmentBPS) / 100
+		}
 		response.IsAvailable = items[i].OfferedOn(capDay)
 		response.CustomerPrice = models.PriceMenuOrder(models.PricingInput{
 			Subtotal: response.Price, PlatformFee: response.Price * (feePercent / 100),

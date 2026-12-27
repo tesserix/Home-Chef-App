@@ -20,6 +20,7 @@ import (
 
 	"github.com/homechef/api/config"
 	"github.com/homechef/api/database"
+	"github.com/homechef/api/models"
 	"github.com/homechef/api/services"
 )
 
@@ -316,6 +317,16 @@ func TestDirectStripeMenuQuotePreservesBase(t *testing.T) {
 			require.False(t, matchesQuotedTotal(&stale, tc.total))
 			require.True(t, matchesQuotedTotal(&tc.total, tc.total))
 			require.True(t, matchesQuotedTotal(nil, tc.total))
+			chef := models.ChefProfile{PayoutCountry: tc.country}
+			chef.Mode = "live"
+			item := customerMenuItem(&chef, models.MenuItem{Price: 12.50})
+			body, err := json.Marshal(gin.H{"subtotal": item.Price, "fulfillment": "pickup"})
+			require.NoError(t, err)
+			current := quote(t, id, string(body))
+			require.Equal(t, 13.0, current["subtotal"])
+			require.Equal(t, 0.0, current["platformFee"])
+			require.Equal(t, models.RoundAmount(13+13*tc.rate/100), current["total"])
+			require.False(t, matchesQuotedTotal(&tc.total, current["total"].(float64)))
 		})
 	}
 }

@@ -152,6 +152,13 @@ func regionalWeeklyOrder(t *testing.T, testPayment bool, direct string) {
 	require.Equal(t, services.CurrencyForCountry(country), strings.ToLower(order.Currency))
 	require.Equal(t, 20, order.ScheduledFor.In(loc).Hour())
 	if direct != "" {
+		var stored models.MenuItem
+		require.NoError(t, db.First(&stored, dish.ID).Error)
+		require.Equal(t, 10.0, stored.Price)
+		var line models.OrderItem
+		require.NoError(t, db.Where("order_id = ?", order.ID).First(&line).Error)
+		require.Equal(t, 10.40, line.Price)
+		require.Equal(t, 10.40, order.Subtotal)
 		checkDirectPayment(t, db, &order, country)
 	} else if testPayment {
 		require.Equal(t, models.ChefModeTest, order.Mode)

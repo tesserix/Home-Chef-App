@@ -31,7 +31,7 @@ func checkDirectPayment(t *testing.T, db *gorm.DB, order *models.Order, country 
 	}
 	require.Zero(t, order.CommissionRate)
 	require.Zero(t, order.PlatformFee)
-	require.Equal(t, services.ToMinor(order.Total, order.Currency), 1000)
+	require.Equal(t, 1040, services.ToMinor(order.Total, order.Currency))
 	currency := strings.ToLower(order.Currency)
 	ownerSetup := standalone && !services.KitchenBound(order.ChefID)
 	intent := "pi_direct_" + country + order.Mode
@@ -41,12 +41,12 @@ func checkDirectPayment(t *testing.T, db *gorm.DB, order *models.Order, country 
 		token, signing = "rk_live_" + strings.Repeat("x", 32), "whsec_" + strings.Repeat("x", 32)
 		intent += "_owner"
 	}
-	paid := fmt.Sprintf(`{"id":%q,"amount":1000,"amount_received":1000,"currency":%q,"status":"succeeded","payment_method":{"type":"card"}}`,intent,currency)
+	paid := fmt.Sprintf(`{"id":%q,"amount":1040,"amount_received":1040,"currency":%q,"status":"succeeded","payment_method":{"type":"card"}}`,intent,currency)
 	created := 0
 	captured := false
 	http.DefaultTransport = regionalStripeTransport(func(r *http.Request) (*http.Response,error) {
 		require.Equal(t,"api.stripe.com",r.Host)
-		body := fmt.Sprintf(`{"id":%q,"amount":1000,"currency":%q,"status":"requires_payment_method","client_secret":"fixture"}`,intent,currency)
+		body := fmt.Sprintf(`{"id":%q,"amount":1040,"currency":%q,"status":"requires_payment_method","client_secret":"fixture"}`,intent,currency)
 		if standalone {
 			require.Empty(t, r.Header.Get("Stripe-Account"))
 			require.Equal(t, "Bearer "+token, r.Header.Get("Authorization"))
@@ -65,7 +65,7 @@ func checkDirectPayment(t *testing.T, db *gorm.DB, order *models.Order, country 
 			case "/v1/payment_intents":
 				created++
 				require.NoError(t,r.ParseForm())
-				require.Equal(t,"1000",r.Form.Get("amount"))
+				require.Equal(t,"1040",r.Form.Get("amount"))
 				require.Equal(t,currency,r.Form.Get("currency"))
 				require.NotEmpty(t,r.Header.Get("Idempotency-Key"))
 				for _, k := range []string{"application_fee_amount","on_behalf_of","transfer_data[destination]"} {
