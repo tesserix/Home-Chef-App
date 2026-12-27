@@ -21,7 +21,7 @@ Solo.io uses the existing authenticated OpenAI-compatible provider, vendor tenan
 
 ## Release gates
 
-The change is disabled without both queue URLs. Infrastructure is defined in `infra/aws/production/docket.tf` and defaults off. The existing vendor portal must be served for the web link to work.
+The API requires both queue URLs. Production uses the CloudFormation stack `fe3dr-production-docket` from `infra/aws/production/docket-stack/stack.yaml`. Terraform reads its outputs in `infra/aws/production/docket.tf`. The production variables enable workers. Development uses the independent Terraform module.
 
 - Run hosted API and PostgreSQL fixture tests, chef-agent mock gateway tests, vendor portal checks, mobile checks and Terraform validation. Confirm the actual gateway policy permits the vendor workload and the selected model supports structured text and vision.
 - Exercise the real queue path in an isolated environment. Verify the Pipe delivers a one-element array of objects, the second delivery is stale, and a forced gateway outage ends in a resumable pause. Verify alternate-account denial, a sixth image rejection and exactly one approval after a repeated submit.

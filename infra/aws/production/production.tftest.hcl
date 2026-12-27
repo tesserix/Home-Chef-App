@@ -1,5 +1,6 @@
 variables {
   adopt_ocr_worker = false
+  assisted_onboarding = false
 }
 
 mock_provider "cloudflare" {}
