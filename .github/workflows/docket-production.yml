@@ -31,7 +31,7 @@ jobs:
       - run: bash infra/aws/production/docket-release/check.sh
       - run: bash -n infra/aws/production/docket-release/deploy.sh
   production:
-    needs: verify
+    needs: [verify, portal]
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.approval == 'fe3dr_production-20261227000001'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 35
@@ -66,8 +66,35 @@ jobs:
           aws-region: ap-south-1
           allowed-account-ids: '838547582458'
       - uses: aws-actions/amazon-ecr-login@v2
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: vendor
+          path: ${{ runner.temp }}/vendor
       - name: Stage API, agent and approved production schema
         env:
           REVISION: ${{ inputs.revision }}
           PREVIOUS: ${{ inputs.previous }}
         run: bash infra/aws/production/docket-release/deploy.sh
+  portal:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - name: Build and test the portal
+        env:
+          VITE_API_URL: /api/v1
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          printf '//npm.pkg.github.com/:_authToken=%s\n' "$NODE_AUTH_TOKEN" >> ~/.npmrc
+          pnpm install --filter "./apps/vendor-portal..." --frozen-lockfile
+          pnpm --dir apps/vendor-portal exec vitest run
+          pnpm --dir apps/vendor-portal build
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: vendor
+          path: apps/vendor-portal/dist
+          retention-days: 1

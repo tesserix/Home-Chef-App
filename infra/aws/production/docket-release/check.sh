@@ -6,7 +6,7 @@ render() {
   jq -e --argjson revision 38 --arg previous previous --arg oldagent agent --arg api new --arg agent updated -f task.jq
 }
 render <<< "$fixture" | jq -e '
-  .containerDefinitions[0].environment == [{name:"DOCKET_SCHEMA_RELEASE",value:"20261227000001"}] and
+  .containerDefinitions[0].environment[0].value=="20261227000001" and (.containerDefinitions[0].environment[1].value|endswith("-start")) and (.containerDefinitions[0].environment[2].value|endswith("-work")) and
   .containerDefinitions[0].dependsOn[0].condition=="HEALTHY" and
   .containerDefinitions[1].image=="unchanged" and .containerDefinitions[2].image=="updated" and
   .containerDefinitions[2].healthCheck.command[0]=="CMD" and (has("revision")|not)'

@@ -7,7 +7,9 @@ select(.family == "fe3dr-production" and .revision == $revision and
 | del(.taskDefinitionArn,.revision,.status,.requiresAttributes,.compatibilities,.registeredAt,.registeredBy,.deregisteredAt)
 | (.containerDefinitions[] | select(.name=="api")) |= (
     .image = $api
-    | .environment += [{name:"DOCKET_SCHEMA_RELEASE",value:"20261227000001"}]
+    | .environment += [{name:"DOCKET_SCHEMA_RELEASE",value:"20261227000001"},
+        {name:"DOCKET_START_QUEUE",value:"https://sqs.ap-south-1.amazonaws.com/838547582458/fe3dr-production-docket-start"},
+        {name:"DOCKET_WORK_QUEUE",value:"https://sqs.ap-south-1.amazonaws.com/838547582458/fe3dr-production-docket-work"}]
     | .dependsOn += [{containerName:"chef-agent",condition:"HEALTHY"}])
 | (.containerDefinitions[] | select(.name=="chef-agent")) |= (
     .image = $agent

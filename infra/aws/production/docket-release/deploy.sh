@@ -35,3 +35,16 @@ aws ecs update-service --cluster "$cluster" --service "$cluster" --task-definiti
 aws ecs wait services-stable --cluster "$cluster" --services "$cluster"
 guard "$task"
 curl -fsS --retry 3 --max-time 15 https://api.fe3dr.com/health/ready | jq -e '.ready == true'
+bucket=s3://fe3dr-production-portals-838547582458/vendors.fe3dr.com
+test -s "$RUNNER_TEMP/vendor/index.html"
+[[ $(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' https://vendors.fe3dr.com/bff/api/v1/chef/onboarding/docket) == 401 ]]
+aws s3 cp "$RUNNER_TEMP/vendor/" "$bucket/" --recursive --exclude index.html --only-show-errors
+aws s3 cp "$RUNNER_TEMP/vendor/index.html" "$bucket/index.html" --content-type text/html --cache-control no-cache --only-show-errors
+for n in {1..12}; do
+  if curl -fsS --max-time 10 https://vendors.fe3dr.com/onboarding | cmp -s - "$RUNNER_TEMP/vendor/index.html"; then
+    python3 infra/aws/production/check-web.py
+    exit 0
+  fi
+  sleep 10
+done
+exit 1

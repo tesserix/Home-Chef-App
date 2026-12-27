@@ -284,17 +284,26 @@ run "stripe_test_slot" {
   }
 }
 
-run "provision_docket_before_enabling_workers" {
+run "production_docket_delivery" {
   command = plan
   variables {
-    provision_docket = true
+    assisted_onboarding = true
   }
   override_data {
     target = data.aws_ssm_parameter.endpoint
     values = { value = "prod-postgres.cp20a0gocbpb.ap-south-1.rds.amazonaws.com" }
   }
+  override_data {
+    target = data.aws_cloudformation_stack.docket[0]
+    values = {
+      outputs = {
+        StartUrl = "https://sqs.ap-south-1.amazonaws.com/838547582458/fe3dr-production-docket-start"
+        WorkUrl  = "https://sqs.ap-south-1.amazonaws.com/838547582458/fe3dr-production-docket-work"
+      }
+    }
+  }
   assert {
-    condition     = length(module.vendor_onboarding) == 1 && length(local.docket_environment) == 0
-    error_message = "Provision queues without enabling unfinished onboarding."
+    condition     = local.docket_environment.DOCKET_START_QUEUE != local.docket_environment.DOCKET_WORK_QUEUE && local.docket_environment.DOCKET_SCHEMA_RELEASE == "20261227000001"
+    error_message = "Production requires separate delivery queues and schema verification."
   }
 }
