@@ -21,16 +21,14 @@ jobs:
       - run: |
           bash -n infra/aws/production/direct-release/release.sh
           bash infra/aws/production/direct-release/check.sh
-          git fetch --no-tags --depth=1 origin 583ddae5df16b4b70949dc9dc1d6d39d79ca24a6
-          git diff --exit-code 583ddae5df16b4b70949dc9dc1d6d39d79ca24a6 HEAD -- apps/api apps/web apps/vendor-portal packages pnpm-lock.yaml infra/aws/Dockerfile.api ':!apps/api/handlers/payment.go' ':!apps/api/handlers/stripe_direct_pg_test.go'
-          test "$(git rev-parse HEAD:apps/api/handlers/payment.go)" = 9dda1b3e552db6a49b27a2408f49d8f031dfb1b0
-          test "$(git rev-parse HEAD:apps/api/handlers/stripe_direct_pg_test.go)" = 13cab7964e72f1f7248ca1f18408f3f8fcf640d3
+          git fetch --no-tags --depth=1 origin 40e577df450e39bbdca4768e02d3f1cbbc2c1352
+          git diff --exit-code 40e577df450e39bbdca4768e02d3f1cbbc2c1352 HEAD -- apps/api apps/vendor-portal packages pnpm-lock.yaml infra/aws/Dockerfile.api
   site:
     if: inputs.phase != 'publish'
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        app: [web, vendor-portal]
+        app: [vendor-portal]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

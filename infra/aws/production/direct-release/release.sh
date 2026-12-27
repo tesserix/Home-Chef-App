@@ -5,8 +5,8 @@ umask 077
 [[ $AWS_REGION == ap-south-1 && $(aws sts get-caller-identity --query Account --output text) == 838547582458 ]]
 cluster=fe3dr-production
 repo=838547582458.dkr.ecr.ap-south-1.amazonaws.com/fe3dr-production/api
-old=arn:aws:ecs:ap-south-1:838547582458:task-definition/fe3dr-production:25
-previous=sha256:aa2f67b2933c36a52de5b8f5ce0b7fd90bcd490a8ef999cc2c3e73b83c97f542
+old=arn:aws:ecs:ap-south-1:838547582458:task-definition/fe3dr-production:26
+previous=sha256:82db3af2199db994a828f3bb6ad24735a3efe0b8c536e9c10f904ac7e0649bbd
 folder=infra/aws/production/direct-release
 active() {
   aws ecs describe-services --cluster "$cluster" --services "$cluster" --query 'services[0].taskDefinition' --output text
@@ -33,7 +33,7 @@ git diff --exit-code "$source_commit" HEAD -- apps/api apps/vendor-portal apps/w
 digest=$(sed -n 's/^    api  *= "\(sha256:[0-9a-f]*\)"$/\1/p' infra/aws/production/runtime.tf)
 [[ $digest =~ ^sha256:[a-f0-9]{64}$ && $digest != "$previous" ]]
 [[ $(aws ecr describe-images --repository-name fe3dr-production/api --image-ids imageTag="$tag" --query 'imageDetails[0].imageDigest' --output text) == "$digest" ]]
-for app in web vendor-portal; do test -s "$RUNNER_TEMP/$app/index.html"; done
+test -s "$RUNNER_TEMP/vendor-portal/index.html"
 aws ecs describe-task-definition --task-definition "$old" --query taskDefinition |
   jq -e --arg image "$repo@$digest" --arg old "$repo@$previous" -f "$folder/task.jq" > "$RUNNER_TEMP/task.json"
 guard
@@ -48,10 +48,8 @@ publish_site() {
   aws s3 cp "$src/index.html" "$dst/index.html" --content-type text/html --cache-control no-cache --only-show-errors
 }
 publish_site vendor-portal vendors.fe3dr.com
-publish_site web fe3dr.com
 for n in {1..12}; do
-  if curl -fsS --max-time 10 https://vendors.fe3dr.com/dashboard | cmp -s - "$RUNNER_TEMP/vendor-portal/index.html" &&
-     curl -fsS --max-time 10 https://fe3dr.com/chefs | cmp -s - "$RUNNER_TEMP/web/index.html"; then
+  if curl -fsS --max-time 10 https://vendors.fe3dr.com/dashboard | cmp -s - "$RUNNER_TEMP/vendor-portal/index.html"; then
     python3 infra/aws/production/check-web.py
     exit 0
   fi
