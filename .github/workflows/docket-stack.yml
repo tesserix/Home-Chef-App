@@ -1,0 +1,33 @@
+name: Production onboarding delivery stack
+on:
+  pull_request:
+    paths: ['infra/aws/production/docket-stack/**', '.github/workflows/docket-stack.yml']
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - working-directory: infra/aws/production/docket-stack
+        run: |
+          python3 -m pip install 'cfn-lint>=1,<2'
+          cfn-lint -r ap-south-1 --non-zero-exit-code error -t stack.yaml
+          python3 - <<'PY'
+          import yaml
+          class Template(yaml.SafeLoader): pass
+          Template.add_multi_constructor("!", lambda loader, tag, node: loader.construct_scalar(node))
+          resources = yaml.load(open("stack.yaml"), Loader=Template)["Resources"]
+          assert len(resources) == 8
+          for key in ("Start", "Work", "Dead"):
+              assert resources[key]["Properties"]["SqsManagedSseEnabled"]
+          for key in ("Start", "Work"):
+              assert resources[key]["Properties"]["VisibilityTimeout"] > 40
+              assert resources[key]["Properties"]["RedrivePolicy"]["deadLetterTargetArn"] == "Dead.Arn"
+          assert resources["Pipe"]["Properties"]["Target"] == "Workflow"
+          assert resources["Workflow"]["Properties"]["StateMachineType"] == "STANDARD"
+          assert resources["Runtime"]["Properties"]["Roles"] == ["fe3dr-production-runtime"]
+          PY

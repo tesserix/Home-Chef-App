@@ -1,0 +1,140 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Fe3dr production onboarding checkpoint delivery in Mumbai
+Resources:
+  Dead:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: fe3dr-production-docket-dead
+      SqsManagedSseEnabled: true
+      MessageRetentionPeriod: 1209600
+  Start:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: fe3dr-production-docket-start
+      SqsManagedSseEnabled: true
+      VisibilityTimeout: 60
+      MessageRetentionPeriod: 21600
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt Dead.Arn
+        maxReceiveCount: 4
+  Work:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: fe3dr-production-docket-work
+      SqsManagedSseEnabled: true
+      VisibilityTimeout: 60
+      MessageRetentionPeriod: 21600
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt Dead.Arn
+        maxReceiveCount: 4
+  Runtime:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: fe3dr-production-docket-delivery
+      Roles: [fe3dr-production-runtime]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: sqs:SendMessage
+            Resource: !GetAtt Start.Arn
+          - Effect: Allow
+            Action: [sqs:ReceiveMessage, sqs:DeleteMessage]
+            Resource: !GetAtt Work.Arn
+  StateRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: states.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+              ArnEquals:
+                aws:SourceArn: !Sub 'arn:aws:states:${AWS::Region}:${AWS::AccountId}:stateMachine:fe3dr-production-docket'
+      Policies:
+        - PolicyName: dispatch
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: sqs:SendMessage
+                Resource: !GetAtt Work.Arn
+  Workflow:
+    Type: AWS::StepFunctions::StateMachine
+    Properties:
+      StateMachineName: fe3dr-production-docket
+      StateMachineType: STANDARD
+      RoleArn: !GetAtt StateRole.Arn
+      Definition:
+        StartAt: Dispatch
+        States:
+          Dispatch:
+            Type: Task
+            Resource: arn:aws:states:::sqs:sendMessage
+            Parameters:
+              QueueUrl: !Ref Work
+              MessageBody.$: States.JsonToString($[0])
+            Retry:
+              - ErrorEquals: [States.ALL]
+                IntervalSeconds: 2
+                MaxAttempts: 3
+                BackoffRate: 2
+            ResultPath: null
+            Next: GracePeriod
+          GracePeriod:
+            Type: Wait
+            Seconds: 40
+            Next: Recover
+          Recover:
+            Type: Task
+            Resource: arn:aws:states:::sqs:sendMessage
+            Parameters:
+              QueueUrl: !Ref Work
+              MessageBody.$: States.JsonToString($[0])
+            End: true
+  PipeRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: pipes.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+      Policies:
+        - PolicyName: relay
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [sqs:ReceiveMessage, sqs:DeleteMessage, sqs:GetQueueAttributes]
+                Resource: !GetAtt Start.Arn
+              - Effect: Allow
+                Action: states:StartExecution
+                Resource: !Ref Workflow
+  Pipe:
+    Type: AWS::Pipes::Pipe
+    Properties:
+      Name: fe3dr-production-docket
+      RoleArn: !GetAtt PipeRole.Arn
+      Source: !GetAtt Start.Arn
+      SourceParameters:
+        SqsQueueParameters:
+          BatchSize: 1
+      Target: !Ref Workflow
+      TargetParameters:
+        InputTemplate: '{"id":<$.body.id>,"revision":<$.body.revision>}'
+        StepFunctionStateMachineParameters:
+          InvocationType: FIRE_AND_FORGET
+Outputs:
+  StartUrl:
+    Value: !Ref Start
+  WorkUrl:
+    Value: !Ref Work
