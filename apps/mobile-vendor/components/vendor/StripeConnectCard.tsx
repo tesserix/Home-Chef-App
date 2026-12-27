@@ -34,7 +34,7 @@ interface PracticeStatus {
 
 export function StripeConnectCard({ country, currency }: { country: string; currency: string }) {
   const { showAlert } = useAlert();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const practice = useQuery({
     queryKey: ['chef', 'stripe-sandbox', country],
     queryFn: () => api.get<PracticeStatus>('/chef/stripe/sandbox').then(r => r.data),
@@ -54,7 +54,7 @@ export function StripeConnectCard({ country, currency }: { country: string; curr
   });
   const test = practice.data;
 
-  const { data, isLoading, refetch } = useStripeConnectStatus(open);
+  const { data, isLoading, isError, refetch } = useStripeConnectStatus(open);
   const enable = useMutation({
     mutationFn: () => api.put('/chef/payment-provider?environment=live', { provider: 'stripe', standalone: true }),
     onSuccess: async () => { await refetch(); },
@@ -166,7 +166,17 @@ export function StripeConnectCard({ country, currency }: { country: string; curr
               </View>
             ) : null}
 
-            {data?.standalone ? (
+            {isError || !data || (data.country && data.country !== country) ? (
+              <PrimaryButton label="Retry live status" onPress={() => void refetch()} />
+            ) : data.ownerSetup ? (
+              <>
+                <Text style={styles.para}>The kitchen owner can securely connect an existing Stripe account in the vendor portal. Choose Live in Settings, then return here.</Text>
+                <PrimaryButton label="Open Stripe settings" onPress={async () => {
+                  await WebBrowser.openBrowserAsync('https://vendors.fe3dr.com/settings?refresh=1');
+                  await refetch();
+                }} />
+              </>
+            ) : data.standalone ? (
               !data.directReady ? (
                 <Text style={styles.para}>
                   {data.liveBlocker === 'webhook_pending' ? 'Waiting for Stripe payment notifications to be configured.'

@@ -10,6 +10,10 @@ type Environment = 'sandbox' | 'live';
 interface Status {
   country: string;
   legacyAccountId?: string;
+  ownerSetup?: boolean;
+  accountId?: string;
+  kitchenName?: string;
+  kitchenId?: string;
   directCharges?: boolean;
   connected?: boolean;
   liveAvailable?: boolean;
@@ -97,6 +101,10 @@ export function StripeConnectCard({ country, owner = 'self' }: { country: string
       return <Button size="sm" isLoading={busy} onClick={() => action.mutate(data.ready ? 'checkout' : 'connect')}>
         {data.ready ? 'Pay ' + amount + ' with a test card' : data.connected ? 'Resume test onboarding' : 'Connect a test account'}
       </Button>;
+    }
+    if (data.ownerSetup && data.kitchenId && (country === 'AU' || country === 'NZ')) {
+      return <MerchantSetup key={data.kitchenId} kitchenId={data.kitchenId} name={data.kitchenName}
+        country={country} account={data.accountId} refresh={() => void status.refetch()} />;
     }
     if (!data.liveAvailable || !data.directCharges || data.liveBlocker) {
       return <>
@@ -205,4 +213,62 @@ function StripeCredentialForm({ accountId }: { accountId: string }) {
       </form>
     </details>
   );
+}
+
+function MerchantSetup({ kitchenId, name, country, account, refresh }: {
+  kitchenId: string; name?: string; country: 'AU' | 'NZ'; account?: string; refresh: () => void;
+}) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const url = 'https://api.fe3dr.com/api/webhooks/stripe?market=' + country + '&mode=live&merchant=1&kitchen=' + kitchenId;
+  const currency = country === 'AU' ? 'AUD' : 'NZD';
+  const fields = [
+    ['account', 'Stripe account ID', 'acct_'],
+    ['publishableKey', 'Live publishable key', 'pk_live_'],
+    ['secretKey', 'Restricted live key', 'rk_live_'],
+    ['webhookSecret', 'Webhook signing secret', 'whsec_'],
+  ] as const;
+  return <form className="space-y-4" autoComplete="off" onSubmit={async event => {
+    event.preventDefault();
+    if (saving) return;
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    form.reset();
+    setSaving(true);
+    setError('');
+    try {
+      await apiClient.put('/chef/stripe/merchant', {
+        kitchenId, country, ...Object.fromEntries(fields.map(([field]) => [field, String(values.get(field) ?? '').trim()])),
+      });
+      refresh();
+    } catch {
+      setError('Could not connect. Check the kitchen owner, Stripe account, country and live keys. Refresh before trying again.');
+    } finally {
+      setSaving(false);
+    }
+  }}>
+    <h3 className="font-semibold">Connect {name || 'your kitchen'} for {currency} payments</h3>
+    <p>Use your own verified {country} Stripe account. Customers pay you directly. Stripe processing fees apply. Fe3dr takes no commission.</p>
+    <ol className="list-decimal space-y-3 pl-5">
+      <li>In <a className="text-herb underline" href="https://dashboard.stripe.com/apikeys" target="_blank" rel="noreferrer">Stripe API keys</a>, create a restricted live key. Allow read access to Accounts, Events and Payment Methods, and write access to Payment Intents and Charges and Refunds. Never enter a full secret key.</li>
+      <li>In <a className="text-herb underline" href="https://dashboard.stripe.com/workbench/webhooks" target="_blank" rel="noreferrer">Stripe Webhooks</a>, add a live destination for Your account. Use this kitchen’s URL.
+        <code className="my-2 block select-all break-all rounded-lg bg-bone p-3 text-xs">{url}</code>
+        <details><summary className="cursor-pointer font-medium">Select these nine events</summary>
+          <ul className="break-all">{['payment_intent.succeeded','payment_intent.payment_failed','charge.refunded','refund.created','refund.updated','refund.failed','charge.dispute.created','charge.dispute.updated','charge.dispute.closed'].map(kind => <li key={kind}>{kind}</li>)}</ul>
+        </details>
+      </li>
+      <li>Enter the keys from that same account and destination. Fe3dr encrypts the keys for this kitchen.</li>
+    </ol>
+    {fields.map(([field, label, prefix]) => <label className="block font-medium" key={field}>{label}
+      <input type={field === 'secretKey' || field === 'webhookSecret' ? 'password' : 'text'} name={field}
+        autoComplete="off" required spellCheck={false} autoCapitalize="none" maxLength={512}
+        readOnly={field === 'account' && !!account} defaultValue={field === 'account' ? account : undefined}
+        placeholder={prefix + '…'} pattern={prefix + '[a-zA-Z0-9]+'} disabled={saving}
+        className="mt-1 block w-full rounded-lg border border-mist bg-bone p-3" />
+    </label>)}
+    {error && <p role="alert">{error}</p>}
+    <button className="rounded-lg bg-herb px-4 py-3 font-semibold text-white" type="submit" disabled={saving}>
+      {saving ? 'Checking account…' : 'Verify and enable live ' + currency + ' payments'}
+    </button>
+  </form>;
 }

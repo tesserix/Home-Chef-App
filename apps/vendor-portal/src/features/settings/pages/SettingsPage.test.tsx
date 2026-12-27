@@ -69,5 +69,14 @@ it('recovers from a failed request and displays the AU payment card', async () =
   failed = false;
   await act(async () => el.querySelector('button')!.click());
   await shows('Stripe payments');
+  expect(el.textContent).not.toContain('Set Up Payouts');
   expect(el.querySelector('[role=alert]')).toBeNull();
+});
+
+it('keeps the bank payout setup available in India', async () => {
+  vi.mocked(apiClient.get).mockImplementation(async path => path === '/chef/settings'
+    ? { notifications: {} } : { payoutCountry: 'IN' });
+  render();
+  await shows('Set Up Payouts');
+  expect(el.textContent).not.toContain('Stripe payments');
 });

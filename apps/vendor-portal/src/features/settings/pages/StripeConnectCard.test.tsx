@@ -116,3 +116,15 @@ it('links the existing merchant only on explicit activation without creating a C
   expect(apiClient.post).not.toHaveBeenCalled();
   expect(apiClient.put).toHaveBeenCalledExactlyOnceWith('/chef/payment-provider?environment=live', { provider: 'stripe', standalone: true });
 });
+
+it('offers private setup for the selected NZ kitchen only in Live', async () => {
+  vi.mocked(apiClient.get).mockResolvedValue({ country: 'NZ', ownerSetup: true, kitchenId: 'test-kitchen', standalone: true });
+  act(() => root.render(<QueryClientProvider client={client}><StripeConnectCard country="NZ" /></QueryClientProvider>));
+  expect(container.querySelector('input[type=password]')).toBeNull();
+  await click('Live');
+  await settled(() => expect(container.textContent).toContain('market=NZ&mode=live&merchant=1&kitchen=test-kitchen'));
+  expect(container.querySelectorAll('input[type=password]')).toHaveLength(2);
+  expect(apiClient.put).not.toHaveBeenCalled();
+  await click('Sandbox');
+  expect(container.querySelector('input[type=password]')).toBeNull();
+});

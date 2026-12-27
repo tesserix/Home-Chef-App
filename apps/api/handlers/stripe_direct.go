@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"strings"
 
+	"github.com/google/uuid"
 	"github.com/homechef/api/models"
 	"github.com/homechef/api/services"
 	"gorm.io/gorm"
@@ -14,7 +15,7 @@ import (
 
 // Bind the signed event to the frozen order before any payment, refund or
 // dispute mutation. A merchant can also receive unrelated payments in Stripe.
-func stripeEventOwner(db *gorm.DB, kind, account, slot, market string, raw json.RawMessage) (bool, error) {
+func stripeEventOwner(db *gorm.DB, kind, account, slot, market string, raw json.RawMessage, kitchen uuid.UUID) (bool, error) {
 	var obj struct {
 		ID string `json:"id"`
 		PaymentIntent string `json:"payment_intent"`
@@ -41,7 +42,10 @@ func stripeEventOwner(db *gorm.DB, kind, account, slot, market string, raw json.
 	if res.Error != nil || res.RowsAffected == 0 {
 		return false, res.Error
 	}
-	if services.IsKitchenRoute(account) && services.KitchenRoute(order.ChefID) != account {
+	if kitchen != uuid.Nil && order.ChefID != kitchen {
+		return false, nil
+	}
+	if kitchen == uuid.Nil && services.IsKitchenRoute(account) && services.KitchenRoute(order.ChefID) != account {
 		return false, nil
 	}
 	if order.StripeDirectAccount != account {

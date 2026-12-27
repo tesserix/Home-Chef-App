@@ -1,6 +1,8 @@
 package handlers
 
 import (
+	"bytes"
+	"encoding/base64"
 	"fmt"
 	"io"
 	"net/http"
@@ -19,7 +21,7 @@ func merchantFixture(country string) string {
 	return fmt.Sprintf(`{"id":"acct_fixture","country":%q,"default_currency":%q,"charges_enabled":true,"payouts_enabled":true,"details_submitted":true}`, country, services.CurrencyForCountry(country))
 }
 
-func prepareKitchenMerchant(t *testing.T, db *gorm.DB, chef, user uuid.UUID, country string) {
+func prepareKitchenMerchant(t *testing.T, db *gorm.DB, chef, user uuid.UUID, country string, ownerSetup bool) {
 	t.Helper()
 	original := http.DefaultTransport
 	var setting models.PlatformSettings
@@ -29,7 +31,7 @@ func prepareKitchenMerchant(t *testing.T, db *gorm.DB, chef, user uuid.UUID, cou
 		db.Model(&setting).Update("value", setting.Value)
 	})
 	enabled := "true"
-	if country == "AU" {
+	if ownerSetup || country == "AU" {
 		enabled = "false"
 	}
 	require.NoError(t, db.Model(&models.PlatformSettings{}).Where("id=?", setting.ID).Update("value", enabled).Error)
@@ -43,6 +45,31 @@ func prepareKitchenMerchant(t *testing.T, db *gorm.DB, chef, user uuid.UUID, cou
 		require.Empty(t, r.Header.Get("Stripe-Account"))
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(merchantFixture(country)))}, nil
 	})
+	if ownerSetup {
+		t.Setenv("STRIPE_KITCHEN_ID", "")
+		t.Setenv("STRIPE_KITCHEN_ACCOUNT", "")
+		t.Setenv("STRIPE_VAULT_KEY", base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{4}, 32)))
+		t.Setenv("STRIPE_OWNER_SETUP", "true")
+		t.Cleanup(func() { db.Where("scope LIKE ?", "%"+chef.String()+"%").Delete(&models.StripeCredential{}) })
+		join := func(actor uuid.UUID, country, key string, want int) {
+			w := callPay(actor, "PUT", "/merchant", func(r *gin.Engine, _ *PaymentHandler) {
+				r.PUT("/merchant", NewStripeConnectHandler().EnableOwnerStripe)
+			}, map[string]any{"country":country, "secretKey":key, "publishableKey":"pk_live_ownerfixture123456",
+				"webhookSecret":"whsec_ownerfixture123456", "account":"acct_fixture", "kitchenId":chef.String()})
+			require.Equal(t, want, w.Code, w.Body.String())
+			require.NotContains(t, w.Body.String(), key)
+			require.NotContains(t, w.Body.String(), "whsec_")
+		}
+		key := "rk_live_ownerfixture123456"
+		join(uuid.New(), country, key, 403)
+		join(user, "IN", key, 422)
+		join(user, country, "sk_live_ownerfixture123456", 422)
+		join(user, country, key, 200)
+		join(user, country, key, 409)
+		require.False(t, services.MarketLiveEnabled(db, country))
+		require.Nil(t, services.StripeForOrder(&models.Order{ChefID:uuid.New(), Mode:"live", Currency:strings.ToUpper(services.CurrencyForCountry(country)), StripeDirectAccount:"merchant:acct_fixture"}))
+		return
+	}
 	activate := func(want int) {
 		w := callPay(user, "PUT", "/provider?environment=live", func(r *gin.Engine, _ *PaymentHandler) {
 			r.PUT("/provider", NewStripeConnectHandler().SetPaymentProvider)

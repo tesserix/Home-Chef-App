@@ -34,7 +34,9 @@ func checkWeeklyStripeCancellation(t *testing.T, db *gorm.DB, order models.Order
 	count := 0
 	http.DefaultTransport = regionalStripeTransport(func(r *http.Request) (*http.Response, error) {
 		require.Equal(t, "https://api.stripe.com/v1/refunds", r.URL.String())
-		if order.Mode == "live" {
+		if order.Mode == "live" && !services.KitchenBound(order.ChefID) {
+			require.Equal(t, "Bearer rk_live_ownerfixture123456", r.Header.Get("Authorization"))
+		} else if order.Mode == "live" {
 			require.Equal(t, "Bearer rk_live_fixture", r.Header.Get("Authorization"))
 		} else {
 			require.Equal(t, "Bearer sk_test_fixture", r.Header.Get("Authorization"))

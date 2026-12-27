@@ -68,24 +68,31 @@ func kitchenStripe(id uuid.UUID, route string) *StripeClient {
 // Recheck ownership and capabilities before a new reservation or intent.
 func KitchenStripeStatus(ctx context.Context, chef *models.ChefProfile) string {
 	route := KitchenRoute(chef.ID)
-	if chef.Mode != models.ChefModeLive || !chef.IsVerified || chef.PayoutCountry != KitchenMarket() || route == "" ||
+	if !KitchenBound(chef.ID) {
+		route = chef.StripeAccountID
+	}
+	if chef.Mode != models.ChefModeLive || !chef.IsVerified || route == "" ||
 		(chef.StripeAccountID != "" && chef.StripeAccountID != route) {
 		return "merchant_mismatch"
 	}
-	st := kitchenStripe(chef.ID, route)
+	st := MerchantClient(chef.ID, chef.PayoutCountry, route)
 	if st == nil {
 		return "credentials_pending"
 	}
 	if !strings.HasPrefix(st.webhookSecret, "whsec_") {
 		return "webhook_pending"
 	}
+	return merchantAccountStatus(ctx, st, route, chef.PayoutCountry)
+}
+
+func merchantAccountStatus(ctx context.Context, st *StripeClient, route, country string) string {
 	raw, err := st.doFormRequestContext(ctx, http.MethodGet, "/account", nil, "")
 	var account struct {
 		StripeConnectAccountResponse
 		Currency string `json:"default_currency"`
 	}
 	if err != nil || json.Unmarshal(raw, &account) != nil || merchantPrefix+account.ID != route ||
-		account.Country != chef.PayoutCountry || account.Currency != CurrencyForCountry(chef.PayoutCountry) || !account.Details || !account.Charges || !account.Payouts {
+		account.Country != country || account.Currency != CurrencyForCountry(country) || !account.Details || !account.Charges || !account.Payouts {
 		return "merchant_unavailable"
 	}
 	return ""

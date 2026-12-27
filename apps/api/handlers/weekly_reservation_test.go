@@ -34,12 +34,15 @@ func TestRegionalWeeklyMenu(t *testing.T) {
 	t.Run("ordinary reservation", func(t *testing.T) { regionalWeeklyOrder(t, false, "") })
 	t.Run("test merchant payment", func(t *testing.T) { regionalWeeklyOrder(t, true, "") })
 	for _, market := range []string{"AU", "NZ"} {
+		t.Run("owner setup "+market, func(t *testing.T) { regionalWeeklyOrder(t, false, "owner-"+market) })
 		t.Run("standalone "+market, func(t *testing.T) { regionalWeeklyOrder(t, false, market) })
 		t.Run("direct "+market, func(t *testing.T) { regionalWeeklyOrder(t, true, market) })
 	}
 }
 
 func regionalWeeklyOrder(t *testing.T, testPayment bool, direct string) {
+	ownerSetup := len(direct) == 8 && direct[:6] == "owner-"
+	if ownerSetup { direct = direct[6:] }
 	country := "AU"
 	standalone := direct != "" && !testPayment
 	if direct != "" {
@@ -108,7 +111,7 @@ func regionalWeeklyOrder(t *testing.T, testPayment bool, direct string) {
 	}
 	require.NoError(t, db.Exec("UPDATE chef_profiles SET offers_pickup=true, accepting_orders=false, stripe_payouts_enabled=true, payout_country=? WHERE id=?", country, chef).Error)
 	if standalone {
-		prepareKitchenMerchant(t, db, chef, user, country)
+		prepareKitchenMerchant(t, db, chef, user, country, ownerSetup)
 	}
 	settings := models.ChefCapacitySettings{ChefID: chef, SlotsEnabled: true, CutoffEnabled: true,
 		DinnerSlotStart: "20:00", DinnerSlotEnd: "21:00", DinnerCutoff: "00:00"}

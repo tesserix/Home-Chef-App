@@ -92,10 +92,15 @@ describe('Stripe checkout', () => {
     expect(jest.mocked(initStripe).mock.calls[1]?.[0].stripeAccountId).toBeUndefined();
   });
 
-  it('shows the kitchen name for standalone Stripe without a Connect account', async () => {
-    await launchGateway('merchant', { ...payment, standalone: true, merchantName: 'Test Kitchen' });
-    expect(initStripe).toHaveBeenCalledWith(expect.objectContaining({ stripeAccountId: undefined }));
+  it.each(['AUD', 'NZD'])('shows the kitchen and uses its own %s key without Connect', async currency => {
+    await launchGateway('merchant', { ...payment, currency, publishableKey: 'pk_live_vendor', standalone: true, merchantName: 'Test Kitchen' });
+    expect(initStripe).toHaveBeenCalledWith(expect.objectContaining({ stripeAccountId: undefined, publishableKey: 'pk_live_vendor' }));
     expect(initPaymentSheet).toHaveBeenCalledWith(expect.objectContaining({ merchantDisplayName: 'Test Kitchen' }));
+  });
+
+  it('rejects conflicting vendor and platform routes before showing payment', async () => {
+    await expect(launchGateway('conflict', { ...payment, standalone: true, stripeAccountId: 'acct_other' })).rejects.toThrow();
+    expect(initPaymentSheet).not.toHaveBeenCalled();
   });
 
   it('allows delayed payments only on an eligible Australian intent', async () => {
