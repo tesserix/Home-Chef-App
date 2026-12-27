@@ -246,7 +246,7 @@ function MenuItemForm({ id }: { id?: string }) {
     queryKey: ['chef-profile'],
     queryFn: () => apiClient.get<{ country?: string; currency?: string }>('/chef/profile'),
   });
-  const currency = profile.data?.currency ?? 'INR';
+  const currency = profile.data?.currency;
   const [showNewCategoryDialog, setShowNewCategoryDialog] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState('');
 
@@ -643,7 +643,7 @@ function MenuItemForm({ id }: { id?: string }) {
     );
   }
 
-  if (!profile.data) {
+  if (!profile.data || !currency) {
     return <p role="alert">Couldn’t load kitchen or dish details. <Link to="/menu">Return to menu</Link></p>;
   }
 

@@ -1,3 +1,5 @@
+import { kitchenMoney } from '@/shared/hooks/useKitchenMoney';
+import { useOnboardingCurrency } from '../currency';
 import { useOnboardingStore } from '@/app/store/onboarding-store';
 import { Card } from '@/shared/components/ui/Card';
 import { Badge } from '@/shared/components/ui/Badge';
@@ -10,7 +12,7 @@ import {
   Shield,
   CheckCircle2,
   AlertCircle,
-  IndianRupee,
+  Banknote,
   Truck,
 } from 'lucide-react';
 
@@ -64,6 +66,7 @@ export function StepReview({ onEdit }: { onEdit: (step: number) => void }) {
   const missingDocs = requiredDocs.filter((d) => !uploadedTypes.includes(d as never));
 
   const addr = data.kitchenAddress;
+  const money = kitchenMoney(useOnboardingCurrency(addr.country));
   const addressStr = [addr.line1, addr.line2, addr.city, addr.state, addr.postalCode]
     .filter(Boolean)
     .join(', ');
@@ -171,12 +174,12 @@ export function StepReview({ onEdit }: { onEdit: (step: number) => void }) {
               <Field label="Delivery Radius" value={`${data.serviceRadius} km`} />
             </div>
             <div className="flex items-center gap-2">
-              <IndianRupee className="h-4 w-4 text-muted-foreground" />
-              <Field label="Min Order" value={`₹${data.minimumOrder}`} />
+              <Banknote className="h-4 w-4 text-muted-foreground" />
+              <Field label="Min Order" value={money(data.minimumOrder ?? 0)} />
             </div>
             <div className="flex items-center gap-2">
               <Truck className="h-4 w-4 text-muted-foreground" />
-              <Field label="Delivery Fee" value={`₹${data.deliveryFee}`} />
+              <Field label="Delivery Fee" value={money(data.deliveryFee ?? 0)} />
             </div>
           </div>
           <div>

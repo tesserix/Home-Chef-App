@@ -54,12 +54,18 @@ func TestGetChefProfile_MealsOnlyKitchenSellsNoBakery(t *testing.T) {
 func TestGetChefProfile_ReturnsTheKitchenMarket(t *testing.T) {
 	db := setupChefGuardDB(t)
 	userID, chefID := seedLiveKitchen(t, db)
+	require.NoError(t, db.Exec("CREATE TABLE countries (code TEXT PRIMARY KEY, currency_code TEXT)").Error)
+	require.NoError(t, db.Exec("INSERT INTO countries VALUES ('IN','INR'),('AU','AUD'),('NZ','NZD')").Error)
 	require.NoError(t, db.Exec(`UPDATE chef_profiles SET payout_country = 'AU' WHERE id = ?`, chefID.String()).Error)
 
 	body := getChefProfile(t, userID)
 
 	require.Equal(t, "AU", body["country"])
 	require.Equal(t, "AUD", body["currency"])
+	require.NoError(t, db.Exec("UPDATE countries SET currency_code = 'USD' WHERE code = 'AU'").Error)
+	require.Equal(t, "USD", getChefProfile(t, userID)["currency"])
+	require.NoError(t, db.Exec("UPDATE chef_profiles SET payout_country = 'ZZ'").Error)
+	require.Empty(t, getChefProfile(t, userID)["currency"])
 }
 
 func TestGetChefProfile_BakeryVerticalOffersBakeryWithoutTheOptIn(t *testing.T) {

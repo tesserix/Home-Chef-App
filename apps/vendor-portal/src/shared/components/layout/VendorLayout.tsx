@@ -1,3 +1,6 @@
+import { useQuery } from '@tanstack/react-query';
+import { apiClient } from '@/shared/services/api-client';
+import { KitchenCurrency } from '@/shared/hooks/useKitchenMoney';
 import { Navigate } from 'react-router';
 import { canOpen, currentKitchen } from '@/shared/services/kitchen-scope';
 import { KitchenTeam } from '@/shared/components/KitchenTeam';
@@ -6,8 +9,8 @@ import {
   LayoutDashboard,
   UtensilsCrossed,
   ClipboardList,
-  DollarSign,
-  ReceiptIndianRupee,
+  Wallet,
+  ReceiptText,
   Gift,
   User,
   Star,
@@ -50,8 +53,8 @@ const navigation = [
   { name: 'Capacity', href: '/capacity', icon: Gauge },
   { name: 'Orders', href: '/orders', icon: ClipboardList },
   { name: 'Cancellations', href: '/cancel-requests', icon: ClipboardList },
-  { name: 'Earnings', href: '/earnings', icon: DollarSign },
-  { name: 'Expenses & Tax', href: '/earnings/expenses', icon: ReceiptIndianRupee },
+  { name: 'Earnings', href: '/earnings', icon: Wallet },
+  { name: 'Expenses & Tax', href: '/earnings/expenses', icon: ReceiptText },
   { name: 'Rewards', href: '/rewards', icon: Gift },
   { name: 'Admin Requests', href: '/admin-requests', icon: ClipboardList },
   { name: 'Notifications', href: '/notifications', icon: Bell },
@@ -76,6 +79,13 @@ export function VendorLayout() {
   const isOnline = useOnlineStatus();
 
   const kitchen = currentKitchen();
+  const { data: chef } = useQuery({
+    queryKey: ['chef', 'profile', 'summary', user?.id, kitchen?.id],
+    queryFn: () => apiClient.get<{ businessName?: string; currency?: string }>('/chef/profile'),
+    staleTime: 5 * 60_000,
+    retry: false,
+    enabled: Boolean(user?.id),
+  });
   const { unreadCount, lastNotification } = useNotificationsWS(!kitchen || kitchen.primary);
 
   // Show toast when a new real-time notification arrives
@@ -221,7 +231,7 @@ export function VendorLayout() {
 
           {/* Account — top right, where every other product puts it. */}
           <div className="ml-2">
-            <AccountMenu displayName={displayName} email={user?.email} userId={user?.id} onLogout={logout} />
+            <AccountMenu displayName={displayName} email={user?.email} businessName={chef?.businessName?.trim()} onLogout={logout} />
           </div>
         </header>
 
@@ -237,7 +247,9 @@ export function VendorLayout() {
         <main id="main" className={`flex-1 overflow-y-auto ${isMobile ? 'pb-20' : ''}`}>
           <div className="mx-auto w-full max-w-6xl p-4 lg:p-8">
             <ErrorBoundary>
-              <Outlet />
+              <KitchenCurrency.Provider value={chef?.currency}>
+                <Outlet />
+              </KitchenCurrency.Provider>
             </ErrorBoundary>
           </div>
         </main>

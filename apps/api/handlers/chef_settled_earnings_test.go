@@ -335,6 +335,8 @@ func TestEarningsBreakdownUsesKitchenCurrency(t *testing.T) {
 	for _, tc := range []struct{ country, currency string }{{"IN", "INR"}, {"AU", "AUD"}, {"NZ", "NZD"}} {
 		t.Run(tc.country, func(t *testing.T) {
 			db, chef := setupSettledEarningsDB(t)
+			require.NoError(t, db.Exec("CREATE TABLE countries (code TEXT PRIMARY KEY, currency_code TEXT)").Error)
+			require.NoError(t, db.Exec("INSERT INTO countries VALUES ('IN','INR'),('AU','AUD'),('NZ','NZD')").Error)
 			require.NoError(t, db.Exec("ALTER TABLE chef_profiles ADD COLUMN user_id TEXT").Error)
 			require.NoError(t, db.Exec("ALTER TABLE chef_profiles ADD COLUMN payout_country TEXT").Error)
 			userID := uuid.New()

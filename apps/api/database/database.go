@@ -603,6 +603,9 @@ func Migrate() error {
 	if err := DB.Exec(directMenuSettingsSQL).Error; err != nil {
 		return fmt.Errorf("direct menu configuration: %w", err)
 	}
+	if err := SeedKitchenRewards(DB); err != nil {
+		return fmt.Errorf("kitchen rewards configuration: %w", err)
+	}
 	log.Println("Database migrations completed")
 	return nil
 }

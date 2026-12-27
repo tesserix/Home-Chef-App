@@ -18,7 +18,6 @@ package handlers
 
 import (
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -150,7 +149,7 @@ func (h *ChefEarningsHandler) GetEarningsBreakdown(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"cycleStart": cycleStart,
 		"cycleEnd":   cycleEnd,
-		"currency":   strings.ToUpper(services.CurrencyForCountry(chef.PayoutCountry)),
+		"currency":   services.KitchenCurrency(database.DB, chef.PayoutCountry),
 		"rates": breakdownRates{
 			PlatformCommission: effectiveCommission,
 			GST:                services.RateGST,

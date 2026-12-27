@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import { BadgeCheck, ChevronRight } from 'lucide-react';
-import { formatCurrency } from '@/shared/utils/format';
+import { kitchenMoney } from '@/shared/utils/format';
 import { useDocuments } from '@/features/documents/hooks/useDocuments';
 import { fssaiStatusLabel, isFssaiClosed, useFssaiQuote, useFssaiRequest } from '../hooks/useFssai';
 
@@ -44,7 +44,7 @@ export function FssaiOfferCard() {
           {live
             ? fssaiStatusLabel(live.status)
             : total
-              ? `We can obtain it for you. ${formatCurrency(total)} all in, including the government fee.`
+              ? `We can obtain it for you. ${kitchenMoney(quoteQuery.data?.quote.currency)(total)} all in, including the government fee.`
               : 'We can complete the whole application for you.'}
         </p>
       </div>

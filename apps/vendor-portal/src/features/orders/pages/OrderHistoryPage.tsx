@@ -1,4 +1,5 @@
-import { orderMoney, StripeReceipt } from '../components/StripeReceipt';
+import { kitchenMoney, useKitchenCurrency } from '@/shared/hooks/useKitchenMoney';
+import { StripeReceipt } from '../components/StripeReceipt';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { motion } from 'framer-motion';
@@ -53,6 +54,7 @@ function getDateRangeFilter(range: DateRange): string | undefined {
 }
 
 export default function OrderHistoryPage() {
+  const currency = useKitchenCurrency();
   const [dateRange, setDateRange] = useState<DateRange>('7days');
 
   const fromDate = getDateRangeFilter(dateRange);
@@ -202,7 +204,7 @@ export default function OrderHistoryPage() {
                     </p>
                   </div>
                   <span className="text-base font-medium text-foreground">
-                    {orderMoney(order.currency)(order.total ?? 0)}
+                    {kitchenMoney(order.currency || currency)(order.total ?? 0)}
                   </span>
                 </div>
 

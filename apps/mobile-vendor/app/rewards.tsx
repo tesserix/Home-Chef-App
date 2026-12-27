@@ -21,18 +21,18 @@ import { AlertCircle, ChevronLeft, Gift, Share2, Users } from 'lucide-react-nati
 import * as Haptics from 'expo-haptics';
 import { theme } from '@homechef/mobile-shared/theme';
 import { useChefRewards, useConvertRewards } from '../hooks/useChefRewards';
-import { useKitchenMoney } from '../hooks/useKitchenMarket';
+import { formatMoney } from '../lib/format';
 
 function fmtPts(value: number): string {
-  return value.toLocaleString('en-IN', { maximumFractionDigits: 0 });
+  return value.toLocaleString(undefined, { maximumFractionDigits: 2 });
 }
 
 const INK_RIPPLE = `${theme.colors.ink.DEFAULT}14`;
 
 export default function RewardsScreen() {
-  const money = useKitchenMoney();
   const { data, isLoading, isError, refetch, isRefetching } = useChefRewards();
   const convert = useConvertRewards();
+  const money = (amount: number) => formatMoney(amount, data?.referral.currency);
 
   async function onShare(): Promise<void> {
     if (!data) return;
@@ -132,46 +132,48 @@ export default function RewardsScreen() {
               <Text style={styles.cardTitle}>Reward points</Text>
             </View>
             <Text style={styles.points}>{fmtPts(data.loyalty.points)}</Text>
-            <Text style={styles.pointsSub}>
-              worth {money(data.loyalty.convertValue)} · lifetime {fmtPts(data.loyalty.lifetimePoints)} pts
-            </Text>
-            <View style={styles.progressTrack}>
-              <View
-                style={[
-                  styles.progressFill,
-                  {
-                    width: `${Math.min(100, (data.loyalty.points / data.loyalty.minConvertPoints) * 100)}%`,
-                  },
-                ]}
-              />
-            </View>
-            <Text style={styles.hint}>
-              Earn {data.loyalty.earnRate} pt per {money(1)} of delivered orders. Convert at{' '}
-              {fmtPts(data.loyalty.minConvertPoints)} points into cashback on your weekly payout.
-            </Text>
-            <Pressable
-              onPress={onConvert}
-              disabled={!data.loyalty.canConvert || convert.isPending}
-              accessibilityRole="button"
-              accessibilityLabel="Convert points to cashback"
-              android_ripple={{ color: INK_RIPPLE, borderless: false }}
-            >
-              {({ pressed }) => (
+            {data.loyalty.enabled ? <>
+              <Text style={styles.pointsSub}>
+                worth {money(data.loyalty.convertValue)} · lifetime {fmtPts(data.loyalty.lifetimePoints)} pts
+              </Text>
+              <View style={styles.progressTrack}>
                 <View
                   style={[
-                    styles.primaryBtn,
-                    (!data.loyalty.canConvert || convert.isPending) && styles.primaryBtnDisabled,
-                    pressed && Platform.OS === 'ios' && styles.primaryBtnPressed,
+                    styles.progressFill,
+                    {
+                      width: `${Math.min(100, (data.loyalty.points / data.loyalty.minConvertPoints) * 100)}%`,
+                    },
                   ]}
-                >
-                  <Text style={styles.primaryBtnText}>
-                    {data.loyalty.canConvert
-                      ? `Convert to ${money(data.loyalty.convertValue)} cashback`
-                      : `${fmtPts(Math.max(0, data.loyalty.minConvertPoints - data.loyalty.points))} points to go`}
-                  </Text>
-                </View>
-              )}
-            </Pressable>
+                />
+              </View>
+              <Text style={styles.hint}>
+                Earn {data.loyalty.earnRate} pt per {money(1)} of delivered orders. Convert at{' '}
+                {fmtPts(data.loyalty.minConvertPoints)} points into cashback on your weekly payout.
+              </Text>
+              <Pressable
+                onPress={onConvert}
+                disabled={!data.loyalty.canConvert || convert.isPending}
+                accessibilityRole="button"
+                accessibilityLabel="Convert points to cashback"
+                android_ripple={{ color: INK_RIPPLE, borderless: false }}
+              >
+                {({ pressed }) => (
+                  <View
+                    style={[
+                      styles.primaryBtn,
+                      (!data.loyalty.canConvert || convert.isPending) && styles.primaryBtnDisabled,
+                      pressed && Platform.OS === 'ios' && styles.primaryBtnPressed,
+                    ]}
+                  >
+                    <Text style={styles.primaryBtnText}>
+                      {data.loyalty.canConvert
+                        ? `Convert to ${money(data.loyalty.convertValue)} cashback`
+                        : `${fmtPts(Math.max(0, data.loyalty.minConvertPoints - data.loyalty.points))} points to go`}
+                    </Text>
+                  </View>
+                )}
+              </Pressable>
+            </> : <Text style={styles.body}>Points are currently paused in your market.</Text>}
           </View>
 
           {/* Referral */}
@@ -180,29 +182,31 @@ export default function RewardsScreen() {
               <Users size={18} color={theme.colors.ink.soft} />
               <Text style={styles.cardTitle}>Refer a chef</Text>
             </View>
-            <Text style={styles.body}>
-              You earn {money(data.referral.referrerAmount)}, they earn{' '}
-              {money(data.referral.refereeAmount)} — paid once their kitchen completes{' '}
-              {data.referral.milestoneOrders} orders.
-            </Text>
-            <View style={styles.codeBox}>
-              <Text style={styles.code} accessibilityLabel={`Your referral code is ${data.referral.code}`}>
-                {data.referral.code}
+            {data.referral.enabled ? <>
+              <Text style={styles.body}>
+                You earn {money(data.referral.referrerAmount)}, they earn{' '}
+                {money(data.referral.refereeAmount)} — paid once their kitchen completes{' '}
+                {data.referral.milestoneOrders} orders.
               </Text>
-            </View>
-            <Pressable
-              onPress={() => void onShare()}
-              accessibilityRole="button"
-              accessibilityLabel="Share your referral code"
-              android_ripple={{ color: INK_RIPPLE, borderless: false }}
-            >
-              {({ pressed }) => (
-                <View style={[styles.primaryBtn, pressed && Platform.OS === 'ios' && styles.primaryBtnPressed]}>
-                  <Share2 size={16} color={theme.colors.paper} />
-                  <Text style={styles.primaryBtnText}>Share code</Text>
-                </View>
-              )}
-            </Pressable>
+              <View style={styles.codeBox}>
+                <Text style={styles.code} accessibilityLabel={`Your referral code is ${data.referral.code}`}>
+                  {data.referral.code}
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => void onShare()}
+                accessibilityRole="button"
+                accessibilityLabel="Share your referral code"
+                android_ripple={{ color: INK_RIPPLE, borderless: false }}
+              >
+                {({ pressed }) => (
+                  <View style={[styles.primaryBtn, pressed && Platform.OS === 'ios' && styles.primaryBtnPressed]}>
+                    <Share2 size={16} color={theme.colors.paper} />
+                    <Text style={styles.primaryBtnText}>Share code</Text>
+                  </View>
+                )}
+              </Pressable>
+            </> : <Text style={styles.body}>Referral bonuses are currently unavailable in your market.</Text>}
             {data.referral.totalEarned > 0 ? (
               <Text style={styles.hint}>
                 Earned so far: {money(data.referral.totalEarned)}
@@ -236,7 +240,7 @@ export default function RewardsScreen() {
                     ]}
                   >
                     {r.status === 'rewarded'
-                      ? `+${money(r.reward)}`
+                      ? `+${formatMoney(r.reward, r.currency || data.referral.currency)}`
                       : r.status === 'pending'
                         ? 'In progress'
                         : 'Rejected'}

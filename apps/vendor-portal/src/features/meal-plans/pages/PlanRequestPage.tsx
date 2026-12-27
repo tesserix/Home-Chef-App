@@ -1,3 +1,4 @@
+import { useKitchenMoney } from '@/shared/hooks/useKitchenMoney';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ArrowLeft, Inbox } from 'lucide-react';
@@ -15,7 +16,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/shared/components/ui/Dialog';
-import { formatCurrency } from '@/shared/utils/format';
 import { usePlanRequest, useRespondToPlanRequest, type PlanRequestDay } from '../hooks/usePlanRequests';
 
 // Review one pending tiffin plan request — the web twin of the mobile review
@@ -41,6 +41,7 @@ function sortDays(days: PlanRequestDay[]): PlanRequestDay[] {
 }
 
 export function PlanRequestPage() {
+  const formatCurrency = useKitchenMoney();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { plan, isLoading } = usePlanRequest(id);
@@ -238,6 +239,7 @@ export function PlanRequestRow({
   plan: PlanRowPlan;
   tone?: 'pending' | 'upcoming';
 }) {
+  const formatCurrency = useKitchenMoney();
   const count = plan.days?.length ?? 0;
   const name =
     [plan.customer?.firstName, plan.customer?.lastName].filter(Boolean).join(' ') || 'Customer';

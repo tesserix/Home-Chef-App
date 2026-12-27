@@ -1,3 +1,4 @@
+import { useKitchenMoney } from '@/shared/hooks/useKitchenMoney';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { motion } from 'framer-motion';
@@ -44,9 +45,8 @@ interface DemandForecast {
   basis: string;
 }
 
-const inr = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
-
 export default function AnalyticsPage() {
+  const formatCurrency = useKitchenMoney();
   const [period, setPeriod] = useState<'7d' | '30d' | '90d'>('7d');
 
   const { data: analytics, isLoading } = useQuery({
@@ -126,9 +126,9 @@ export default function AnalyticsPage() {
       {/* Summary stat cards (#228) */}
       {analytics.summary && (
         <motion.div variants={fadeInUp} className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <StatCard label="Revenue" value={inr(analytics.summary.revenue)} />
+          <StatCard label="Revenue" value={formatCurrency(analytics.summary.revenue)} />
           <StatCard label="Orders" value={String(analytics.summary.orders)} />
-          <StatCard label="Avg order" value={inr(analytics.summary.aov)} />
+          <StatCard label="Avg order" value={formatCurrency(analytics.summary.aov)} />
           <StatCard label="Repeat customers" value={`${analytics.summary.repeatRate}%`} sub="ordered 2+ times" />
           <StatCard
             label="Issue rate"
@@ -309,6 +309,7 @@ export default function AnalyticsPage() {
 
 /** FY expense picture: monthly spend bars, category split, and net income. */
 function ExpensesSection() {
+  const formatCurrency = useKitchenMoney();
   const fy = currentFyStartYear();
   const { data: stmt } = useFYStatement(fy);
 
@@ -333,9 +334,9 @@ function ExpensesSection() {
       </div>
 
       <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatCard label="Net earnings (FY)" value={inr(stmt.netEarnings)} sub={`${stmt.ordersCount} delivered orders`} />
-        <StatCard label="Expenses (FY)" value={inr(stmt.totalExpenses)} sub={`${stmt.expenses.count} entries`} />
-        <StatCard label="Net income (pre-tax)" value={inr(stmt.netIncome)} sub="earnings − expenses" />
+        <StatCard label="Net earnings (FY)" value={formatCurrency(stmt.netEarnings)} sub={`${stmt.ordersCount} delivered orders`} />
+        <StatCard label="Expenses (FY)" value={formatCurrency(stmt.totalExpenses)} sub={`${stmt.expenses.count} entries`} />
+        <StatCard label="Net income (pre-tax)" value={formatCurrency(stmt.netIncome)} sub="earnings − expenses" />
       </div>
 
       {months.length === 0 ? (
@@ -356,7 +357,7 @@ function ExpensesSection() {
               {months.map((m) => (
                 <div key={m.month} className="flex min-w-[40px] flex-1 flex-col items-center gap-1">
                   <span className="text-[10px] font-medium text-ink-soft tabular-nums">
-                    {inr(m.amount)}
+                    {formatCurrency(m.amount)}
                   </span>
                   <div
                     className="w-full rounded-t-md bg-herb"
@@ -376,7 +377,7 @@ function ExpensesSection() {
                 <div key={c.category}>
                   <div className="flex items-center justify-between text-sm">
                     <span className="font-medium text-ink">{expenseCategoryLabel(c.category)}</span>
-                    <span className="text-ink-muted tabular-nums">{inr(c.amount)}</span>
+                    <span className="text-ink-muted tabular-nums">{formatCurrency(c.amount)}</span>
                   </div>
                   <div className="mt-1 h-2 rounded-full bg-mist">
                     <div

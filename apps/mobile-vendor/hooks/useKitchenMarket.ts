@@ -12,7 +12,7 @@ function useKitchenMarketQuery(enabled = true) {
     enabled,
     queryKey: ['chef', 'market', owner, kitchen ?? 'own'],
     queryFn: () =>
-      api.get<{ country?: string }>('/chef/profile').then((r) => r.data),
+      api.get<{ country?: string; currency?: string }>('/chef/profile').then((r) => r.data),
     staleTime: 5 * 60_000,
   });
 }
@@ -37,6 +37,6 @@ export function useKitchenMarketState(enabled = true): {
 
 // Formats an amount in the kitchen's own currency.
 export function useKitchenMoney(): (amount: number | null | undefined) => string {
-  const currency = useKitchenMarket()?.currency;
-  return (amount) => formatMoney(amount, currency);
+  const currency = useKitchenMarketQuery().data?.currency;
+  return (amount) => currency ? formatMoney(amount, currency) : '—';
 }

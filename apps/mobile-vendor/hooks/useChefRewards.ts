@@ -10,6 +10,7 @@ export interface ChefReferralProgress {
   deliveredOrders: number;
   milestoneOrders: number;
   reward: number;
+  currency?: string;
   createdAt: string;
   rewardedAt?: string;
 }

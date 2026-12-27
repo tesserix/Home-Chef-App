@@ -53,19 +53,26 @@ func (h *ChefRewardsHandler) GetChefRewards(c *gin.Context) {
 		return
 	}
 
+	program := services.KitchenRewards(database.DB, chef.PayoutCountry)
+	currency := program.Currency
+	if currency == "" {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Kitchen currency is unavailable. Please try again later."})
+		return
+	}
+
 	code, err := services.GetOrCreateReferralCode(database.DB, chef.UserID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to load your referral code"})
 		return
 	}
 
-	refCfg := services.GetChefReferralConfig(database.DB)
-	loyCfg := services.GetChefLoyaltyConfig(database.DB)
+	refCfg := program.Referral
+	loyCfg := program.Loyalty
 	progress := services.GetChefReferralProgress(database.DB, chef.ID)
 
 	var totalEarned float64
 	for _, p := range progress {
-		if p.Status == string(models.ChefReferralRewarded) {
+		if p.Status == string(models.ChefReferralRewarded) && p.Currency == currency {
 			totalEarned += p.Reward
 		}
 	}
@@ -76,10 +83,10 @@ func (h *ChefRewardsHandler) GetChefRewards(c *gin.Context) {
 	// Pending settlement credits, so the screen can show "on your next payout".
 	var pendingBonus float64
 	database.DB.Model(&models.ChefBonus{}).
-		Where("chef_id = ? AND status = ?", chef.ID, models.ChefBonusPending).
+		Where("chef_id = ? AND status = ? AND currency = ?", chef.ID, models.ChefBonusPending, currency).
 		Select("COALESCE(SUM(amount), 0)").Scan(&pendingBonus)
 
-	convertedThisMonth, cErr := services.ChefConvertedThisMonth(database.DB, chef.ID)
+	convertedThisMonth, cErr := services.ChefConvertedThisMonth(database.DB, chef.ID, currency)
 	if cErr != nil {
 		// Not fatal: showing the button and letting the server refuse is better
 		// than hiding a conversion the chef is entitled to.
@@ -94,7 +101,7 @@ func (h *ChefRewardsHandler) GetChefRewards(c *gin.Context) {
 			"referrerAmount":  refCfg.ReferrerAmount,
 			"refereeAmount":   refCfg.RefereeAmount,
 			"milestoneOrders": refCfg.MilestoneOrders,
-			"currency":        "INR",
+			"currency":        currency,
 			"totalEarned":     totalEarned,
 			"referrals":       progress,
 		},
@@ -141,7 +148,7 @@ func (h *ChefRewardsHandler) ConvertChefRewards(c *gin.Context) {
 		case errors.Is(err, services.ErrChefLoyaltyDisabled):
 			c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 		case errors.Is(err, services.ErrChefLoyaltyBelowMinimum):
-			cfg := services.GetChefLoyaltyConfig(database.DB)
+			cfg := services.KitchenRewards(database.DB, chef.PayoutCountry).Loyalty
 			c.JSON(http.StatusConflict, gin.H{
 				"error": fmt.Sprintf("You need at least %.0f points to convert.", cfg.MinConvertPoints),
 			})
@@ -149,11 +156,11 @@ func (h *ChefRewardsHandler) ConvertChefRewards(c *gin.Context) {
 			// A policy refusal, not a fault. Says what happened and that the
 			// points are safe — the default 500 would have read as "your
 			// cashback vanished".
-			cfg := services.GetChefLoyaltyConfig(database.DB)
+			program := services.KitchenRewards(database.DB, chef.PayoutCountry)
 			c.JSON(http.StatusConflict, gin.H{
 				"error": fmt.Sprintf(
-					"You've converted the most we allow in a month (₹%.0f). Your points are safe — convert again once the month rolls on.",
-					cfg.MonthlyConvertCap),
+					"You've converted the most we allow in a month (%s %.2f). Your points are safe — convert again once the month rolls on.",
+					program.Currency, program.Loyalty.MonthlyConvertCap),
 			})
 		default:
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not convert your points"})

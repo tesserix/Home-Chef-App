@@ -1,3 +1,4 @@
+import { useKitchenMoney, useKitchenCurrency } from '@/shared/hooks/useKitchenMoney';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
@@ -6,7 +7,6 @@ import { Card } from '@/shared/components/ui/Card';
 import { Button } from '@/shared/components/ui/Button';
 import { Badge } from '@/shared/components/ui/Badge';
 import { Skeleton } from '@/shared/components/ui/Skeleton';
-import { formatCurrency } from '@/shared/utils/format';
 import {
   useAvailableCateringRequests,
   useCateringBookings,
@@ -30,6 +30,7 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 
 export function CateringPage() {
+  const formatCurrency = useKitchenMoney();
   const [tab, setTab] = useState<Tab>('open');
   const requests = useAvailableCateringRequests();
   const quotes = useMyCateringQuotes();
@@ -122,6 +123,8 @@ function Empty({ text }: { text: string }) {
 }
 
 function RequestCard({ req }: { req: CateringRequest }) {
+  const currency = useKitchenCurrency();
+  const formatCurrency = useKitchenMoney();
   const submit = useSubmitCateringQuote();
   const [open, setOpen] = useState(false);
   const [menu, setMenu] = useState('');
@@ -214,7 +217,7 @@ function RequestCard({ req }: { req: CateringRequest }) {
             htmlFor={`price-${req.id}`}
             className="mt-3 block text-sm font-medium text-ink-soft"
           >
-            Price per head (₹)
+            Price per head{currency && ` (${currency})`}
           </label>
           <input
             id={`price-${req.id}`}

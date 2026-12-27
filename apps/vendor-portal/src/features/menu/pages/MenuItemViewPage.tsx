@@ -1,10 +1,11 @@
+import { useKitchenMoney } from '@/shared/hooks/useKitchenMoney';
 import { useParams, useNavigate, Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowLeft,
   Clock,
   Users,
-  IndianRupee,
+  Banknote,
   Pencil,
   Star,
   ShoppingBag,
@@ -19,6 +20,7 @@ import { Card } from '@/shared/components/ui/Card';
 import type { MenuItem } from '@/shared/types';
 
 export default function MenuItemViewPage() {
+  const formatCurrency = useKitchenMoney();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
@@ -156,9 +158,9 @@ export default function MenuItemViewPage() {
           <Card>
             <h2 className="text-lg font-semibold text-foreground mb-3">Pricing</h2>
             <div className="flex items-baseline gap-2">
-              <span className="font-display text-3xl font-semibold tabular-nums text-primary">₹{menuItem.price.toFixed(2)}</span>
+              <span className="font-display text-3xl font-semibold tabular-nums text-primary">{formatCurrency(menuItem.price)}</span>
               {(menuItem.comparePrice ?? 0) > 0 && (menuItem.comparePrice ?? 0) > menuItem.price && (
-                <span className="text-lg text-muted-foreground line-through">₹{(menuItem.comparePrice ?? 0).toFixed(2)}</span>
+                <span className="text-lg text-muted-foreground line-through">{formatCurrency(menuItem.comparePrice ?? 0)}</span>
               )}
             </div>
           </Card>
@@ -188,7 +190,7 @@ export default function MenuItemViewPage() {
               {menuItem.portionSize && (
                 <div className="flex items-center gap-3">
                   <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10">
-                    <IndianRupee className="h-4 w-4 text-primary" />
+                    <Banknote className="h-4 w-4 text-primary" />
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground">Portion Size</p>

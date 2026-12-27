@@ -1,4 +1,5 @@
-import { orderMoney, StripeReceipt } from '../components/StripeReceipt';
+import { kitchenMoney, useKitchenCurrency } from '@/shared/hooks/useKitchenMoney';
+import { StripeReceipt } from '../components/StripeReceipt';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { motion } from 'framer-motion';
@@ -43,6 +44,7 @@ const tabs: { key: LiveTab; label: string }[] = [
 ];
 
 export default function LiveOrdersPage() {
+  const currency = useKitchenCurrency();
   const [activeTab, setActiveTab] = useState<LiveTab>('all');
   const queryClient = useQueryClient();
 
@@ -223,7 +225,7 @@ export default function LiveOrdersPage() {
       ) : (
         <motion.div variants={staggerContainer} className="space-y-4">
           {filteredOrders.map((order) => {
-            const formatCurrency = orderMoney(order.currency);
+            const formatCurrency = kitchenMoney(order.currency || currency);
             const nextAction = getChefOrderAction(order.status, order.fulfillmentType, {
               offersSelfDelivery: order.offersSelfDelivery,
               riderDispatchAvailable: order.riderDispatchAvailable,

@@ -1,3 +1,4 @@
+import { useKitchenCurrency } from '@/shared/hooks/useKitchenMoney';
 import { useState, useEffect, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -17,7 +18,7 @@ import {
   Check,
   Clock,
   MapPin,
-  IndianRupee,
+  Banknote,
   Truck,
   Settings2,
   Shield,
@@ -71,6 +72,7 @@ const CUISINES = [
 ];
 
 export default function ProfilePage() {
+  const currency = useKitchenCurrency();
   const queryClient = useQueryClient();
   const [newSpecialty, setNewSpecialty] = useState('');
   const avatarInputRef = useRef<HTMLInputElement>(null);
@@ -524,12 +526,12 @@ export default function ProfilePage() {
 
             <div>
               <label htmlFor="profile-minimum-order" className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-ink-soft">
-                <IndianRupee aria-hidden="true" className="h-4 w-4 text-ink-muted" />
+                <Banknote aria-hidden="true" className="h-4 w-4 text-ink-muted" />
                 Minimum Order
               </label>
               <div className="relative">
                 <span aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-ink-muted">
-                  INR
+                  {currency}
                 </span>
                 <input
                   id="profile-minimum-order"
@@ -554,7 +556,7 @@ export default function ProfilePage() {
               </label>
               <div className="relative">
                 <span aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-ink-muted">
-                  INR
+                  {currency}
                 </span>
                 <input
                   id="profile-delivery-fee"

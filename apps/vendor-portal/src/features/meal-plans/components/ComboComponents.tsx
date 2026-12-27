@@ -1,3 +1,4 @@
+import { useKitchenMoney } from '@/shared/hooks/useKitchenMoney';
 import { useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import { useMenuItemOptions } from '../hooks/useMenuItemOptions';
@@ -128,14 +129,12 @@ export function ComboComponents({ value, onChange }: ComboComponentsProps) {
  * reasons about it: total, portion, how many it feeds, and the per-person figure
  * DERIVED rather than typed, so the two can never disagree.
  */
-export function cellSummary(price: number, portionSize: string, serves: number): string {
-  const bits = [`₹${Math.round(price)}`];
+export function cellSummary(formatCurrency: (value: number) => string, price: number, portionSize: string, serves: number): string {
+  const bits = [formatCurrency(price)];
   if (portionSize.trim()) bits.push(portionSize.trim());
   bits.push(serves > 1 ? `feeds ${serves}` : 'single portion');
   let out = bits.join(' · ');
-  // Only worth showing when it differs from the total — "₹140 per person" under
-  // "₹140" is noise.
-  if (serves > 1 && price > 0) out += `  →  ₹${Math.round(price / serves)} per person`;
+  if (serves > 1 && price > 0) out += `  →  ${formatCurrency(price / serves)} per person`;
   return out;
 }
 
@@ -148,10 +147,11 @@ export function PriceSummary({
   portionSize: string;
   serves: number;
 }) {
+  const formatCurrency = useKitchenMoney();
   if (!price) return null;
   return (
     <p className="mt-2 text-xs text-ink-soft tabular-nums">
-      {cellSummary(price, portionSize, serves)}
+      {cellSummary(formatCurrency, price, portionSize, serves)}
     </p>
   );
 }

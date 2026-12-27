@@ -69,10 +69,14 @@ func ComputeExpenseSummary(chefID uuid.UUID, country string, fyStartYear int, ti
 		return nil, fmt.Errorf("load fy expenses: %w", err)
 	}
 
+	currency := KitchenCurrency(database.DB, country)
+	if currency == "" {
+		return nil, fmt.Errorf("expense currency unavailable for market %q", country)
+	}
 	summary := &ExpenseSummary{
 		FYStartYear: fyStartYear,
 		FYLabel:     FYLabel(fyStartYear),
-		Currency:    ReportingCurrency(country),
+		Currency:    currency,
 		ByCategory:  []ExpenseCategoryTotal{},
 		ByMonth:     []ExpenseMonthTotal{},
 	}
@@ -193,7 +197,6 @@ func ComputeFYStatement(chefID uuid.UUID, fyStartYear int) (*FYStatement, error)
 		FYStartYear: fyStartYear,
 		FYLabel:     FYLabel(fyStartYear),
 		Period:      cal.PeriodLabel(fyStartYear),
-		Currency:    ReportingCurrency(chef.PayoutCountry),
 	}
 	for _, label := range cal.QuarterLabels() {
 		stmt.Quarters = append(stmt.Quarters, FYQuarter{Label: label})
@@ -227,6 +230,7 @@ func ComputeFYStatement(chefID uuid.UUID, fyStartYear int) (*FYStatement, error)
 	if err != nil {
 		return nil, err
 	}
+	stmt.Currency = expenses.Currency
 	stmt.Expenses = expenses
 	stmt.TotalExpenses = expenses.Total
 

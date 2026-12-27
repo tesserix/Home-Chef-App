@@ -22,14 +22,14 @@ import (
 // PlatformSettings `chef_loyalty.*` keys.
 type ChefLoyaltyConfig struct {
 	Enabled bool `json:"enabled"`
-	// EarnRate is points per ₹1 of delivered-order subtotal.
+	// EarnRate is points per unit of delivered-order subtotal.
 	EarnRate float64 `json:"earnRate"`
-	// RedeemRate is ₹ per point at conversion (10,000 pts × 0.005 = ₹50).
+	// RedeemRate is the amount per point in the kitchen’s payout currency.
 	RedeemRate float64 `json:"redeemRate"`
 	// MinConvertPoints is the balance a chef must reach before converting.
 	MinConvertPoints float64 `json:"minConvertPoints"`
 	// MonthlyConvertCap is the most a chef can convert in a rolling 30 days,
-	// in rupees. 0 disables the cap.
+	// in payout currency. 0 disables the cap.
 	//
 	// The customer programme has had one from the start; this side shipped with
 	// only a minimum, so the giveaway was bounded by nothing but order volume.
@@ -52,17 +52,17 @@ var ErrChefLoyaltyMonthlyCap = errors.New("monthly conversion cap reached")
 // Counts the BONUS rows rather than the points ledger: a bonus is what actually
 // costs money, and it survives the points being spent. Voided bonuses are
 // excluded — money an admin cancelled should not hold a chef's cap down.
-func ChefConvertedThisMonth(db *gorm.DB, chefID uuid.UUID) (float64, error) {
+func ChefConvertedThisMonth(db *gorm.DB, chefID uuid.UUID, currency string) (float64, error) {
 	var total float64
 	err := db.Model(&models.ChefBonus{}).
-		Where("chef_id = ? AND kind = ? AND status <> ? AND created_at >= ?",
+		Where("currency = ? AND chef_id = ? AND kind = ? AND status <> ? AND created_at >= ?", currency,
 			chefID, models.ChefBonusLoyaltyCashback, models.ChefBonusVoided,
 			time.Now().Add(-chefLoyaltyMonthlyWindow)).
 		Select("COALESCE(SUM(amount), 0)").Scan(&total).Error
 	return total, err
 }
 
-// GetChefLoyaltyConfig reads the program config with working defaults.
+// GetChefLoyaltyConfig reads the seeded India programme settings.
 //
 // What the programme COSTS is earn × redeem, not either number alone. At 1 point
 // per ₹1 and ₹0.05 a point it was 5% of subtotal — against a 6% commission, so
@@ -78,10 +78,7 @@ func ChefConvertedThisMonth(db *gorm.DB, chefID uuid.UUID) (float64, error) {
 // Every field is a PlatformSettings key, so the rate is an admin decision at
 // runtime and this is only where it starts.
 func GetChefLoyaltyConfig(db *gorm.DB) ChefLoyaltyConfig {
-	cfg := ChefLoyaltyConfig{
-		Enabled: true, EarnRate: 1, RedeemRate: 0.005,
-		MinConvertPoints: 10000, MonthlyConvertCap: 2000,
-	}
+	var cfg ChefLoyaltyConfig
 	var settings []models.PlatformSettings
 	db.Where("key LIKE ?", "chef_loyalty.%").Find(&settings)
 	for _, s := range settings {
@@ -115,11 +112,6 @@ func GetChefLoyaltyConfig(db *gorm.DB) ChefLoyaltyConfig {
 // Idempotent via the unique "cheforder:<orderID>" source key — a re-stamped
 // delivered status never double-earns. Never fatal to the caller.
 func EarnChefLoyaltyForOrder(db *gorm.DB, orderID uuid.UUID) {
-	cfg := GetChefLoyaltyConfig(db)
-	if !cfg.Enabled || cfg.EarnRate <= 0 {
-		return
-	}
-
 	var order models.Order
 	if err := db.Select("id, chef_id, status, subtotal").First(&order, "id = ?", orderID).Error; err != nil {
 		return
@@ -128,10 +120,14 @@ func EarnChefLoyaltyForOrder(db *gorm.DB, orderID uuid.UUID) {
 		return
 	}
 	var chef models.ChefProfile
-	if err := db.Select("id, user_id").First(&chef, "id = ?", order.ChefID).Error; err != nil {
+	if err := db.Select("id, user_id, payout_country").First(&chef, "id = ?", order.ChefID).Error; err != nil {
 		return
 	}
 
+	cfg := KitchenRewards(db, chef.PayoutCountry).Loyalty
+	if !cfg.Enabled || cfg.EarnRate <= 0 {
+		return
+	}
 	points := Round2(order.Subtotal * cfg.EarnRate)
 	if points <= 0 {
 		return
@@ -200,7 +196,11 @@ var (
 // decrement (`points >= balance`) makes a concurrent double-convert impossible;
 // the cashback lands on the next weekly settlement.
 func ConvertChefLoyalty(db *gorm.DB, chefID, userID uuid.UUID) (*models.ChefBonus, float64, error) {
-	cfg := GetChefLoyaltyConfig(db)
+	program, err := chefRewardProgram(db, chefID)
+	if err != nil {
+		return nil, 0, err
+	}
+	cfg := program.Loyalty
 	if !cfg.Enabled {
 		return nil, 0, ErrChefLoyaltyDisabled
 	}
@@ -219,11 +219,11 @@ func ConvertChefLoyalty(db *gorm.DB, chefID, userID uuid.UUID) (*models.ChefBonu
 	}
 
 	var bonus *models.ChefBonus
-	err := db.Transaction(func(tx *gorm.DB) error {
+	err = db.Transaction(func(tx *gorm.DB) error {
 		// Checked INSIDE the transaction: two conversions racing would each see
 		// the same "already converted" total outside it and both pass.
 		if cfg.MonthlyConvertCap > 0 {
-			converted, cerr := ChefConvertedThisMonth(tx, chefID)
+			converted, cerr := ChefConvertedThisMonth(tx, chefID, program.Currency)
 			if cerr != nil {
 				return cerr
 			}
@@ -251,7 +251,7 @@ func ConvertChefLoyalty(db *gorm.DB, chefID, userID uuid.UUID) (*models.ChefBonu
 			Kind:      models.ChefBonusLoyaltyCashback,
 			Status:    models.ChefBonusPending,
 			SourceKey: "chefconv:" + uuid.New().String(),
-			Currency:  EarningsCurrency,
+			Currency:  program.Currency,
 			Amount:    amount,
 			Reason:    fmt.Sprintf("Cashback — converted %.0f reward points", points),
 		}
@@ -265,7 +265,7 @@ func ConvertChefLoyalty(db *gorm.DB, chefID, userID uuid.UUID) (*models.ChefBonu
 			Points:      -points,
 			SourceKey:   "chefconvtxn:" + b.ID.String(),
 			BonusID:     &b.ID,
-			Description: fmt.Sprintf("Converted to ₹%.2f cashback", amount),
+			Description: fmt.Sprintf("Converted to %s %.2f cashback", program.Currency, amount),
 		}
 		if err := tx.Create(&txn).Error; err != nil {
 			return err

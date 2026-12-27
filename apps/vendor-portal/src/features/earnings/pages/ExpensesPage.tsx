@@ -1,3 +1,4 @@
+import { useKitchenMoney, useKitchenCurrency, kitchenMoney } from '@/shared/hooks/useKitchenMoney';
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { format } from 'date-fns';
@@ -14,7 +15,6 @@ import {
   SelectItem,
   SelectValue,
 } from '@/shared/components/ui/Select';
-import { formatCurrency } from '@/shared/utils/format';
 import { staggerContainer, fadeInUp } from '@/shared/utils/animations';
 import { downloadPdf } from '../hooks/useEarningsExtras';
 import {
@@ -60,6 +60,7 @@ function ExpenseForm({
   onSubmit: (input: ExpenseInput) => void;
   onCancel?: () => void;
 }) {
+  const currency = useKitchenCurrency();
   const [form, setForm] = useState<FormState>(initial);
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const uploadReceipt = useUploadReceipt();
@@ -111,7 +112,7 @@ function ExpenseForm({
         inputMode="decimal"
         min="0.01"
         step="0.01"
-        placeholder="Amount (₹)"
+        placeholder={currency ? `Amount (${currency})` : 'Amount'}
         aria-label="Amount"
         value={form.amount}
         onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))}
@@ -177,6 +178,7 @@ function Line({ label, amount, strong, negative }: {
   strong?: boolean;
   negative?: boolean;
 }) {
+  const formatCurrency = useKitchenMoney();
   return (
     <div className="flex items-center justify-between py-2">
       <span className={`text-sm ${strong ? 'font-semibold text-ink' : 'text-ink-soft'}`}>
@@ -337,7 +339,7 @@ export default function ExpensesPage() {
                 <div className="flex items-center justify-between py-3">
                   <span className="text-sm font-semibold text-ink">Net income (pre-tax)</span>
                   <span className="text-lg font-semibold text-herb tabular-nums">
-                    {formatCurrency(stmt.netIncome)}
+                    {kitchenMoney(stmt.currency)(stmt.netIncome)}
                   </span>
                 </div>
               </div>
@@ -404,7 +406,7 @@ export default function ExpensesPage() {
                       </a>
                     ) : null}
                     <p className="shrink-0 text-sm font-semibold text-ink tabular-nums">
-                      {formatCurrency(e.amount)}
+                      {kitchenMoney(e.currency)(e.amount)}
                     </p>
                     <div className="flex shrink-0 gap-1">
                       <Button

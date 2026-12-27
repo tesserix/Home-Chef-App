@@ -1,3 +1,5 @@
+import { useKitchenCurrency } from '@/shared/hooks/useKitchenMoney';
+import { useOnboardingCurrency } from '../currency';
 import { useEffect, useRef, useState } from 'react';
 import { ChefHat, X } from 'lucide-react';
 import { apiClient } from '@/shared/services/api-client';
@@ -50,9 +52,16 @@ function Photo({ id }: { id: string }) {
 }
 
 export function AssistedSetup({ refresh, pending = false }: { pending?: boolean; refresh?: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const country = useOnboardingStore(s => s.data.kitchenAddress.country);
-  const currency = country === 'AU' ? 'AUD' : country === 'NZ' ? 'NZD' : 'INR';
+  const draftCurrency = useOnboardingCurrency(country);
+  const kitchenCurrency = useKitchenCurrency();
+  const currency = refresh ? kitchenCurrency : draftCurrency;
+  if (!currency) return null;
+  return <KitchenDocket refresh={refresh} pending={pending} currency={currency} />;
+}
+
+function KitchenDocket({ refresh, pending, currency }: { refresh?: () => void; pending: boolean; currency: string }) {
+  const dialog = useRef<HTMLDialogElement>(null);
   const a = useDocket(client, refresh, currency);
   const { record, item, fields, setOpen } = a;
   useEffect(() => {
