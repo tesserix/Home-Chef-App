@@ -41,6 +41,9 @@ func stripeEventOwner(db *gorm.DB, kind, account, slot, market string, raw json.
 	if res.Error != nil || res.RowsAffected == 0 {
 		return false, res.Error
 	}
+	if services.IsKitchenRoute(account) && services.KitchenRoute(order.ChefID) != account {
+		return false, nil
+	}
 	if order.StripeDirectAccount != account {
 		return false, nil
 	}

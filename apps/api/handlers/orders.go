@@ -384,7 +384,7 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 	// the chef explicitly offers it; delivery is only allowed when someone can
 	// carry it (chef self-delivers OR a 3PL provider is enabled); unknown modes
 	// are rejected early.
-	direct := services.DirectStripeEnabled(chef.PayoutCountry, chef.Mode)
+	direct := services.KitchenDirect(&chef)
 	fulfillment, err := resolveFulfillment(req, chef, !direct && services.ThirdPartyDeliveryEnabled())
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -393,7 +393,12 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 
 	if direct {
 		useDirectPractice(database.DB.WithContext(c.Request.Context()), &chef)
-		if !services.DirectWebhookConfigured(chef.PayoutCountry, chef.Mode) || !services.ValidStripeAccount(chef.StripeAccountID) || !chef.StripeChargesEnabled || !chef.StripePayoutsEnabled {
+		valid := services.DirectWebhookConfigured(chef.PayoutCountry, chef.Mode) && services.ValidStripeAccount(chef.StripeAccountID)
+		if (chef.Mode == models.ChefModeLive && services.KitchenBound(chef.ID)) || services.IsKitchenRoute(chef.StripeAccountID) {
+			valid = services.IsKitchenRoute(chef.StripeAccountID) && chef.StripeAccountID == services.KitchenRoute(chef.ID) && chef.Mode == models.ChefModeLive &&
+				services.MarketLiveEnabled(database.DB, chef.PayoutCountry) && services.PaymentProviderActive(database.DB, chef.PayoutCountry, "stripe")
+		}
+		if !valid || !chef.StripeChargesEnabled || !chef.StripePayoutsEnabled {
 			c.JSON(http.StatusConflict, gin.H{"error": "This kitchen is still setting up card payments"})
 			return
 		}

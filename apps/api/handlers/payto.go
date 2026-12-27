@@ -63,7 +63,8 @@ func (h *PaymentHandler) ResumePayTo(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{
 		"stripePaymentIntentId": pi.ID, "clientSecret": pi.ClientSecret,
-		"stripeAccountId": order.StripeDirectAccount, "merchantName": order.Chef.BusinessName,
+		"standalone": services.IsKitchenRoute(order.StripeDirectAccount),
+		"stripeAccountId": services.StripeSDKAccount(&order), "merchantName": order.Chef.BusinessName,
 		"publishableKey": st.GetPublishableKey(), "amount": pi.Amount, "currency": "AUD",
 	})
 }

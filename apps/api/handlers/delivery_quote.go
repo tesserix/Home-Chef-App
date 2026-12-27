@@ -108,7 +108,7 @@ func (h *OrderHandler) QuoteDeliveryFee(c *gin.Context) {
 	// chef picks the carrier later at Mark Ready), so the fee it will be charged
 	// is the delivery-mode fee — NOT chef_delivery. Quoting chef_delivery here
 	// would show a number the order never uses.
-	direct := services.DirectStripeEnabled(chef.PayoutCountry, chef.Mode)
+	direct := services.KitchenDirect(&chef)
 	carrier := models.FulfillmentDelivery
 	if direct {
 		carrier = models.FulfillmentChefDelivery

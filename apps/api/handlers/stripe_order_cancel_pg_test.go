@@ -34,11 +34,15 @@ func checkWeeklyStripeCancellation(t *testing.T, db *gorm.DB, order models.Order
 	count := 0
 	http.DefaultTransport = regionalStripeTransport(func(r *http.Request) (*http.Response, error) {
 		require.Equal(t, "https://api.stripe.com/v1/refunds", r.URL.String())
-		require.Equal(t, "Bearer sk_test_fixture", r.Header.Get("Authorization"))
+		if order.Mode == "live" {
+			require.Equal(t, "Bearer rk_live_fixture", r.Header.Get("Authorization"))
+		} else {
+			require.Equal(t, "Bearer sk_test_fixture", r.Header.Get("Authorization"))
+		}
 		require.Equal(t, services.RefundFullIdempotencyKey(order.ID), r.Header.Get("Idempotency-Key"))
 		require.NoError(t, r.ParseForm())
 		require.Equal(t, order.StripePaymentIntentID, r.Form.Get("payment_intent"))
-		require.Equal(t, order.StripeDirectAccount, r.Header.Get("Stripe-Account"))
+		require.Equal(t, services.StripeSDKAccount(&order), r.Header.Get("Stripe-Account"))
 		if order.StripeDirectAccount == "" {
 			require.Equal(t, "true", r.Form.Get("reverse_transfer"))
 		} else {

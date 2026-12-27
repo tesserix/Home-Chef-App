@@ -263,6 +263,11 @@ func (h *PaymentHandler) createStripePayment(c *gin.Context, order *models.Order
 	}
 	// Decided once, before the first charge attempt, so every retry sends the same request.
 	direct := order.StripeDirectAccount != ""
+	if !direct && order.StripePaymentIntentID == "" && order.Mode == models.ChefModeLive &&
+		(services.KitchenBound(order.ChefID) || services.IsKitchenRoute(order.Chef.StripeAccountID)) {
+		c.JSON(409, gin.H{"error": "Payment setup changed. Create a new reservation."})
+		return
+	}
 	if direct {
 		if order.StripeDirectAccount != order.Chef.StripeAccountID || order.Chef.PayoutCountry != services.StripeMarketForCurrency(currency) ||
 			order.PlatformFee != 0 || order.CommissionRate != 0 || order.DriverTip != 0 ||
@@ -378,7 +383,8 @@ func (h *PaymentHandler) createStripePayment(c *gin.Context, order *models.Order
 	c.JSON(http.StatusOK, gin.H{
 		"provider":              "stripe",
 		"stripePaymentIntentId": pi.ID,
-		"stripeAccountId":       order.StripeDirectAccount,
+		"stripeAccountId":       services.StripeSDKAccount(order),
+		"standalone":            services.IsKitchenRoute(order.StripeDirectAccount),
 		"merchantName":          order.Chef.BusinessName,
 		"submitted":             pi.Status == "processing" || pi.Status == "succeeded",
 		"payToAvailable":        pi.OffersPayTo() && pi.Status == "requires_payment_method",
@@ -1116,7 +1122,15 @@ func (h *PaymentHandler) StripeWebhook(c *gin.Context) {
 	signature := c.GetHeader("Stripe-Signature")
 	connect := c.Query("connect") == "1"
 	var authenticated bool
-	if connect {
+	var merchant string
+	if c.Query("merchant") == "1" {
+		if connect || market == "" || c.Query("mode") != "live" {
+			c.AbortWithStatus(422)
+			return
+		}
+		merchant = services.AuthenticateKitchenEvent(market, body, signature)
+		authenticated = merchant != ""
+	} else if connect {
 		authenticated = services.VerifyConnectSignature(slot, market, body, signature)
 	} else {
 		authenticated = services.VerifyStripeWebhookSignatureFor(slot, body, signature, market)
@@ -1183,6 +1197,13 @@ func (h *PaymentHandler) StripeWebhook(c *gin.Context) {
 		c.AbortWithStatus(http.StatusUnprocessableEntity)
 		return
 	}
+	if merchant != "" {
+		if event.Account != "" || event.Type == "account.updated" {
+			c.AbortWithStatus(422)
+			return
+		}
+		event.Account = merchant
+	}
 	owned, err := stripeEventOwner(database.DB.WithContext(c.Request.Context()), event.Type, event.Account, slot, market, event.Data.Object)
 	if err != nil {
 		c.AbortWithStatus(http.StatusInternalServerError)
@@ -1208,7 +1229,7 @@ func (h *PaymentHandler) StripeWebhook(c *gin.Context) {
 			return
 		}
 	case "charge.refunded", "refund.created", "refund.updated", "refund.failed":
-		if connect {
+		if connect || merchant != "" {
 			if err := syncMerchantRefund(c.Request.Context(), database.DB, event.Account, event.Data.Object); err != nil {
 				c.AbortWithStatus(http.StatusInternalServerError)
 				return

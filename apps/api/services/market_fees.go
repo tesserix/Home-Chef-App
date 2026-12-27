@@ -29,7 +29,7 @@ func CommissionRateForCurrency(db *gorm.DB, currency string) float64 {
 }
 
 func CheckoutFeePercent(db *gorm.DB, chef *models.ChefProfile, fallback float64) float64 {
-	if DirectStripeEnabled(chef.PayoutCountry, chef.Mode) {
+	if KitchenDirect(chef) {
 		return 0
 	}
 	return PlatformFeePercentFor(db, CurrencyForCountry(chef.PayoutCountry), fallback)
