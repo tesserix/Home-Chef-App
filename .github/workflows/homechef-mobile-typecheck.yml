@@ -139,6 +139,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --filter @homechef/mobile-${{ matrix.app }}... --frozen-lockfile
 
+      - name: Shared push registration and routing
+        if: matrix.app == 'customer'
+        working-directory: packages/mobile-shared
+        run: pnpm exec vitest run src/__tests__/{device-token-path,push-observability,mobile-push,notification-route}.test.ts
+
       - name: Test
         working-directory: apps/mobile-${{ matrix.app }}
         # No --passWithNoTests: this job exists because these tests were silently
