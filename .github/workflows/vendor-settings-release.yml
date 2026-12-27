@@ -2,7 +2,7 @@ name: Vendor settings release
 on:
   workflow_dispatch: {}
   pull_request:
-    paths: ['.github/workflows/vendor-settings-release.yml', 'apps/vendor-portal/src/features/settings/**']
+    paths: ['apps/vendor-portal/index.html', '.github/workflows/vendor-settings-release.yml', 'apps/vendor-portal/src/features/settings/**']
 permissions:
   contents: read
 concurrency:
@@ -25,6 +25,9 @@ jobs:
           pnpm install --filter "./apps/vendor-portal..." --frozen-lockfile
           pnpm --dir apps/vendor-portal exec vitest run
           pnpm --dir apps/vendor-portal build
+      - name: Verify the built image policy permits Fe3dr kitchen photos
+        run: |
+          grep -Eq 'img-src [^;]* https://api[.]fe3dr[.]com/assets/([ ;])' apps/vendor-portal/dist/index.html
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'workflow_dispatch'
         with:

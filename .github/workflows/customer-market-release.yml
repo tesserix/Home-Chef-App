@@ -2,7 +2,7 @@ name: Customer market web release
 on:
   workflow_dispatch: {}
   pull_request:
-    paths: ['.github/workflows/customer-market-release.yml', 'apps/web/src/features/customer/hooks/useCartMarket.ts']
+    paths: ['apps/web/index.html', '.github/workflows/customer-market-release.yml', 'apps/web/src/features/customer/hooks/useCartMarket.ts']
 permissions:
   contents: read
 concurrency:
@@ -25,6 +25,9 @@ jobs:
           pnpm install --filter "./apps/web..." --frozen-lockfile
           pnpm --dir apps/web exec vitest run
           pnpm --dir apps/web build
+      - name: Verify the built image policy permits Fe3dr kitchen photos
+        run: |
+          grep -Eq 'img-src [^;]* https://api[.]fe3dr[.]com/assets/([ ;])' apps/web/dist/index.html
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'workflow_dispatch'
         with:
