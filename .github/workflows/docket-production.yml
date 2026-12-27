@@ -1,0 +1,73 @@
+name: Fe3dr production docket release
+on:
+  pull_request:
+    paths: ['infra/aws/production/docket-release/**', '.github/workflows/docket-production.yml']
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Current production task revision
+        required: true
+        type: string
+      previous:
+        description: Current production API digest including sha256 prefix
+        required: true
+        type: string
+      approval:
+        description: Enter fe3dr_production-20261227000001 after migration approval
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: fe3dr-production-docket-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: bash infra/aws/production/docket-release/check.sh
+      - run: bash -n infra/aws/production/docket-release/deploy.sh
+  production:
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.approval == 'fe3dr_production-20261227000001'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Authenticate to Tesserix base image registry
+        env:
+          TOKEN: ${{ github.token }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - run: |
+          docker build -t docket-api -f infra/aws/Dockerfile.api .
+          docker build -t docket-agent apps/chef-agent
+      - uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: docket-api:latest
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '1'
+      - uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: docket-agent:latest
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '1'
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
+        with:
+          role-to-assume: arn:aws:iam::838547582458:role/fe3dr-vendor-release-ci
+          aws-region: ap-south-1
+          allowed-account-ids: '838547582458'
+      - uses: aws-actions/amazon-ecr-login@v2
+      - name: Stage API, agent and approved production schema
+        env:
+          REVISION: ${{ inputs.revision }}
+          PREVIOUS: ${{ inputs.previous }}
+        run: bash infra/aws/production/docket-release/deploy.sh

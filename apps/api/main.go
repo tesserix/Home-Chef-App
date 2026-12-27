@@ -21,6 +21,7 @@ import (
 	"github.com/homechef/api/handlers"
 	"github.com/homechef/api/internal/observability"
 	"github.com/homechef/api/logger"
+	"github.com/homechef/api/migrations"
 	"github.com/homechef/api/piicrypto"
 	"github.com/homechef/api/routes"
 	"github.com/homechef/api/services"
@@ -98,6 +99,14 @@ func main() {
 		log.Fatalf("Failed to connect to database: %v", err)
 	}
 	defer database.Close()
+
+	if os.Getenv("DOCKET_SCHEMA_RELEASE") != "" {
+		pool, err := database.DB.DB()
+		if err != nil || migrations.ProductionDocket(context.Background(), pool) != nil {
+			log.Fatal("Production docket schema verification failed")
+		}
+		log.Print("Production docket schema 20261227000001 verified")
+	}
 
 	// Run migrations
 	if err := database.Migrate(); err != nil {

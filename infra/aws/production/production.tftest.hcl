@@ -283,3 +283,18 @@ run "stripe_test_slot" {
     error_message = "Stripe requires explicit method, host and path conditions."
   }
 }
+
+run "provision_docket_before_enabling_workers" {
+  command = plan
+  variables {
+    provision_docket = true
+  }
+  override_data {
+    target = data.aws_ssm_parameter.endpoint
+    values = { value = "prod-postgres.cp20a0gocbpb.ap-south-1.rds.amazonaws.com" }
+  }
+  assert {
+    condition     = length(module.vendor_onboarding) == 1 && length(local.docket_environment) == 0
+    error_message = "Provision queues without enabling unfinished onboarding."
+  }
+}
