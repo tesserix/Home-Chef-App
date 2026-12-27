@@ -122,6 +122,9 @@ func (c *StripeClient) MerchantRefundTotal(ctx context.Context, order *models.Or
 }
 
 func DirectMerchantReady(chef *models.ChefProfile) bool {
+	if chef.Mode == models.ChefModeLive && chef.PaymentProvider != models.PaymentProviderStripe {
+		return false
+	}
 	if !ValidStripeAccount(chef.StripeAccountID) || !DirectWebhookConfigured(chef.PayoutCountry, chef.Mode) {
 		return false
 	}
@@ -130,5 +133,6 @@ func DirectMerchantReady(chef *models.ChefProfile) bool {
 		return false
 	}
 	account, err := client.FetchConnectAccount(chef.StripeAccountID)
-	return err == nil && account.DirectReady(chef.StripeAccountID, chef.PayoutCountry)
+	return err == nil && account.DirectReady(chef.StripeAccountID, chef.PayoutCountry) &&
+		(chef.Mode == models.ChefModeTest || account.Details)
 }

@@ -36,6 +36,54 @@ func vendorPortalBaseURL() string {
 	return "https://vendors.fe3dr.com"
 }
 
+// The workspace is an assertion, never a credential selector. Older clients
+// without this parameter also get the guard for direct live writes.
+func liveWorkspaceBlocked(c *gin.Context, chef *models.ChefProfile) bool {
+	values, requested := c.Request.URL.Query()["environment"]
+	directWrite := c.Request.Method != http.MethodGet && chef.Mode == models.ChefModeLive &&
+		services.DirectStripeEnabled(chef.PayoutCountry, chef.Mode)
+	if !requested && !directWrite {
+		return false
+	}
+	c.Header("Cache-Control", "no-store")
+	country := chef.PayoutCountry
+	var blocker string
+	switch {
+	case requested && (len(values) != 1 || values[0] != "live"):
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid Stripe environment"})
+		return true
+	case country != "AU" && country != "NZ":
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": "Unsupported Stripe market"})
+		return true
+	case chef.Mode != models.ChefModeLive:
+		blocker = "test_kitchen"
+	case !services.DirectStripeEnabled(country, models.ChefModeLive):
+		blocker = "market_pending"
+	case !services.PaymentProviderActive(database.DB, country, models.PaymentProviderStripe):
+		blocker = "provider_disabled"
+	case !services.DirectWebhookConfigured(country, models.ChefModeLive):
+		blocker = "webhook_pending"
+	default:
+		st := services.GetStripeFor(models.ChefModeLive, country)
+		if st == nil || st.IsTestMode() || !strings.HasPrefix(st.GetPublishableKey(), "pk_live_") {
+			blocker = "credentials_pending"
+		}
+	}
+	if blocker == "" {
+		return false
+	}
+	if c.Request.Method == http.MethodGet {
+		status := gin.H{"country": country, "liveBlocker": blocker, "liveAvailable": false}
+		if blocker == "market_pending" && chef.StripeAccountID != "" {
+			status["legacyAccountId"] = chef.StripeAccountID
+		}
+		c.JSON(http.StatusOK, status)
+	} else {
+		c.JSON(http.StatusConflict, gin.H{"error": "Live Stripe onboarding unavailable", "liveBlocker": blocker})
+	}
+	return true
+}
+
 // CreateStripeConnectAccount creates (or reuses) a Connect account for the
 // chef and returns a one-time onboarding URL. The chef opens that URL,
 // finishes KYC on Stripe's hosted pages, and is redirected back.
@@ -67,6 +115,9 @@ func (h *StripeConnectHandler) CreateStripeConnectAccount(c *gin.Context) {
 		return
 	}
 
+	if liveWorkspaceBlocked(c, &chef) {
+		return
+	}
 	st := services.GetStripeFor(chef.Mode, chef.PayoutCountry)
 	if st == nil || st.IsTestMode() != chef.IsTestMode() {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Stripe gateway not configured by platform admin"})
@@ -102,11 +153,19 @@ func (h *StripeConnectHandler) CreateStripeConnectAccount(c *gin.Context) {
 		}
 		accountID = acct.ID
 
-		if err := database.DB.WithContext(c.Request.Context()).Model(&models.ChefProfile{}).Where("id = ?", chef.ID).Updates(map[string]interface{}{
-			"stripe_account_id": accountID,
-			"payment_provider":  models.PaymentProviderStripe,
-		}).Error; err != nil {
+		updates := map[string]any{"stripe_account_id": accountID}
+		if chef.Mode != models.ChefModeLive || !services.DirectStripeEnabled(country, chef.Mode) {
+			updates["payment_provider"] = models.PaymentProviderStripe
+		}
+		saved := database.DB.WithContext(c.Request.Context()).Model(&models.ChefProfile{}).
+			Where("id = ? AND mode = ? AND payout_country = ? AND COALESCE(stripe_account_id, '') = ''", chef.ID, chef.Mode, chef.PayoutCountry).
+			Updates(updates)
+		if saved.Error != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Unable to save Stripe account"})
+			return
+		}
+		if saved.RowsAffected != 1 {
+			c.JSON(http.StatusConflict, gin.H{"error": "Kitchen changed. Refresh Stripe settings."})
 			return
 		}
 	}
@@ -146,9 +205,13 @@ func (h *StripeConnectHandler) GetStripeConnectStatus(c *gin.Context) {
 		return
 	}
 
+	if liveWorkspaceBlocked(c, &chef) {
+		return
+	}
 	if chef.StripeAccountID == "" {
 		c.JSON(http.StatusOK, gin.H{
 			"directCharges":    services.DirectStripeEnabled(chef.PayoutCountry, chef.Mode),
+			"liveAvailable":    c.Query("environment") == "live",
 			"connected":        false,
 			"accountId":        "",
 			"chargesEnabled":   false,
@@ -170,6 +233,7 @@ func (h *StripeConnectHandler) GetStripeConnectStatus(c *gin.Context) {
 	if err != nil {
 		log.Printf("Failed to fetch Stripe account %s: %v", chef.StripeAccountID, err)
 		c.JSON(http.StatusOK, gin.H{
+			"liveAvailable":    c.Query("environment") == "live",
 			"connected":        true,
 			"accountId":        chef.StripeAccountID,
 			"chargesEnabled":   chef.StripeChargesEnabled,
@@ -191,6 +255,7 @@ func (h *StripeConnectHandler) GetStripeConnectStatus(c *gin.Context) {
 	})
 
 	c.JSON(http.StatusOK, gin.H{
+		"liveAvailable":    c.Query("environment") == "live",
 		"connected":        true,
 		"accountId":        acct.ID,
 		"chargesEnabled":   acct.Charges,
@@ -216,6 +281,9 @@ func (h *StripeConnectHandler) RefreshStripeOnboardingLink(c *gin.Context) {
 	var chef models.ChefProfile
 	if err := database.DB.Where("user_id = ?", userID).First(&chef).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Chef profile not found"})
+		return
+	}
+	if liveWorkspaceBlocked(c, &chef) {
 		return
 	}
 	if chef.StripeAccountID == "" {
@@ -480,6 +548,9 @@ func (h *StripeConnectHandler) SetPaymentProvider(c *gin.Context) {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": "Payment provider is determined by your registered country", "code": "market_provider_mismatch"})
 		return
 	}
+	if liveWorkspaceBlocked(c, &chef) {
+		return
+	}
 	if req.Provider == models.PaymentProviderStripe && chef.StripeAccountID == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Complete Stripe onboarding before switching to Stripe"})
 		return
@@ -499,8 +570,29 @@ func (h *StripeConnectHandler) SetPaymentProvider(c *gin.Context) {
 		}
 	}
 
-	if err := database.DB.Model(&chef).Update("payment_provider", req.Provider).Error; err != nil {
+	update := database.DB.WithContext(c.Request.Context()).Model(&chef)
+	if req.Provider == models.PaymentProviderStripe && (c.Query("environment") == "live" ||
+		(chef.Mode == models.ChefModeLive && services.DirectStripeEnabled(country, chef.Mode))) {
+		st := services.GetStripeFor(chef.Mode, country)
+		if st == nil || st.IsTestMode() || !strings.HasPrefix(st.GetPublishableKey(), "pk_live_") ||
+			!services.DirectWebhookConfigured(country, chef.Mode) || !services.ValidStripeAccount(chef.StripeAccountID) {
+			c.JSON(http.StatusConflict, gin.H{"error": "Live Stripe configuration unavailable"})
+			return
+		}
+		acct, err := st.FetchConnectAccount(chef.StripeAccountID)
+		if err != nil || !acct.DirectReady(chef.StripeAccountID, country) || !acct.Details {
+			c.JSON(http.StatusConflict, gin.H{"error": "Complete Stripe verification before activation"})
+			return
+		}
+		update = update.Where("mode = ? AND payout_country = ? AND stripe_account_id = ?", chef.Mode, country, chef.StripeAccountID)
+	}
+	saved := update.Update("payment_provider", req.Provider)
+	if saved.Error != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Unable to save payment provider"})
+		return
+	}
+	if saved.RowsAffected != 1 {
+		c.JSON(http.StatusConflict, gin.H{"error": "Refresh payment settings before activation"})
 		return
 	}
 

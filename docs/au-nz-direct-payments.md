@@ -34,3 +34,12 @@ Subscribe to snapshot events for account.updated, payment_intent.succeeded, paym
 5. Capture the Stripe test intent and connected account references for review in a restricted environment. Do not accept live terms or enable a live market during CI. Hosted tests use a disposable PostgreSQL database and simulated Stripe HTTP responses. They cannot prove bank settlement, Stripe eligibility or live key permissions.
 
 [Stripe direct charges](https://docs.stripe.com/connect/direct-charges) · [Connected account configuration](https://docs.stripe.com/connect/accounts-v2/connected-account-configuration) · [Connect webhooks](https://docs.stripe.com/connect/webhooks)
+
+## Vendor UAT on the production deployment
+
+In vendor Settings, open Stripe payments for an AU or NZ kitchen. The two controls select which Stripe account the owner is working with. The browser remembers this view per tab, user and kitchen. The API authenticates the kitchen independently. No screen selection changes storefront visibility, public orders, refunds or account ownership.
+
+1. Choose Sandbox. Use test data on Stripe, then return to the same kitchen. Confirm the sample amount is AUD 12.50 or NZD 12.50. Submit the test card once and refresh to verify the stored practice receipt. Check that order counts, payouts and live credentials are unchanged.
+2. Switch to Live. An unconfigured country must show its setup blocker. A test kitchen cannot start live onboarding. A disabled provider, missing signing secret or missing live key must block activation. Never substitute a test key.
+3. After separate live rollout approval, connect the business through Stripe and verify the merchant, fees, payouts and account country. For a new connection, activate the verified account explicitly before accepting direct orders. Check that returning to Sandbox preserves the receipt. Switching views does not stop a live kitchen taking orders.
+4. For customer checkout UAT use the existing admin-managed test kitchen and authorised viewer accounts. A private practice payment does not run the customer order lifecycle. Never switch a trading kitchen into admin test mode for a routine Stripe check.
