@@ -223,6 +223,8 @@ func Migrate() error {
 		// Reviews
 		&models.Review{},
 		&models.DishRating{},
+		&models.UserBlock{},
+		&models.ContentReport{},
 
 		// Wallet (store-credit ledger, #33)
 		&models.Wallet{},
