@@ -2,6 +2,7 @@ package migrations
 
 import (
 	"context"
+	"database/sql"
 	"os"
 	"testing"
 
@@ -40,4 +41,28 @@ func TestDocketMigration(t *testing.T) {
 	require.Error(t, apply())
 	exec("DROP TABLE docket_schema_receipt")
 	require.Error(t, apply(), "untracked installation")
+}
+
+func TestProductionDocketGate(t *testing.T) {
+	t.Setenv("DOCKET_SCHEMA_RELEASE", "")
+	require.NoError(t, ProductionDocket(context.Background(), nil))
+	t.Setenv("DOCKET_SCHEMA_RELEASE", "latest")
+	require.Error(t, ProductionDocket(context.Background(), nil))
+	t.Setenv("DOCKET_SCHEMA_RELEASE", "20261227000001")
+	t.Setenv("AWS_REGION", "us-east-1")
+	require.Error(t, ProductionDocket(context.Background(), nil))
+}
+
+func TestProductionDocketRejectsFixture(t *testing.T) {
+	dsn := os.Getenv("HOMECHEF_INITIAL_SCHEMA_TEST_DSN")
+	if dsn == "" {
+		t.Skip("requires hosted disposable PostgreSQL")
+	}
+	require.Equal(t, "postgres://postgres@127.0.0.1:5432/homechef_regional_test?sslmode=disable", dsn)
+	t.Setenv("DOCKET_SCHEMA_RELEASE", "20261227000001")
+	t.Setenv("AWS_REGION", "ap-south-1")
+	db, err := sql.Open("pgx", dsn)
+	require.NoError(t, err)
+	defer db.Close()
+	require.ErrorContains(t, ProductionDocket(context.Background(), db), "unexpected production endpoint")
 }
