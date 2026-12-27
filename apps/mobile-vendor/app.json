@@ -181,6 +181,7 @@
       ]
     },
     "plugins": [
+      "../../scripts/with-notification-defaults.cjs",
       "expo-router",
       "expo-secure-store",
       "expo-local-authentication",
