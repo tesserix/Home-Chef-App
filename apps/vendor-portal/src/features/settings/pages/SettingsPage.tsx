@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { StripeConnectCard } from './StripeConnectCard';
-import { useAuthStore } from '@/app/store/auth-store';
+import { useAuth } from '@/app/providers/AuthProvider';
+import { currentKitchen } from '@/shared/services/kitchen-scope';
 import { Link } from 'react-router';
 import { motion } from 'framer-motion';
 import { Bell, Power, Trash2, Banknote, CheckCircle2, XCircle } from 'lucide-react';
@@ -40,20 +41,53 @@ interface PayoutData {
 }
 
 export default function SettingsPage() {
-  const owner = useAuthStore(state => state.user?.id);
-  const queryClient = useQueryClient();
-
-  const { data: settings, isLoading } = useQuery({
-    queryKey: ['chef-settings'],
+  const { user, needsOnboarding, logout } = useAuth();
+  const scope = [user?.id, currentKitchen()?.id ?? 'own'];
+  const settings = useQuery({
+    queryKey: ['chef-settings', ...scope],
     queryFn: () => apiClient.get<SettingsData>('/chef/settings'),
+    enabled: !needsOnboarding,
+    retry: false,
+    networkMode: 'always',
   });
+  const status = (settings.error as { httpStatus?: number } | null)?.httpStatus;
+  if (needsOnboarding || status === 403 || status === 404) {
+    return (
+      <section className="max-w-xl space-y-4 rounded-xl border border-border bg-card p-6" role="alert">
+        <h1 className="page-title">Kitchen access required</h1>
+        <p className="break-words">Signed in as {user?.email}. Only owners of a verified kitchen can manage settings and payments.</p>
+        <p>Open <strong>Team &amp; Access</strong> above to select your kitchen or join with an invitation. If you already own a kitchen, sign in with the account you used to set it up.</p>
+        <div className="flex flex-wrap items-center gap-4">
+          <Button onClick={() => void logout()}>Sign out to switch accounts</Button>
+          {needsOnboarding && <Link className="text-herb underline" to="/onboarding">Continue kitchen setup</Link>}
+        </div>
+      </section>
+    );
+  }
+  if (settings.isPending) {
+    return <p role="status" className="p-6">Loading kitchen settings…</p>;
+  }
+  if (settings.isError || !settings.data?.notifications) {
+    return (
+      <section role="alert" className="max-w-xl space-y-4 rounded-xl border border-border bg-card p-6">
+        <h1 className="page-title">Couldn’t load kitchen settings</h1>
+        <p>Check your connection and try again.</p>
+        <Button isLoading={settings.isFetching} onClick={() => void settings.refetch()}>Try again</Button>
+      </section>
+    );
+  }
+  return <KitchenSettings key={scope.join(':')} settings={settings.data} owner={user?.id} />;
+}
 
-  const { data: payoutData, isLoading: payoutLoading } = useQuery({
-    queryKey: ['chef-payout'],
+function KitchenSettings({ settings, owner }: { settings: SettingsData; owner?: string }) {
+  const queryClient = useQueryClient();
+  const payoutKey = ['chef-payout', owner, currentKitchen()?.id ?? 'own'];
+  const { data: payoutData, isLoading: payoutLoading, isError: payoutFailed, refetch: retryPayout } = useQuery({
+    queryKey: payoutKey,
     queryFn: () => apiClient.get<PayoutData>('/chef/payout'),
   });
 
-  const [localSettings, setLocalSettings] = useState<SettingsData | null>(null);
+  const [localSettings, setLocalSettings] = useState<SettingsData>(settings);
 
   const [payoutForm, setPayoutForm] = useState({
     // UPI is not an accepted payout method (#767) — bank transfer only.
@@ -99,7 +133,7 @@ export default function SettingsPage() {
     mutationFn: (data: typeof payoutForm) => apiClient.post<PayoutData>('/chef/payout', data),
     onSuccess: (data) => {
       // Use the response directly — don't refetch, since secrets are stored async
-      queryClient.setQueryData(['chef-payout'], data);
+      queryClient.setQueryData(payoutKey, data);
       toast.success('Payout details saved');
       setPayoutEditing(false);
     },
@@ -124,14 +158,6 @@ export default function SettingsPage() {
       void queryClient.invalidateQueries({ queryKey: ['chef', 'profile', 'auto-schedule'] });
     },
   });
-
-  if (isLoading || !localSettings) {
-    return (
-      <div className="flex h-64 items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-herb border-t-transparent" />
-      </div>
-    );
-  }
 
   const toggleNotification = (key: keyof SettingsData['notifications']) => {
     setLocalSettings({
@@ -289,7 +315,12 @@ export default function SettingsPage() {
             </span>
           ) : null}
         </div>
-        {payoutLoading ? (
+        {payoutFailed ? (
+          <div role="alert" className="mt-4 space-y-3">
+            <p>Couldn’t load payment details.</p>
+            <Button variant="outline" onClick={() => void retryPayout()}>Retry payment details</Button>
+          </div>
+        ) : payoutLoading ? (
           <div className="mt-4 flex items-center justify-center py-8">
             <div className="h-6 w-6 animate-spin rounded-full border-2 border-herb border-t-transparent" />
           </div>
@@ -446,7 +477,7 @@ export default function SettingsPage() {
         )}
       </motion.div>
 
-      {(payoutData?.payoutCountry === 'AU' || payoutData?.payoutCountry === 'NZ') && (
+      {!payoutFailed && (payoutData?.payoutCountry === 'AU' || payoutData?.payoutCountry === 'NZ') && (
         <StripeConnectCard key={owner + '-' + payoutData.payoutCountry} owner={owner} country={payoutData.payoutCountry} />
       )}
 

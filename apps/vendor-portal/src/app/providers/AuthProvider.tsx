@@ -100,7 +100,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!res.ok) {
           if (res.status === 403 && currentKitchen()) { chooseKitchen(); return; }
           setNeedsOnboarding(true);
-          if (!location.pathname.startsWith('/onboarding')) {
+          if (!location.pathname.startsWith('/onboarding') && location.pathname !== '/settings') {
             navigate('/onboarding', { replace: true });
           }
           return;
@@ -133,7 +133,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               useOnboardingStore.getState().hydrateFromServer(status.step || 0, status.profile);
             }
 
-            if (!location.pathname.startsWith('/onboarding')) {
+            if (!location.pathname.startsWith('/onboarding') && location.pathname !== '/settings') {
               navigate('/onboarding', { replace: true });
             }
           } else {
