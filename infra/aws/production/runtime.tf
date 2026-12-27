@@ -96,6 +96,7 @@ resource "aws_ecs_task_definition" "application" {
         FE3DR_MARKET_SEARCH         = "true"
         FE3DR_PRIVATE_OCR           = "enabled"
         STRIPE_KITCHEN_COUNTRY        = "AU"
+        STRIPE_OWNER_SETUP            = "true"
         STRIPE_AU_PILOT_KITCHEN       = "2bf166b6-9eff-4eca-aae5-e69f476f07f2"
         STRIPE_AU_TEST_DIRECT_CHARGES = "true"
         STRIPE_NZ_TEST_DIRECT_CHARGES = "true"
@@ -127,7 +128,7 @@ resource "aws_ecs_task_definition" "application" {
           STRIPE_AU_TEST_CONNECT_WEBHOOK_SECRET = "stripe_au_test_connect_webhook_secret"
           STRIPE_NZ_TEST_CONNECT_WEBHOOK_SECRET = "stripe_nz_test_connect_webhook_secret"
         } : { name = env, valueFrom = "${aws_secretsmanager_secret.runtime.arn}:${field}::" }
-      ], local.stripe_vault_binding, var.stripe_au_test_secret_arn != "" ? local.stripe_test_bindings : local.stripe_au_sandbox ? [{ name = "STRIPE_AU_TEST_SECRET_KEY", valueFrom = "${aws_secretsmanager_secret.runtime.arn}:stripe_au_test_secret_key::" }] : [], [{ name = "CHEF_AGENT_TOKEN", valueFrom = "${aws_secretsmanager_secret.chef_agent.arn}:token::" }, { name = "SLACK_SIGNUP_WEBHOOK", valueFrom = local.signup_parameter_arn }], [for field, env in { db_password = "DB_PASSWORD", bff_hmac_key = "BFF_INTERNAL_HMAC_KEY" } : { name = env, valueFrom = "${aws_secretsmanager_secret.runtime.arn}:${field}::" }])
+      ], var.stripe_vault_key_arn == "" ? [{ name = "STRIPE_VAULT_KEY", valueFrom = "${aws_secretsmanager_secret.runtime.arn}:stripe_owner_vault_key::" }] : local.stripe_vault_binding, var.stripe_au_test_secret_arn != "" ? local.stripe_test_bindings : local.stripe_au_sandbox ? [{ name = "STRIPE_AU_TEST_SECRET_KEY", valueFrom = "${aws_secretsmanager_secret.runtime.arn}:stripe_au_test_secret_key::" }] : [], [{ name = "CHEF_AGENT_TOKEN", valueFrom = "${aws_secretsmanager_secret.chef_agent.arn}:token::" }, { name = "SLACK_SIGNUP_WEBHOOK", valueFrom = local.signup_parameter_arn }], [for field, env in { db_password = "DB_PASSWORD", bff_hmac_key = "BFF_INTERNAL_HMAC_KEY" } : { name = env, valueFrom = "${aws_secretsmanager_secret.runtime.arn}:${field}::" }])
     },
     {
       # The hosted release role publishes auth-bff tags in the API repository.
