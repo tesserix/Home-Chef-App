@@ -184,3 +184,8 @@ export function summarisePayout(values: PayoutFormValues): string {
   const account = values.bankAccountNumber.replace(/\s/g, '');
   return `Bank ••••${account.slice(-4)}`;
 }
+
+// Direct Stripe kitchens manage settlement in their own account.
+export function usesPlatformPayouts(country: string | undefined): boolean {
+  return Boolean(country) && country !== 'AU' && country !== 'NZ';
+}

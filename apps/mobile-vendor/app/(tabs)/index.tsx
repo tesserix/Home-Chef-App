@@ -49,6 +49,8 @@ import {
   describeDocumentType,
 } from '../../hooks/useExpiringDocuments';
 import { useFssaiRequest } from '../../hooks/useFssai';
+import { useKitchen } from '../../store/kitchen';
+import { usesPlatformPayouts } from '../../lib/payout';
 import { useKitchenMarket } from '../../hooks/useKitchenMarket';
 import { formatMoney } from '../../lib/format';
 import { fssaiDashboardNotice } from '../../lib/fssai';
@@ -160,17 +162,18 @@ export default function DashboardScreen() {
   const docsBannerBodyKey =
     market && market.code !== 'IN' ? 'onboarding.docsBannerBodyFoodReg' : 'onboarding.docsBannerBody';
 
-  // Payout standing: a verified chef with no bank account accrues earnings
-  // that cannot be paid out — surface it until the details are in.
+  const user = useAuthStore((s) => s.user);
+  const kitchen = useKitchen((s) => s.selected?.id);
+  const checkPayout = usesPlatformPayouts(market?.code);
   const payoutQ = useQuery({
-    queryKey: ['chef', 'payout', 'readiness'],
+    enabled: checkPayout,
+    queryKey: ['chef', 'payout', 'readiness', user?.id, kitchen ?? 'own'],
     queryFn: () => api.get<{ methodOnFile: boolean }>('/chef/payout/readiness'),
     staleTime: 60_000,
   });
-  const payoutMissing = payoutQ.data?.data ? !payoutQ.data.data.methodOnFile : false;
+  const payoutMissing = checkPayout && payoutQ.data?.data?.methodOnFile === false;
   const payoutBannerPrefix =
     market?.payoutRail === 'stripe' ? 'onboarding.payoutBannerStripe' : 'onboarding.payoutBanner';
-  const user = useAuthStore((s) => s.user);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const dockClearance = useDockClearance();
   const {

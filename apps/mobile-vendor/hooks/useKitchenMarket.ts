@@ -1,12 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
+import { useAuthStore } from '../store/auth-store';
+import { useKitchen } from '../store/kitchen';
 import { api } from '../lib/api';
 import { formatMoney } from '../lib/format';
 import { getMarket, type Market } from '../lib/market';
 
 function useKitchenMarketQuery(enabled = true) {
+  const owner = useAuthStore((s) => s.user?.id);
+  const kitchen = useKitchen((s) => s.selected?.id);
   return useQuery({
     enabled,
-    queryKey: ['chef', 'market'],
+    queryKey: ['chef', 'market', owner, kitchen ?? 'own'],
     queryFn: () =>
       api.get<{ country?: string }>('/chef/profile').then((r) => r.data),
     staleTime: 5 * 60_000,

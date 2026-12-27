@@ -7,6 +7,7 @@ import {
   validatePayoutInput,
   payoutStatusChip,
   payoutBannerKind,
+  usesPlatformPayouts,
   type PayoutFormValues,
 } from './payout';
 
@@ -157,5 +158,17 @@ describe('payoutBannerKind', () => {
   // migration nudge, not the generic setup prompt.
   it('keeps the legacy UPI nudge distinct from first-time setup', () => {
     expect(payoutBannerKind('upi')).toBe('legacy_upi');
+  });
+});
+
+describe('Home payout readiness', () => {
+  it('skips platform payouts for kitchens taking direct payments', () => {
+    expect(usesPlatformPayouts('AU')).toBe(false);
+    expect(usesPlatformPayouts('NZ')).toBe(false);
+  });
+
+  it('waits for the kitchen market and retains platform payouts in India', () => {
+    expect(usesPlatformPayouts(undefined)).toBe(false);
+    expect(usesPlatformPayouts('IN')).toBe(true);
   });
 });
