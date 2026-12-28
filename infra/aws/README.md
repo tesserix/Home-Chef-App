@@ -1,3 +1,5 @@
+> **Retired on 28 December 2026.** The development stack, database and manual controls have been removed. Treat the following development instructions as historical only. See [production](production/README.md) for the separate production environment.
+
 # HomeChef AWS development
 
 This repository owns the HomeChef development deployment in AWS account
