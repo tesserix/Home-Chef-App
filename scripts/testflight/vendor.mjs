@@ -1,17 +1,26 @@
 import { sign } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
-const app = '6780689641';
-const bundle = 'com.tesserix.homechef.vendor';
+const target = process.env.TESTFLIGHT_APP || 'vendor';
+if (!['customer','vendor'].includes(target)) throw Error('Unexpected app');
+const app = target === 'customer' ? '6780689976' : '6780689641';
+const bundle = 'com.tesserix.homechef.' + target;
+const projectId = target === 'customer' ? '259c48bf-fb51-4f93-8fdc-7149aa15f881' : 'e97eea3f-75ca-4666-9174-eba51ee40eab';
 function requireOne(items, label) {
   if (items.length !== 1) throw Error('Expected exactly one ' + label);
   return items[0];
 }
 export function selectBuild(builds, number) {
   return requireOne(builds.filter(({attributes:a}) =>
-    a.version === number && a.processingState === 'VALID' && a.expired === false), 'valid vendor build');
+    a.version === number && a.processingState === 'VALID' && a.expired === false), 'valid iOS build');
 }
-export function selectGroups(groups) {
+export function selectGroups(groups, role = 'vendor') {
+  if (role === 'customer') {
+    return [true,false].map(internal => requireOne(
+      groups.filter(g => g.attributes.isInternalGroup === internal),
+      internal ? 'customer internal group' : 'customer external group'));
+  }
+  if (role !== 'vendor') throw Error('Unexpected app');
   return [
     requireOne(groups.filter(g => g.attributes.isInternalGroup && g.attributes.name === "Internal Testing"), 'internal group'),
     requireOne(groups.filter(({attributes:a}) => a.isInternalGroup === false &&
@@ -33,19 +42,19 @@ async function appleToken() {
     if (result.errors) throw Error('Expo lookup failed ' + (result.errors[0]?.extensions?.code || 'query'));
     return result.data;
   }
-  const {app:{byFullName:project}} = await expo(`query Vendor {
-    app { byFullName(fullName:"@tesserix-org/homechef-vendor") {
+  const {app:{byFullName:project}} = await expo(`query Project {
+    app { byFullName(fullName:"@tesserix-org/homechef-${target}") {
       id iosAppCredentials { appleAppIdentifier { bundleIdentifier }
         appleTeam { appleTeamIdentifier } appStoreConnectApiKeyForSubmissions { id appleTeam { appleTeamIdentifier } } }
     } }
   }`);
-  if (project.id !== 'e97eea3f-75ca-4666-9174-eba51ee40eab') throw Error('Unexpected Expo project');
+  if (project.id !== projectId) throw Error('Unexpected Expo project');
   const matches = project.iosAppCredentials.filter(c =>
     c.appleAppIdentifier?.bundleIdentifier === bundle && (c.appStoreConnectApiKeyForSubmissions?.appleTeam?.appleTeamIdentifier ?? c.appleTeam?.appleTeamIdentifier) === '2CRHRRYBPL' &&
     c.appStoreConnectApiKeyForSubmissions);
   console.log("Project records",project.iosAppCredentials.length,"matching bundle", project.iosAppCredentials.filter(c=>c.appleAppIdentifier?.bundleIdentifier===bundle).length,"matching submission identities",matches.length);
-  const id = requireOne([...new Set(matches.map(c=>c.appStoreConnectApiKeyForSubmissions.id))], "vendor identity");
-  const {appStoreConnectApiKey:{byId:key}} = await expo(`query VendorKey($id: ID!) {
+  const id = requireOne([...new Set(matches.map(c=>c.appStoreConnectApiKeyForSubmissions.id))], "submission identity");
+  const {appStoreConnectApiKey:{byId:key}} = await expo(`query SubmissionKey($id: ID!) {
     appStoreConnectApiKey { byId(id:$id) { issuerIdentifier keyIdentifier keyP8 } }
   }`,{id});
   const encode = obj => Buffer.from(JSON.stringify(obj)).toString('base64url');
@@ -74,9 +83,10 @@ async function main() {
   }
   if ((await apple('apps/'+app)).attributes.bundleId !== bundle) throw Error('Unexpected Apple app');
   const builds = await apple('builds?filter[app]='+app+'&filter[version]='+number);
-  const build = selectBuild(builds,number);
+
   const groups = await apple('apps/'+app+'/betaGroups?limit=200');
   for (const g of groups) console.log(g.attributes.name,g.attributes.isInternalGroup?'internal':'external',g.attributes.publicLinkEnabled===true?'link enabled':'link disabled');
+  const build = selectBuild(builds,number);
   const path = 'builds/'+build.id;
   const state = async () => {
     const {attributes:a} = await apple(path+'/buildBetaDetail');
@@ -84,7 +94,7 @@ async function main() {
     return a.externalBuildState;
   };
   await state();
-  const selected = selectGroups(groups);
+  const selected = selectGroups(groups,target);
   const pending = await missingGroups(selected,build.id,apple);
   console.log('Missing groups',pending.map(g=>g.attributes.name));
   if (process.env.ASSIGN !== 'true') return;

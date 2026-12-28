@@ -35,12 +35,11 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ${{ inputs.profile == 'production' && 'fe3dr-mobile-release' || format('mobile-preview-{0}-{1}-{2}-{3}-{4}', github.sha, inputs.app, inputs.platform, inputs.profile, inputs.builder) }}
-  cancel-in-progress: false
-
 jobs:
   build:
+    concurrency:
+      group: ${{ inputs.profile == 'production' && format('fe3dr-mobile-release-{0}-{1}', matrix.app, matrix.platform) || format('mobile-preview-{0}-{1}-{2}-{3}-{4}', github.sha, matrix.app, matrix.platform, inputs.profile, inputs.builder) }}
+      cancel-in-progress: false
     name: Build mobile-${{ matrix.app }} (${{ matrix.platform }})
     strategy:
       fail-fast: false
@@ -192,6 +191,7 @@ jobs:
             [[ ${#apps[@]} == 1 ]]
             codesign --verify --deep --strict "${apps[0]}"
             info="${apps[0]}/Info.plist"
+            echo "Signed iOS build $(plutil -extract CFBundleVersion raw "$info")" | tee -a "$GITHUB_STEP_SUMMARY"
             sdk=$(plutil -extract DTSDKName raw "$info")
             echo "Signed with $sdk"
             [[ "$sdk" == "iphoneos$EXPECTED_IOS_SDK".* ]]

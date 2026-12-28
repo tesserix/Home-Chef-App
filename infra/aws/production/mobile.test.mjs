@@ -132,3 +132,8 @@ test('vendor production test APK pins the business login and cannot submit', () 
   const workflow = readFileSync(new URL('../../../.github/workflows/homechef-mobile-build.yml', import.meta.url),'utf8');
   assert.match(workflow, /\[\[ "\$APP" == vendor && "\$PLATFORM" == android && "\$BUILDER" == github-android && "\$SUBMIT" == false \]\]/);
 });
+
+test('serialize releases for the same app and platform across matrix and single dispatches', () => {
+  const workflow = readFileSync(new URL('../../../.github/workflows/homechef-mobile-build.yml', import.meta.url), 'utf8');
+  assert.match(workflow, /jobs:[\s\S]*concurrency:[\s\S]*format\('fe3dr-mobile-release-\{0\}-\{1\}', matrix.app, matrix.platform\)/);
+});
