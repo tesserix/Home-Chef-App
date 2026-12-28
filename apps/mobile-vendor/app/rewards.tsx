@@ -34,6 +34,10 @@ export default function RewardsScreen() {
   const convert = useConvertRewards();
   const money = (amount: number) => formatMoney(amount, data?.referral.currency);
 
+  const terms = data?.referral.qualifyingMonths
+    ? `at least ${data.referral.milestoneOrders} paid, delivered orders per month for ${data.referral.qualifyingMonths} consecutive calendar months`
+    : `${data?.referral.milestoneOrders} delivered orders`;
+
   async function onShare(): Promise<void> {
     if (!data) return;
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -41,7 +45,7 @@ export default function RewardsScreen() {
       await Share.share({
         message:
           `Cook with me on Fe3dr! Join as a home chef with my referral code ${data.referral.code} — ` +
-          `you earn ${money(data.referral.refereeAmount)} after your first ${data.referral.milestoneOrders} orders. ` +
+          `you earn ${money(data.referral.refereeAmount)} after completing ${terms}. ` +
           data.referral.link,
       });
     } catch {
@@ -120,7 +124,7 @@ export default function RewardsScreen() {
           {data.pendingPayoutCredit > 0 ? (
             <View style={styles.pendingBanner}>
               <Text style={styles.pendingBannerText}>
-                {money(data.pendingPayoutCredit)} in rewards will be added to your next payout
+                {money(data.pendingPayoutCredit)} in rewards is pending settlement
               </Text>
             </View>
           ) : null}
@@ -185,8 +189,8 @@ export default function RewardsScreen() {
             {data.referral.enabled ? <>
               <Text style={styles.body}>
                 You earn {money(data.referral.referrerAmount)}, they earn{' '}
-                {money(data.referral.refereeAmount)} — paid once their kitchen completes{' '}
-                {data.referral.milestoneOrders} orders.
+                {money(data.referral.refereeAmount)} once their kitchen completes {terms}.
+                {!!data.referral.qualifyingMonths && ' Test orders, purchases by either chef, refunds and unresolved disputes don’t count.'}
               </Text>
               <View style={styles.codeBox}>
                 <Text style={styles.code} accessibilityLabel={`Your referral code is ${data.referral.code}`}>
@@ -229,7 +233,9 @@ export default function RewardsScreen() {
                     </Text>
                     {r.status === 'pending' ? (
                       <Text style={styles.refSub}>
-                        {r.deliveredOrders}/{r.milestoneOrders} orders delivered
+                        {r.qualifyingMonths
+                          ? `${r.completedMonths ?? 0}/${r.qualifyingMonths} months completed · ${r.deliveredOrders}/${r.milestoneOrders} orders this month`
+                          : `${r.deliveredOrders}/${r.milestoneOrders} orders delivered`}
                       </Text>
                     ) : null}
                   </View>

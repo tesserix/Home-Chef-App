@@ -13,6 +13,8 @@ import (
 	"context"
 	"log"
 	"time"
+
+	"github.com/homechef/api/database"
 )
 
 const statementCronInterval = 24 * time.Hour
@@ -47,7 +49,11 @@ func runWeeklyStatementScan(ctx context.Context) {
 		}
 	}()
 
-	weekStart, weekEnd := MostRecentClosedWeek(time.Now())
+	now := time.Now()
+	if err := reviewMonthlyReferrals(database.DB.WithContext(ctx), now); err != nil {
+		log.Printf("chef referral: monthly review: %v", err)
+	}
+	weekStart, weekEnd := MostRecentClosedWeek(now)
 	issued, err := GenerateWeeklyStatements(ctx, weekStart, weekEnd)
 	if err != nil {
 		log.Printf("weekly-statement: scan failed for week=%s: %v",

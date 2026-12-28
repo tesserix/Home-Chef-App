@@ -2,6 +2,11 @@
 -- Existing admin keys are the India programme. Other markets must opt in
 -- to fixed referral amounts explicitly in their own currency.
 INSERT INTO platform_settings (key, value, type) VALUES
+-- Staged offers preserve existing programme behaviour until a market
+-- operator supplies a monthly budget and clears staged in the same update.
+('chef_monthly_referral.AU', '{"currency":"AUD","staged":true,"enabled":true,"referrerAmount":100,"refereeAmount":50,"milestoneOrders":20,"qualifyingMonths":3,"monthlySpendCap":0}', 'json'),
+('chef_monthly_referral.NZ', '{"currency":"NZD","staged":true,"enabled":true,"referrerAmount":100,"refereeAmount":50,"milestoneOrders":20,"qualifyingMonths":3,"monthlySpendCap":0}', 'json'),
+('chef_monthly_referral.IN', '{"currency":"INR","staged":true,"enabled":true,"referrerAmount":100,"refereeAmount":50,"milestoneOrders":20,"qualifyingMonths":3,"monthlySpendCap":0}', 'json'),
 ('chef_rewards.IN', '{"currency":"INR","useLegacySettings":true}', 'json'),
 ('chef_referral.enabled', 'true', 'boolean'),
 ('chef_referral.referrer_amount', '500', 'number'),

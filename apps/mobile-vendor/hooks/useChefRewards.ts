@@ -8,6 +8,8 @@ export interface ChefReferralProgress {
   kitchenName: string;
   status: 'pending' | 'rewarded' | 'rejected';
   deliveredOrders: number;
+  completedMonths?: number;
+  qualifyingMonths?: number;
   milestoneOrders: number;
   reward: number;
   currency?: string;
@@ -23,6 +25,7 @@ export interface ChefRewards {
     referrerAmount: number;
     refereeAmount: number;
     milestoneOrders: number;
+    qualifyingMonths?: number;
     currency: string;
     totalEarned: number;
     referrals: ChefReferralProgress[];

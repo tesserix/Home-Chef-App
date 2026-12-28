@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/homechef/api/models"
 )
@@ -28,7 +29,8 @@ type ChefReferralConfig struct {
 	RefereeAmount  float64 `json:"refereeAmount"`
 	// MilestoneOrders is how many delivered orders the referee kitchen must
 	// complete before both rewards vest.
-	MilestoneOrders int `json:"milestoneOrders"`
+	MilestoneOrders  int `json:"milestoneOrders"`
+	QualifyingMonths int `json:"qualifyingMonths"`
 	// MonthlySpendCap bounds referral bonuses raised per calendar month;
 	// referrals past the cap stay pending and vest in a later month's re-check.
 	MonthlySpendCap float64 `json:"monthlySpendCap"`
@@ -129,25 +131,38 @@ func AcceptChefReferral(db *gorm.DB, in AcceptChefReferralInput) (*models.ChefRe
 
 	// New-kitchen guard: a kitchen that already delivered orders isn't "new".
 	var delivered int64
-	db.Model(&models.Order{}).
+	if err := db.Model(&models.Order{}).
 		Where("chef_id = ? AND status = ?", in.RefereeChefID, models.OrderStatusDelivered).
-		Count(&delivered)
+		Where("COALESCE(mode, ?) = ? AND test_session_id IS NULL AND cloned_from_id IS NULL", models.ChefModeLive, models.ChefModeLive).
+		Count(&delivered).Error; err != nil {
+		return nil, err
+	}
 	if delivered > 0 {
 		return nil, ErrChefReferralNotNewKitchen
 	}
 
-	cfg := KitchenRewards(db, referrer.PayoutCountry).Referral
+	referrerProgram := KitchenRewards(db, referrer.PayoutCountry)
+	cfg := referrerProgram.Referral
 	if !cfg.Enabled {
 		return nil, ErrReferralCodeInvalid
 	}
+	other, err := chefRewardProgram(db, in.RefereeChefID)
+	if err != nil {
+		return nil, err
+	}
+	if !other.Referral.Enabled || other.Referral.QualifyingMonths != cfg.QualifyingMonths ||
+		(cfg.QualifyingMonths > 0 && other.Currency != referrerProgram.Currency) {
+		return nil, ErrReferralCodeInvalid
+	}
 	ref := models.ChefReferral{
-		ReferrerChefID:  referrer.ID,
-		ReferrerUserID:  referrer.UserID,
-		RefereeChefID:   in.RefereeChefID,
-		RefereeUserID:   in.RefereeUserID,
-		Code:            code,
-		Status:          models.ChefReferralPending,
-		MilestoneOrders: cfg.MilestoneOrders,
+		ReferrerChefID:   referrer.ID,
+		ReferrerUserID:   referrer.UserID,
+		RefereeChefID:    in.RefereeChefID,
+		RefereeUserID:    in.RefereeUserID,
+		Code:             code,
+		Status:           models.ChefReferralPending,
+		MilestoneOrders:  cfg.MilestoneOrders,
+		QualifyingMonths: cfg.QualifyingMonths,
 	}
 	if err := db.Create(&ref).Error; err != nil {
 		return nil, err
@@ -157,16 +172,16 @@ func AcceptChefReferral(db *gorm.DB, in AcceptChefReferralInput) (*models.ChefRe
 
 // chefReferralSpendThisMonth sums referral bonuses raised since the start of
 // the current (UTC) month — the figure the monthly cap is checked against.
-func chefReferralSpendThisMonth(db *gorm.DB, currency string) float64 {
-	now := time.Now().UTC()
+func chefReferralSpendThisMonth(db *gorm.DB, currency string, now time.Time) (float64, error) {
+	now = now.UTC()
 	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
 	var total float64
-	db.Model(&models.ChefBonus{}).
+	err := db.Model(&models.ChefBonus{}).
 		Where("currency = ? AND kind IN ? AND status <> ? AND created_at >= ?", currency,
 			[]models.ChefBonusKind{models.ChefBonusReferralReferrer, models.ChefBonusReferralReferee},
 			models.ChefBonusVoided, monthStart).
-		Select("COALESCE(SUM(amount), 0)").Scan(&total)
-	return total
+		Select("COALESCE(SUM(amount), 0)").Scan(&total).Error
+	return total, err
 }
 
 // MaybeGrantChefReferralReward vests both referral rewards once the referee
@@ -181,74 +196,113 @@ func MaybeGrantChefReferralReward(db *gorm.DB, chefID uuid.UUID) {
 		return // not a referred kitchen (or already rewarded/rejected)
 	}
 
-	var delivered int64
-	db.Model(&models.Order{}).
-		Where("chef_id = ? AND status = ?", chefID, models.OrderStatusDelivered).
-		Count(&delivered)
-	if delivered < int64(ref.MilestoneOrders) {
+	// Monthly offers are reviewed after the local month closes. A delivery
+	// event must never take the legacy lifetime-count shortcut.
+	if ref.QualifyingMonths != 0 {
 		return
 	}
+	if err := grantChefReferral(db, ref, time.Now()); err != nil {
+		log.Printf("chef referral %s: %v", ref.ID, err)
+	}
+}
 
-	referrer, err := chefRewardProgram(db, ref.ReferrerChefID)
-	if err != nil || !referrer.Referral.Enabled {
-		return
-	}
-	referee, err := chefRewardProgram(db, ref.RefereeChefID)
-	if err != nil || !referee.Referral.Enabled {
-		return
-	}
-	cfg := referrer.Referral
-	cfg.RefereeAmount = referee.Referral.RefereeAmount
-	grant := cfg.ReferrerAmount
-	if referrer.Currency == referee.Currency {
-		grant = Round2(grant + cfg.RefereeAmount)
-	} else if cap := referee.Referral.MonthlySpendCap; cap > 0 && chefReferralSpendThisMonth(db, referee.Currency)+cfg.RefereeAmount > cap {
-		return
-	}
-	if cfg.MonthlySpendCap > 0 && chefReferralSpendThisMonth(db, referrer.Currency)+grant > cfg.MonthlySpendCap {
-		return
-	}
+func grantChefReferral(db *gorm.DB, ref models.ChefReferral, now time.Time) error {
+	var referrer, referee KitchenRewardProgram
+	var awarded bool
+	err := db.Transaction(func(tx *gorm.DB) error {
+		var current models.ChefReferral
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&current, "id = ?", ref.ID).Error; err != nil {
+			return err
+		}
+		if current.Status != models.ChefReferralPending {
+			return nil
+		}
+		ref = current
+		var err error
+		referrer, err = referralProgram(tx, ref.ReferrerChefID, ref.QualifyingMonths == 0)
+		if err != nil || !referrer.Referral.Enabled {
+			return err
+		}
+		referee, err = referralProgram(tx, ref.RefereeChefID, ref.QualifyingMonths == 0)
+		if err != nil || !referee.Referral.Enabled {
+			return err
+		}
+		if ref.QualifyingMonths > 0 {
+			if referrer.Currency != referee.Currency || referrer.Referral.QualifyingMonths <= 0 || referee.Referral.QualifyingMonths <= 0 {
+				return nil
+			}
+			progress, err := referralMonths(tx, ref, referee.Currency, now)
+			if err != nil || progress.completed < ref.QualifyingMonths {
+				return err
+			}
+		} else {
+			var delivered int64
+			err := tx.Model(&models.Order{}).Where("chef_id = ? AND status = ?", ref.RefereeChefID, models.OrderStatusDelivered).Count(&delivered).Error
+			if err != nil || delivered < int64(ref.MilestoneOrders) {
+				return err
+			}
+		}
 
-	if cfg.ReferrerAmount > 0 {
-		if err := raiseChefBonusInCurrency(db, referrer.Currency, ref.ReferrerChefID, ref.ReferrerUserID, models.ChefBonusReferralReferrer,
-			"chefref-referrer:"+ref.ID.String(), cfg.ReferrerAmount, &ref.ID,
-			fmt.Sprintf("Referral reward — the kitchen you referred completed %d orders", ref.MilestoneOrders)); err != nil {
-			log.Printf("chef referral: raise referrer bonus failed (will retry): %v", err)
+		// Concurrent grants share a currency budget. Lock in a fixed order
+		// before summing so two pairs cannot both spend the last slot.
+		var markets []models.Country
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("currency_code IN ?", []string{referrer.Currency, referee.Currency}).Order("code").Find(&markets).Error; err != nil {
+			return err
+		}
+		a, b := referrer.Referral.ReferrerAmount, referee.Referral.RefereeAmount
+		grant := a
+		if referrer.Currency == referee.Currency {
+			grant = Round2(a + b)
+		} else if limit := referee.Referral.MonthlySpendCap; limit > 0 {
+			spent, err := chefReferralSpendThisMonth(tx, referee.Currency, now)
+			if err != nil || Round2(spent+b) > limit {
+				return err
+			}
+		}
+		if limit := referrer.Referral.MonthlySpendCap; limit > 0 {
+			spent, err := chefReferralSpendThisMonth(tx, referrer.Currency, now)
+			if err != nil || Round2(spent+grant) > limit {
+				return err
+			}
+		}
+		if a > 0 {
+			if err := raiseChefBonusInCurrency(tx, referrer.Currency, ref.ReferrerChefID, ref.ReferrerUserID,
+				models.ChefBonusReferralReferrer, "chefref-referrer:"+ref.ID.String(), a, &ref.ID, "Referral reward — kitchen qualified"); err != nil {
+				return err
+			}
+		}
+		if b > 0 {
+			if err := raiseChefBonusInCurrency(tx, referee.Currency, ref.RefereeChefID, ref.RefereeUserID,
+				models.ChefBonusReferralReferee, "chefref-referee:"+ref.ID.String(), b, &ref.ID, "Welcome bonus — kitchen qualified"); err != nil {
+				return err
+			}
+		}
+		result := tx.Model(&models.ChefReferral{}).Where("id = ? AND status = ?", ref.ID, models.ChefReferralPending).
+			Updates(map[string]any{"status": models.ChefReferralRewarded, "referrer_amount": a, "referee_amount": b, "rewarded_at": now})
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected != 1 {
+			return errors.New("referral changed during qualification")
+		}
+		awarded = true
+		return nil
+	})
+	if err != nil || !awarded {
+		return err
+	}
+	notify := func(user uuid.UUID, title, currency string, amount float64) {
+		if amount <= 0 {
 			return
 		}
-	}
-	if cfg.RefereeAmount > 0 {
-		if err := raiseChefBonusInCurrency(db, referee.Currency, ref.RefereeChefID, ref.RefereeUserID, models.ChefBonusReferralReferee,
-			"chefref-referee:"+ref.ID.String(), cfg.RefereeAmount, &ref.ID,
-			fmt.Sprintf("Welcome bonus — you completed your first %d orders", ref.MilestoneOrders)); err != nil {
-			// Leave the referral PENDING so a later delivered order retries the
-			// referee half; the referrer bonus above is idempotent on its key.
-			log.Printf("chef referral: raise referee bonus failed (will retry): %v", err)
-			return
+		if err := SendPushNotification(user, title, fmt.Sprintf("You earned %s %.2f. See Rewards for details.", currency, amount),
+			map[string]string{"type": "chef_referral_reward", "deeplink": "homechef-vendor:///referral"}); err != nil {
+			log.Printf("chef referral: push failed: %v", err)
 		}
 	}
-
-	now := time.Now()
-	db.Model(&models.ChefReferral{}).
-		Where("id = ? AND status = ?", ref.ID, models.ChefReferralPending).
-		Updates(map[string]any{
-			"status":          models.ChefReferralRewarded,
-			"referrer_amount": cfg.ReferrerAmount,
-			"referee_amount":  cfg.RefereeAmount,
-			"rewarded_at":     now,
-		})
-
-	// Best-effort pushes — a failed notification must never fail an order flow.
-	if err := SendPushNotification(ref.ReferrerUserID, "Referral reward earned",
-		fmt.Sprintf("The kitchen you referred completed %d orders. %s %.2f will be added to your next payout.", ref.MilestoneOrders, referrer.Currency, cfg.ReferrerAmount),
-		map[string]string{"type": "chef_referral_reward", "deeplink": "homechef-vendor:///referral"}); err != nil {
-		log.Printf("chef referral: referrer push failed: %v", err)
-	}
-	if err := SendPushNotification(ref.RefereeUserID, "Milestone bonus earned",
-		fmt.Sprintf("Congrats on your first %d orders! %s %.2f will be added to your next payout.", ref.MilestoneOrders, referee.Currency, cfg.RefereeAmount),
-		map[string]string{"type": "chef_referral_reward", "deeplink": "homechef-vendor:///referral"}); err != nil {
-		log.Printf("chef referral: referee push failed: %v", err)
-	}
+	notify(ref.ReferrerUserID, "Referral reward earned", referrer.Currency, referrer.Referral.ReferrerAmount)
+	notify(ref.RefereeUserID, "Milestone bonus earned", referee.Currency, referee.Referral.RefereeAmount)
+	return nil
 }
 
 // raiseChefBonus inserts a pending settlement credit, treating a SourceKey
@@ -342,14 +396,16 @@ func ApplyChefBonusesToStatement(db *gorm.DB, stmt *models.WeeklyStatement) (flo
 
 // ChefReferralProgress is one row of the vendor "Refer a chef" screen.
 type ChefReferralProgress struct {
-	KitchenName     string     `json:"kitchenName"`
-	Status          string     `json:"status"`
-	DeliveredOrders int64      `json:"deliveredOrders"`
-	MilestoneOrders int        `json:"milestoneOrders"`
-	Reward          float64    `json:"reward"`
-	Currency        string     `json:"currency,omitempty"`
-	CreatedAt       time.Time  `json:"createdAt"`
-	RewardedAt      *time.Time `json:"rewardedAt,omitempty"`
+	KitchenName      string     `json:"kitchenName"`
+	Status           string     `json:"status"`
+	DeliveredOrders  int64      `json:"deliveredOrders"`
+	MilestoneOrders  int        `json:"milestoneOrders"`
+	QualifyingMonths int        `json:"qualifyingMonths"`
+	CompletedMonths  int        `json:"completedMonths"`
+	Reward           float64    `json:"reward"`
+	Currency         string     `json:"currency,omitempty"`
+	CreatedAt        time.Time  `json:"createdAt"`
+	RewardedAt       *time.Time `json:"rewardedAt,omitempty"`
 }
 
 // GetChefReferralProgress lists a referrer's referrals with live milestone
@@ -369,18 +425,28 @@ func GetChefReferralProgress(db *gorm.DB, referrerChefID uuid.UUID) []ChefReferr
 	out := make([]ChefReferralProgress, 0, len(refs))
 	for _, r := range refs {
 		row := ChefReferralProgress{
-			Status:          string(r.Status),
-			MilestoneOrders: r.MilestoneOrders,
-			Reward:          r.ReferrerAmount,
-			Currency:        currencies[r.ID],
-			CreatedAt:       r.CreatedAt,
-			RewardedAt:      r.RewardedAt,
+			Status:           string(r.Status),
+			MilestoneOrders:  r.MilestoneOrders,
+			QualifyingMonths: r.QualifyingMonths,
+			Reward:           r.ReferrerAmount,
+			Currency:         currencies[r.ID],
+			CreatedAt:        r.CreatedAt,
+			RewardedAt:       r.RewardedAt,
 		}
 		var chef models.ChefProfile
 		if err := db.Select("business_name").First(&chef, "id = ?", r.RefereeChefID).Error; err == nil {
 			row.KitchenName = chef.BusinessName
 		}
-		if r.Status == models.ChefReferralPending {
+		if r.Status == models.ChefReferralPending && r.QualifyingMonths > 0 {
+			program, err := chefRewardProgram(db, r.RefereeChefID)
+			if err == nil {
+				progress, err := referralMonths(db, r, program.Currency, time.Now())
+				if err == nil {
+					row.DeliveredOrders = progress.current
+					row.CompletedMonths = progress.completed
+				}
+			}
+		} else if r.Status == models.ChefReferralPending {
 			db.Model(&models.Order{}).
 				Where("chef_id = ? AND status = ?", r.RefereeChefID, models.OrderStatusDelivered).
 				Count(&row.DeliveredOrders)

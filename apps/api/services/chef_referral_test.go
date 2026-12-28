@@ -37,7 +37,7 @@ func setupChefReferralDB(t *testing.T) *gorm.DB {
 			referrer_chef_id TEXT NOT NULL, referrer_user_id TEXT NOT NULL,
 			referee_chef_id TEXT NOT NULL UNIQUE, referee_user_id TEXT NOT NULL,
 			code TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending',
-			milestone_orders INTEGER NOT NULL DEFAULT 10,
+			milestone_orders INTEGER NOT NULL DEFAULT 10, qualifying_months INTEGER NOT NULL DEFAULT 0,
 			referrer_amount REAL DEFAULT 0, referee_amount REAL DEFAULT 0,
 			rewarded_at DATETIME, created_at DATETIME, updated_at DATETIME
 		)`).Error)
@@ -87,8 +87,12 @@ func setupChefReferralDB(t *testing.T) *gorm.DB {
 	require.NoError(t, db.Exec(`
 		CREATE TABLE orders (timezone text DEFAULT '',
 			id TEXT PRIMARY KEY, chef_id TEXT, customer_id TEXT, status TEXT,
-			subtotal REAL DEFAULT 0, payment_status TEXT, deleted_at DATETIME
+			subtotal REAL DEFAULT 0, payment_status TEXT, deleted_at DATETIME,
+			total REAL DEFAULT 0, mode TEXT, test_session_id TEXT, cloned_from_id TEXT, currency TEXT,
+			delivered_at DATETIME, created_at DATETIME, refund_amount REAL DEFAULT 0, refunded_at DATETIME,
+			wallet_refunded REAL DEFAULT 0, loyalty_refunded REAL DEFAULT 0, payout_hold_status TEXT DEFAULT ''
 		)`).Error)
+	require.NoError(t, db.Exec("CREATE TABLE order_issues (order_id TEXT, status TEXT)").Error)
 	require.NoError(t, db.Exec("CREATE TABLE countries (code TEXT PRIMARY KEY, currency_code TEXT)").Error)
 	require.NoError(t, db.Exec("INSERT INTO countries VALUES ('IN','INR'),('AU','AUD'),('NZ','NZD')").Error)
 	require.NoError(t, database.SeedKitchenRewards(db))
