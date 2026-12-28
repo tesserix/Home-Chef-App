@@ -138,10 +138,19 @@ test('serialize releases for the same app and platform across matrix and single 
   assert.match(workflow, /jobs:[\s\S]*concurrency:[\s\S]*format\('fe3dr-mobile-release-\{0\}-\{1\}', matrix.app, matrix.platform\)/);
 });
 
-test('vendor iOS production simulator uses the hosted simulator builder without submission', () => {
+test('iOS production simulators use store login on the hosted builder without submission', () => {
   const profiles = JSON.parse(readFileSync(new URL('../../../apps/mobile-vendor/eas.json', import.meta.url))).build;
-  assert.equal(profiles['prod-sim'].ios.simulator, true);
+  const customer = JSON.parse(readFileSync(new URL('../../../apps/mobile-customer/eas.json', import.meta.url))).build;
+  for (const app of [profiles, customer]) {
+    const sim = app['prod-sim'];
+    assert.equal(sim.ios.simulator, true);
+    const env = profile => ({ ...profile.env, ...profile.ios.env });
+    for (const key of ['EXPO_PUBLIC_API_URL', 'EXPO_PUBLIC_BFF_URL', 'EXPO_PUBLIC_COGNITO_DOMAIN', 'EXPO_PUBLIC_COGNITO_CLIENT_ID']) {
+      assert.ok(env(app.production)[key], key);
+      assert.ok(env(sim)[key] === env(app.production)[key], key);
+    }
+  }
   const workflow = readFileSync(new URL('../../../.github/workflows/homechef-mobile-build.yml', import.meta.url), 'utf8');
-  assert.ok(workflow.includes('[[ "$APP" == vendor && "$BUILDER" == github-ios-simulator && "$SUBMIT" == false ]]'));
+  assert.ok(workflow.includes('[[ ( "$APP" == customer || "$APP" == vendor ) && "$BUILDER" == github-ios-simulator && "$SUBMIT" == false ]]'));
   assert.equal(workflow.match(/if \[\[ "\$PROFILE" == prod-sim && "\$PLATFORM" == android \]\]; then/g)?.length, 2);
 });

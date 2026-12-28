@@ -73,7 +73,7 @@ jobs:
         run: |
           if [[ "$PROFILE" == prod-sim ]]; then
             if [[ "$PLATFORM" == ios ]]; then
-              [[ "$APP" == vendor && "$BUILDER" == github-ios-simulator && "$SUBMIT" == false ]]
+              [[ ( "$APP" == customer || "$APP" == vendor ) && "$BUILDER" == github-ios-simulator && "$SUBMIT" == false ]]
               exit 0
             fi
             [[ "$APP" == vendor && "$PLATFORM" == android && "$BUILDER" == github-android && "$SUBMIT" == false ]]
