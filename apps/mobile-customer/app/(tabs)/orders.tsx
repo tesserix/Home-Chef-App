@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -16,7 +16,8 @@ import { AlertCircle, ShoppingBag, Receipt } from 'lucide-react-native';
 import { customerColors } from '@homechef/mobile-shared/theme';
 import { useDockClearance } from '../../components/navigation/Dock';
 import { ScreenTitle } from '../../components/shared/ScreenTitle';
-import { useOrders } from '../../hooks/useOrderHistory';
+import { useAuthStore } from '../../store/auth-store';
+import { useOrderHistory } from '../../hooks/useOrderHistory';
 import { OrderCard } from '../../components/orders/OrderCard';
 import type { Order } from '../../types/customer';
 import { GuestGate } from '../../components/GuestGate';
@@ -56,8 +57,6 @@ const STATUS_MAP: Record<StatusFilter, string | undefined> = {
   delivered: 'delivered',
   cancelled: 'cancelled',
 };
-
-const PAGE_LIMIT = 20;
 
 // ─── Loading skeleton — matches OrderCard proportions ────────────────────────
 
@@ -297,52 +296,30 @@ export default function OrdersScreen() {
 function OrdersScreenBody() {
   const dockClearance = useDockClearance();
   const [activeFilter, setActiveFilter] = useState<StatusFilter>('all');
-  const [page, setPage] = useState(1);
-  const [allOrders, setAllOrders] = useState<Order[]>([]);
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const userId = useAuthStore((state) => state.user?.id);
+  const {
+    data, isPending, isError, isFetching, isRefetching, refetch,
+    hasNextPage, fetchNextPage, isFetchingNextPage, isFetchNextPageError,
+  } = useOrderHistory(userId, STATUS_MAP[activeFilter]);
 
-  const params = {
-    page,
-    limit: PAGE_LIMIT,
-    status: STATUS_MAP[activeFilter],
-  };
+  // Refetch publishes all pages together. Never clear visible rows while
+  // waiting for the network, even when the response is structurally equal.
+  const allOrders = useMemo(() => {
+    const seen = new Set<string>();
+    return data?.pages.flatMap(page => page.data.filter(order => {
+      if (seen.has(order.id)) return false;
+      seen.add(order.id);
+      return true;
+    })) ?? [];
+  }, [data]);
 
-  const { data, isLoading, isError, isRefetching, refetch } = useOrders(params);
-
-  // Accumulate pages into a de-duped local list (immutable merge)
-  useEffect(() => {
-    if (data?.data) {
-      if (page === 1) {
-        setAllOrders(data.data);
-      } else {
-        setAllOrders((prev) => {
-          const existingIds = new Set(prev.map((o) => o.id));
-          const newItems = data.data.filter((o) => !existingIds.has(o.id));
-          return [...prev, ...newItems];
-        });
-        setIsLoadingMore(false);
-      }
-    }
-  }, [data, page]);
-
-  function handleFilterChange(filter: StatusFilter) {
-    setActiveFilter(filter);
-    setPage(1);
-    setAllOrders([]);
+  function handleRefresh() {
+    void refetch({ cancelRefetch: isFetchingNextPage });
   }
 
-  const handleRefresh = useCallback(() => {
-    setPage(1);
-    setAllOrders([]);
-    void refetch();
-  }, [refetch]);
-
   function handleLoadMore() {
-    if (!data || isLoadingMore) return;
-    const total = data.meta?.total ?? 0;
-    if (allOrders.length < total) {
-      setIsLoadingMore(true);
-      setPage((prev) => prev + 1);
+    if (hasNextPage && !isFetching && !isError) {
+      void fetchNextPage({ cancelRefetch: false });
     }
   }
 
@@ -362,7 +339,7 @@ function OrdersScreenBody() {
         return (
           <Pressable
             key={f.key}
-            onPress={() => handleFilterChange(f.key)}
+            onPress={() => setActiveFilter(f.key)}
             accessibilityRole="tab"
             accessibilityState={{ selected: isActive }}
             accessibilityLabel={`Filter orders: ${f.label}`}
@@ -393,7 +370,7 @@ function OrdersScreenBody() {
   );
 
   // ── Loading skeleton (first page only) ──
-  if (isLoading && page === 1) {
+  if (isPending) {
     return (
       <SafeAreaView style={styles.root} edges={['top', 'left', 'right']}>
         <ScreenTitle title="Orders" />
@@ -411,7 +388,7 @@ function OrdersScreenBody() {
   }
 
   // ── Error + retry (R8 triad) — first page failed and nothing cached to show. ──
-  if (isError && page === 1 && allOrders.length === 0) {
+  if (isError && allOrders.length === 0) {
     return (
       <SafeAreaView style={styles.root} edges={['top', 'left', 'right']}>
         <ScreenTitle title="Orders" />
@@ -425,10 +402,14 @@ function OrdersScreenBody() {
     <SafeAreaView style={styles.root} edges={['top', 'left', 'right']}>
       <ScreenTitle title="Orders" />
 
-      {/* ── Top-level Orders | Meal plans toggle ── */}
-
       {/* ── Airbnb-style filter chip row ── */}
       {renderFilterBar()}
+
+      {isError && !isFetchNextPageError && (
+        <Pressable accessibilityRole="button" accessibilityLabel="Retry refreshing orders" onPress={handleRefresh} style={styles.retry}>
+          <Text style={emptyStyles.body}>Couldn’t refresh orders. Tap to retry.</Text>
+        </Pressable>
+      )}
 
       {/* ── Order list ── */}
       <FlatList<Order>
@@ -438,7 +419,7 @@ function OrdersScreenBody() {
         renderItem={({ item }) => <OrderCard order={item} />}
         refreshControl={
           <RefreshControl
-            refreshing={isRefetching && page === 1}
+            refreshing={isRefetching}
             onRefresh={handleRefresh}
             tintColor={customerColors.coral.DEFAULT}
           />
@@ -452,7 +433,16 @@ function OrdersScreenBody() {
         }
         ListEmptyComponent={<EmptyState filter={activeFilter} />}
         ListFooterComponent={
-          isLoadingMore ? (
+          isFetchNextPageError ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Retry loading more orders"
+              onPress={() => void fetchNextPage({ cancelRefetch: false })}
+              style={styles.retry}
+            >
+              <Text style={emptyStyles.body}>Couldn’t load more orders. Tap to retry.</Text>
+            </Pressable>
+          ) : isFetchingNextPage ? (
             <ActivityIndicator
               size="small"
               color={customerColors.coral.DEFAULT}
@@ -532,6 +522,11 @@ const styles = StyleSheet.create({
   },
   emptyContent: {
     flexGrow: 1,
+  },
+  retry: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
   },
   footerLoader: {
     paddingVertical: 16,

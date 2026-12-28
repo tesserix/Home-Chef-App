@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import type { Order, OrderItem } from '../types/customer';
 
@@ -192,25 +192,44 @@ function mapOrder(raw: ApiOrder): Order {
   };
 }
 
+async function fetchOrders(params: OrderListParams, signal?: AbortSignal): Promise<OrderListResponse> {
+  const { data: body } = await api.get<ApiOrderListResponse>('/v1/orders', { params, signal });
+  const page = params.page ?? 1;
+  const pagination = body?.pagination;
+  if (!Array.isArray(body?.data) || (pagination?.page != null && pagination.page !== page) ||
+      (page === 1 && body.data.length === 0 && (pagination?.total ?? 0) > 0)) {
+    throw new Error('Invalid order history response');
+  }
+  return {
+    data: body.data.map(mapOrder),
+    meta: {
+      total: pagination?.total ?? body.data.length,
+      page,
+      limit: pagination?.limit ?? params.limit ?? 20,
+    },
+  };
+}
+
+// Keep the orders prefix for checkout and WebSocket invalidations. Infinite
+// history and the home card have different cache shapes and must never alias.
+export function useOrderHistory(userId: string | undefined, status?: string) {
+  return useInfiniteQuery({
+    queryKey: ['orders', 'history', userId, status],
+    initialPageParam: 1,
+    queryFn: ({ pageParam, signal }) => fetchOrders({ page: pageParam, limit: 20, status }, signal),
+    getNextPageParam: ({ data, meta }) =>
+      data.length && meta.page * meta.limit < meta.total ? meta.page + 1 : undefined,
+    staleTime: 30_000,
+  });
+}
+
 export function useOrders(
   params: OrderListParams = {},
   opts: { refetchInterval?: number } = {},
 ) {
   return useQuery<OrderListResponse>({
     queryKey: ['orders', params],
-    queryFn: () =>
-      api.get<ApiOrderListResponse>('/v1/orders', { params }).then((r) => {
-        const body = r.data ?? {};
-        const p = body.pagination ?? {};
-        return {
-          data: (body.data ?? []).map(mapOrder),
-          meta: {
-            total: p.total ?? 0,
-            page: p.page ?? params.page ?? 1,
-            limit: p.limit ?? params.limit ?? 20,
-          },
-        };
-      }),
+    queryFn: () => fetchOrders(params),
     staleTime: 1000 * 30, // 30 seconds — orders change frequently
     // Opt-in live polling (the home active-order card) so a chef-driven status
     // change shows up without the customer leaving the screen. Off by default
