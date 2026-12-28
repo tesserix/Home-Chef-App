@@ -15,16 +15,12 @@ export function selectBuild(builds, number) {
     a.version === number && a.processingState === 'VALID' && a.expired === false), 'valid iOS build');
 }
 export function selectGroups(groups, role = 'vendor') {
-  if (role === 'customer') {
-    return [true,false].map(internal => requireOne(
-      groups.filter(g => g.attributes.isInternalGroup === internal),
-      internal ? 'customer internal group' : 'customer external group'));
-  }
-  if (role !== 'vendor') throw Error('Unexpected app');
+  if (!['customer','vendor'].includes(role)) throw Error('Unexpected app');
+  const external = role === 'customer' ? 'Fe3dr Beta' : 'Fe3dr Vendor Beta';
   return [
     requireOne(groups.filter(g => g.attributes.isInternalGroup && g.attributes.name === "Internal Testing"), 'internal group'),
     requireOne(groups.filter(({attributes:a}) => a.isInternalGroup === false &&
-      a.name === 'Fe3dr Vendor Beta'), 'Fe3dr Vendor Beta group')
+      a.name === external), external + ' group')
   ];
 }
 
@@ -86,6 +82,7 @@ async function main() {
 
   const groups = await apple('apps/'+app+'/betaGroups?limit=200');
   for (const g of groups) console.log(g.attributes.name,g.attributes.isInternalGroup?'internal':'external',g.attributes.publicLinkEnabled===true?'link enabled':'link disabled');
+  console.log('Processing states', builds.map(b => b.attributes.processingState));
   const build = selectBuild(builds,number);
   const path = 'builds/'+build.id;
   const state = async () => {
