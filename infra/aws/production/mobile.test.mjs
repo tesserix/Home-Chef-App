@@ -137,3 +137,11 @@ test('serialize releases for the same app and platform across matrix and single 
   const workflow = readFileSync(new URL('../../../.github/workflows/homechef-mobile-build.yml', import.meta.url), 'utf8');
   assert.match(workflow, /jobs:[\s\S]*concurrency:[\s\S]*format\('fe3dr-mobile-release-\{0\}-\{1\}', matrix.app, matrix.platform\)/);
 });
+
+test('vendor iOS production simulator uses the hosted simulator builder without submission', () => {
+  const profiles = JSON.parse(readFileSync(new URL('../../../apps/mobile-vendor/eas.json', import.meta.url))).build;
+  assert.equal(profiles['prod-sim'].ios.simulator, true);
+  const workflow = readFileSync(new URL('../../../.github/workflows/homechef-mobile-build.yml', import.meta.url), 'utf8');
+  assert.ok(workflow.includes('[[ "$APP" == vendor && "$BUILDER" == github-ios-simulator && "$SUBMIT" == false ]]'));
+  assert.equal(workflow.match(/if \[\[ "\$PROFILE" == prod-sim && "\$PLATFORM" == android \]\]; then/g)?.length, 2);
+});
