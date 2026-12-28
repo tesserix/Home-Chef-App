@@ -1,0 +1,106 @@
+import { sign } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
+
+const app = '6780689641';
+const bundle = 'com.tesserix.homechef.vendor';
+function requireOne(items, label) {
+  if (items.length !== 1) throw Error('Expected exactly one ' + label);
+  return items[0];
+}
+export function selectBuild(builds, number) {
+  return requireOne(builds.filter(({attributes:a}) =>
+    a.version === number && a.processingState === 'VALID' && a.expired === false), 'valid vendor build');
+}
+export function selectGroups(groups) {
+  return [
+    requireOne(groups.filter(g => g.attributes.isInternalGroup), 'internal group'),
+    requireOne(groups.filter(({attributes:a}) => a.isInternalGroup === false &&
+      a.name === 'Fe3dr Vendor Beta' && !a.publicLinkEnabled), 'private Fe3dr Vendor Beta group')
+  ];
+}
+
+// Resolve only the submission identity already assigned to this Expo project.
+// Keep signing material in memory and never print API response bodies.
+async function appleToken() {
+  async function expo(query, variables = {}) {
+    const r = await fetch('https://api.expo.dev/graphql', {
+      method:'POST', redirect:'error',
+      headers:{authorization:'Bearer ' + process.env.EXPO_TOKEN,'content-type':'application/json'},
+      body:JSON.stringify({query,variables})
+    });
+    if (!r.ok) throw Error('Expo lookup failed ' + r.status);
+    const result = await r.json();
+    if (result.errors) throw Error('Expo lookup failed ' + (result.errors[0]?.extensions?.code || 'query'));
+    return result.data;
+  }
+  const {app:{byFullName:project}} = await expo(`query Vendor {
+    app { byFullName(fullName:"@tesserix-org/homechef-vendor") {
+      id iosAppCredentials { appleAppIdentifier { bundleIdentifier }
+        appleTeam { appleTeamIdentifier } appStoreConnectApiKeyForSubmissions { id } }
+    } }
+  }`);
+  if (project.id !== 'e97eea3f-75ca-4666-9174-eba51ee40eab') throw Error('Unexpected Expo project');
+  const {id} = requireOne(project.iosAppCredentials.filter(c =>
+    c.appleAppIdentifier?.bundleIdentifier === bundle && c.appleTeam?.appleTeamIdentifier === '2CRHRRYBPL' &&
+    c.appStoreConnectApiKeyForSubmissions), 'vendor identity').appStoreConnectApiKeyForSubmissions;
+  const {appStoreConnectApiKey:{byId:key}} = await expo(`query VendorKey($id: ID!) {
+    appStoreConnectApiKey { byId(id:$id) { issuerIdentifier keyIdentifier keyP8 } }
+  }`,{id});
+  const encode = obj => Buffer.from(JSON.stringify(obj)).toString('base64url');
+  const now = Math.floor(Date.now()/1000);
+  const issuer = key.issuerIdentifier ? {iss:key.issuerIdentifier} : {sub:'user'};
+  const unsigned = encode({alg:'ES256',kid:key.keyIdentifier,typ:'JWT'}) + '.' +
+    encode({...issuer,iat:now-10,exp:now+300,aud:'appstoreconnect-v1'});
+  return unsigned + '.' + sign('sha256',Buffer.from(unsigned),{key:key.keyP8,dsaEncoding:'ieee-p1363'}).toString('base64url');
+}
+
+async function main() {
+  const number = process.env.BUILD_NUMBER;
+  if (process.env.GITHUB_REF !== 'refs/heads/main' || !/^[1-9][0-9]{0,7}$/.test(number)) throw Error('Invalid target');
+  const token = await appleToken();
+  async function apple(path, data) {
+    const r = await fetch('https://api.appstoreconnect.apple.com/v1/' + path,{
+      method:data?'POST':'GET', redirect:'error',
+      headers:{authorization:'Bearer '+token,'content-type':'application/json'},
+      body:data ? JSON.stringify({data}) : undefined
+    });
+    if (r.status === 204) return;
+    const result = await r.json();
+    if (!r.ok) throw Error(path.split('?')[0]+' '+r.status+' '+result.errors?.map(e=>e.code).join(','));
+    if (result.links?.next) throw Error('Truncated Apple result');
+    return result.data;
+  }
+  if ((await apple('apps/'+app)).attributes.bundleId !== bundle) throw Error('Unexpected Apple app');
+  const builds = await apple('builds?filter[app]='+app+'&filter[version]='+number);
+  const build = selectBuild(builds,number);
+  const groups = await apple('apps/'+app+'/betaGroups?limit=200');
+  for (const g of groups) console.log(g.attributes.name,g.attributes.isInternalGroup?'internal':'external');
+  const path = 'builds/'+build.id;
+  const state = async () => {
+    const {attributes:a} = await apple(path+'/buildBetaDetail');
+    console.log('Build',number,a.internalBuildState,a.externalBuildState);
+    return a.externalBuildState;
+  };
+  await state();
+  const selected = selectGroups(groups);
+  const missing = async () => {
+    const assigned = await apple(path+'/betaGroups?limit=200');
+    return selected.filter(g => !assigned.some(a => a.id===g.id));
+  };
+  const pending = await missing();
+  console.log('Missing groups',pending.map(g=>g.attributes.name));
+  if (process.env.ASSIGN !== 'true') return;
+  for (const group of pending) {
+    await apple('betaGroups/'+group.id+'/relationships/builds',[{type:'builds',id:build.id}]);
+  }
+  if ((await missing()).length) throw Error('Group membership pending');
+  console.log('Verified internal and external group assignment');
+  if (await state() === 'READY_FOR_BETA_SUBMISSION') {
+    await apple('betaAppReviewSubmissions',{type:'betaAppReviewSubmissions',relationships:{build:{data:{type:'builds',id:build.id}}}});
+    await state();
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch(error => { console.error(error.message); process.exitCode=1; });
+}
