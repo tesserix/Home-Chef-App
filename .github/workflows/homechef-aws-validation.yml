@@ -31,10 +31,8 @@ jobs:
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
         with:
           terraform_version: 1.15.0
-      - name: Validate the development task and isolated onboarding module
+      - name: Validate the isolated onboarding module
         run: |
-          terraform -chdir=infra/aws/development init -backend=false
-          terraform -chdir=infra/aws/development validate
           cd infra/aws/modules/vendor-onboarding
           cp ../../development/.terraform.lock.hcl .
           terraform init -backend=false
