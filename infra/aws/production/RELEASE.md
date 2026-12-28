@@ -48,3 +48,9 @@ The xcode-27 runner selects Xcode 27.2, matching Mark8ly. It must report an iPho
 ### TestFlight runner fallback
 
 If GitHub reports that the hosted runner never acquired the job and zero steps ran, leave the 120-minute execution timeout unchanged. Confirm no submission started. Dispatch the same workflow on main with the intended app, ios, production, submit and ios_fallback enabled. Selecting all apps for iOS includes Vendor, Customer, Admin and Delivery. This selects GitHub macos-26 with Xcode 26.6 for that combination only. Both the installed SDK and signed archive must match iOS 26. Apple can issue ITMS-90725. This fallback expires on 1 April 2027 UTC ahead of the SDK change. Keep Xcode 27.2 as the default. Verify the build number in App Store Connect and add only Vendor to Fe3dr Vendor Beta for external review.
+
+Vendor exception following ITMS-90725 on build 67 — always use the hosted
+Xcode 27 runner, including mixed app builds. Verify the archive SDK before
+upload. Use Fe3dr Vendor TestFlight groups on the processed build number,
+first in inspection mode, then with assignment enabled for Internal Testing
+and Fe3dr Vendor Beta. Do not change Sales or submit a public version.

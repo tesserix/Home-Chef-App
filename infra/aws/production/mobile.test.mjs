@@ -103,9 +103,11 @@ test('Delivery uses an isolated production Cognito client and delivery callback'
   assert.equal(config.submit.production.ios.ascAppId, '6851175936'); assert.equal(config.build.production.autoIncrement, true);
 });
 
-test('TestFlight fallback is opt-in and verifies the selected SDK', () => {
+test('Vendor TestFlight always uses SDK 27 even in a mixed fallback matrix', () => {
   const workflow = readFileSync(new URL('../../../.github/workflows/homechef-mobile-build.yml', import.meta.url), 'utf8');
   assert.match(workflow, /ios_fallback:[\s\S]*?default: false/);
+  assert.equal((workflow.match(/inputs.ios_fallback && matrix.app != 'vendor'/g) ?? []).length, 2);
+  assert.equal((workflow.match(/inputs.ios_fallback/g) ?? []).length, 2);
   assert.match(workflow, /EXPECTED_IOS_SDK: .*&& '26' \|\| '27'/);
   assert.match(workflow, /show-sdk-version.*== "\$EXPECTED_IOS_SDK"\.\*/);
   assert.match(workflow, /xcode-version: "26\.6"/);
@@ -116,7 +118,7 @@ test('TestFlight fallback is opt-in and verifies the selected SDK', () => {
 test('iOS TestFlight matrix can include all four roles on GitHub',()=>{
  const workflow=readFileSync(new URL('../../../.github/workflows/homechef-mobile-build.yml',import.meta.url),'utf8');
  assert.match(workflow,/inputs.profile == 'production' && inputs.platform != 'ios'/);
- assert.match(workflow,/inputs.ios_fallback && inputs.platform == 'ios' && inputs.profile == 'production' && 'macos-26'/);
+ assert.match(workflow,/inputs.ios_fallback && matrix.app != 'vendor' && inputs.platform == 'ios' && inputs.profile == 'production' && 'macos-26'/);
 });
 
 test('vendor production test APK pins the business login and cannot submit', () => {
