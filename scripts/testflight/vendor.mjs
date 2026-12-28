@@ -13,7 +13,7 @@ export function selectBuild(builds, number) {
 }
 export function selectGroups(groups) {
   return [
-    requireOne(groups.filter(g => g.attributes.isInternalGroup), 'internal group'),
+    requireOne(groups.filter(g => g.attributes.isInternalGroup && g.attributes.name === "Internal Testing"), 'internal group'),
     requireOne(groups.filter(({attributes:a}) => a.isInternalGroup === false &&
       a.name === 'Fe3dr Vendor Beta' && !a.publicLinkEnabled), 'private Fe3dr Vendor Beta group')
   ];

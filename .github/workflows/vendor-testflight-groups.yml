@@ -1,7 +1,7 @@
 name: Fe3dr Vendor TestFlight groups
 on:
   pull_request:
-    paths: ['scripts/testflight/**', '.github/workflows/vendor-testflight-groups.yml']
+    paths: ['.github/workflows/homechef-mobile-build.yml', 'infra/aws/production/mobile.test.mjs', 'scripts/testflight/**', '.github/workflows/vendor-testflight-groups.yml']
   workflow_dispatch:
     inputs:
       build:
@@ -26,6 +26,7 @@ jobs:
         with:
           persist-credentials: false
       - run: node --test scripts/testflight/vendor.test.mjs
+      - run: node --test infra/aws/production/mobile.test.mjs
       - if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'tesserix/Home-Chef-App'
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}

@@ -15,6 +15,7 @@ test('no public links or ambiguous internal groups', () => {
   const internal = {id:'1',attributes:{isInternalGroup:true,name:'Internal Testing'}};
   const external = {id:'2',attributes:{isInternalGroup:false,name:'Fe3dr Vendor Beta',publicLinkEnabled:false}};
   assert.deepEqual(selectGroups([external,internal]),[internal,external]);
+  assert.deepEqual(selectGroups([external,internal,{id:"3",attributes:{isInternalGroup:true,name:"Sales"}}]),[internal,external]);
   assert.throws(() => selectGroups([internal,internal,external]));
   assert.throws(() => selectGroups([internal,{...external,attributes:{...external.attributes,publicLinkEnabled:true}}]));
   assert.throws(() => selectGroups([internal]));

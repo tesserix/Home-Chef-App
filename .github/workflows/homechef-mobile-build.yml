@@ -23,7 +23,7 @@ on:
         type: boolean
         default: false
       ios_fallback:
-        description: Use GitHub macos-26 for iOS only when Xcode 27 runners are unavailable
+        description: Allow macos-26 only for non-Vendor apps when Xcode 27 runners are unavailable
         type: boolean
         default: false
       builder:
@@ -47,10 +47,10 @@ jobs:
       matrix:
         app: ${{ inputs.app == 'all' && fromJSON(inputs.profile == 'production' && inputs.platform != 'ios' && '["customer","vendor","admin"]' || '["customer","vendor","delivery","admin"]') || fromJSON(format('["{0}"]', inputs.app)) }}
         platform: ${{ inputs.profile == 'production' && inputs.platform == 'all' && fromJSON('["ios","android"]') || fromJSON(format('["{0}"]', inputs.platform)) }}
-    runs-on: ${{ inputs.ios_fallback && inputs.platform == 'ios' && inputs.profile == 'production' && 'macos-26' || inputs.profile == 'production' && matrix.platform == 'ios' && 'xcode-27' || inputs.profile != 'production' && inputs.builder == 'github-ios-simulator' && 'macos-latest' || 'ubuntu-latest' }}
+    runs-on: ${{ inputs.ios_fallback && matrix.app != 'vendor' && inputs.platform == 'ios' && inputs.profile == 'production' && 'macos-26' || inputs.profile == 'production' && matrix.platform == 'ios' && 'xcode-27' || inputs.profile != 'production' && inputs.builder == 'github-ios-simulator' && 'macos-latest' || 'ubuntu-latest' }}
     timeout-minutes: 120
     env:
-      EXPECTED_IOS_SDK: ${{ inputs.ios_fallback && inputs.platform == 'ios' && inputs.profile == 'production' && '26' || '27' }}
+      EXPECTED_IOS_SDK: ${{ inputs.ios_fallback && matrix.app != 'vendor' && inputs.platform == 'ios' && inputs.profile == 'production' && '26' || '27' }}
     steps:
       # Same toolchain as Mark8ly mobile-admin-ios-release / expo-ios-release v2.4.0.
       # Fe3dr's EAS pre-install hook also needs package access during the archive.
