@@ -1,4 +1,4 @@
-name: Kitchen currency production release
+name: Kitchen rewards production release
 on:
   pull_request:
     paths: ['infra/aws/production/currency-release/**', '.github/workflows/kitchen-currency-release.yml']
@@ -21,7 +21,7 @@ jobs:
           cache-dependency-path: apps/api/go.sum
       - working-directory: apps/api
         run: |
-          go test ./handlers ./services -run 'TestChefRewards|TestRegionalRewards|TestKitchenReward|TestConvertChefLoyalty|TestChefReferral|TestWeeklyStatement'
+          go test ./handlers ./services -run 'TestReferralRequiresThreeConsecutiveLocalMonths|TestChefRewards|TestRegionalRewards|TestKitchenReward|TestConvertChefLoyalty|TestChefReferral|TestWeeklyStatement'
           go test ./...
           go vet ./...
   portal:

@@ -4,8 +4,8 @@ set -euo pipefail
 [[ $(aws sts get-caller-identity --query Account --output text) == 838547582458 ]]
 [[ $AWS_REGION == ap-south-1 && $(git ls-remote origin refs/heads/main | cut -f1) == "$GITHUB_SHA" ]]
 umask 077
-REVISION=37
-previous=sha256:1ef1eff36a7b023db6b498b2c5dc41bc78ad606934d922df30439be3ae1e5766
+REVISION=39
+previous=sha256:d3800bc34c58deaf44fa46ecf2212f9b9bb0eab73b258b7ae0198594b594016e
 cluster=fe3dr-production
 repo=838547582458.dkr.ecr.ap-south-1.amazonaws.com/fe3dr-production/api
 bucket=s3://fe3dr-production-portals-838547582458/vendors.fe3dr.com
@@ -15,7 +15,7 @@ active() {
 old="arn:aws:ecs:ap-south-1:838547582458:task-definition/$cluster:$REVISION"
 [[ $(active) == "$old" ]]
 test -s "$RUNNER_TEMP/vendor/index.html"
-tag=currency-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}
+tag=referrals-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}
 docker buildx build --platform linux/arm64 --provenance=false --file infra/aws/Dockerfile.api --tag "$repo:$tag" --load .
 docker push "$repo:$tag"
 digest=$(aws ecr describe-images --repository-name fe3dr-production/api --image-ids imageTag="$tag" --query 'imageDetails[0].imageDigest' --output text)
@@ -23,7 +23,7 @@ digest=$(aws ecr describe-images --repository-name fe3dr-production/api --image-
 echo "$tag $digest" | tee -a "$GITHUB_STEP_SUMMARY"
 aws ecs describe-task-definition --task-definition "$old" --query taskDefinition |
   jq -e --arg image "$repo@$digest" --arg previous "$repo@$previous" '
-    select(.family=="fe3dr-production" and .revision==37 and [.containerDefinitions[] | select(.name=="api").image]==[$previous] and ([.containerDefinitions[] | select(.name=="api")] | length)==1)
+    select(.family=="fe3dr-production" and .revision==39 and [.containerDefinitions[] | select(.name=="api").image]==[$previous] and ([.containerDefinitions[] | select(.name=="api")] | length)==1)
     | del(.taskDefinitionArn,.revision,.status,.requiresAttributes,.compatibilities,.registeredAt,.registeredBy,.deregisteredAt)
     | (.containerDefinitions[] | select(.name=="api").image) = $image
   ' > "$RUNNER_TEMP/task.json"
