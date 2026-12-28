@@ -93,7 +93,7 @@ function KitchenDocket({ refresh, pending, currency }: { refresh?: () => void; p
       onClick={() => a.setOpen(true)}>
       <ChefHat aria-hidden className="text-primary" />
       <span><strong>{a.delegated ? "Manage menu permission" : refresh || pending ? "Review setup drafts" : 'Set up with Fe3dr'}</strong>
-        <span className="block text-sm">{a.running ? a.task : 'Your kitchen story, dishes and photos'}</span></span>
+        <span className="block text-sm">{a.running || a.paused || a.review || a.delegated ? a.status : 'Your kitchen story, dishes and photos'}</span></span>
     </button>
     <dialog ref={dialog} aria-label="Assisted setup" onClose={() => a.setOpen(false)}
       className="m-auto max-h-[90dvh] w-[min(94vw,54rem)] rounded-3xl bg-background text-foreground backdrop:bg-black/40">
@@ -102,12 +102,14 @@ function KitchenDocket({ refresh, pending, currency }: { refresh?: () => void; p
           <h2 className="text-xl font-semibold">Assisted setup</h2>
           <button type="button" aria-label="Close setup" onClick={() => a.setOpen(false)}><X /></button>
         </div>
-        <progress aria-label="Draft progress" max={100} value={a.progress} className="mt-3 h-2 w-full accent-primary" />
-        <p aria-live="polite">{a.delegated ? "Menu permissions" : a.running ? 'Writing · ' + a.task : a.review ? 'Review your drafts' : record.state === 'paused' ? 'Paused · Edit or resume when ready' : 'Build your menu'}</p>
+        <progress aria-label={a.delegated ? "Menu submissions" : "Draft progress"} max={100} value={a.progress} className="mt-3 h-2 w-full accent-primary" />
+        <p aria-live="polite">{a.status}</p>
       </header>
       <div className="grid gap-6 px-5 pb-6 md:grid-cols-[1fr_13rem]">
         <fieldset disabled={a.busy} className="min-w-0 space-y-4 text-sm">
           {a.error && <div role="alert">{a.error} <button type="button" className="underline" onClick={a.reload}>Reload</button></div>}
+          {a.guidance && <p>{a.guidance}</p>}
+          {(a.running || a.delegated) && <button type="button" className={secondary} onClick={a.reload}>Check status</button>}
           {a.running && <button type="button" className={secondary} onClick={() => a.action('pause')}>Pause and edit</button>}
           {a.delegated && <section className="space-y-3 rounded-xl border p-4">
             <h3 className="font-semibold">Automatic submission is on</h3>
@@ -187,7 +189,7 @@ function KitchenDocket({ refresh, pending, currency }: { refresh?: () => void; p
               <label className="block">What should we highlight?
                 <textarea className={input} maxLength={400} value={a.notes} onChange={e => a.setNotes(e.target.value)} /></label>
               <p>{consent}</p>
-              <button type="button" disabled={!a.canRun} className={secondary} onClick={() => a.action('run')}>{a.review ? "Rewrite drafts" : record.state === "paused" ? "Authorise and resume" : "Authorise and start"}</button>
+              <button type="button" disabled={!a.canRun} className={secondary} onClick={() => a.action('run')}>{a.review ? "Rewrite drafts" : a.paused ? (a.notes === record.plan.notes ? "Authorise and resume" : "Authorise and restart") : "Authorise and start"}</button>
             </>}
             {a.review && !refresh && !pending && <div><p>Fills blank kitchen details and applies any opening hours you entered. You can submit dishes yourself from Menu after approval. Finishing locks this draft.</p>
               <button type="button" className={primary} onClick={() => finished ? apply(record.plan.description) : a.action('finish', apply)}>Use drafts without delegation</button></div>}

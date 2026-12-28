@@ -11,6 +11,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -99,12 +100,79 @@ func TestDocketPostgres(t *testing.T) {
 	send(httptest.NewRequest("GET", path, nil), 404)
 	send(upload(d.Revision), 409)
 	actor = owner
-	require.NoError(t, tx.Model(&vendorDocket{}).Where("id = ?", d.ID).Update("state", "ready").Error)
 	command := func(action string, id uuid.UUID, revision int64, grant *uuid.UUID, status int) vendorDocket {
 		body, err := json.Marshal(gin.H{"action": action, "id": id, "revision": revision, "grantId": grant})
 		require.NoError(t, err)
 		return send(httptest.NewRequest("POST", "/draft", bytes.NewReader(body)), status)
 	}
+	require.NoError(t, tx.Exec("CREATE TABLE notifications (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid, type text, title text, message text, data jsonb, is_read boolean, read_at timestamptz, created_at timestamptz)").Error)
+	require.NoError(t, tx.Migrator().CreateTable(&models.OutboxEvent{}))
+	var calls atomic.Int32
+	agent := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var brief struct {
+			Kind  string `json:"kind"`
+			Photo []byte `json:"photo"`
+		}
+		if r.URL.Path != "/docket" || json.NewDecoder(r.Body).Decode(&brief) != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		switch calls.Add(1) {
+		case 1:
+			if brief.Kind != "kitchen" || len(brief.Photo) != 0 {
+				t.Error("expected kitchen brief without photo")
+			}
+		case 2:
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		case 3:
+			if brief.Kind != "dish" || len(brief.Photo) == 0 {
+				t.Error("expected saved photo on resume")
+			}
+		default:
+			t.Error("duplicate inference")
+		}
+		_, _ = w.Write([]byte(`{"description":"A simple bowl of soup prepared with fresh vegetables and herbs."}`))
+	}))
+	defer agent.Close()
+	t.Setenv("CHEF_AGENT_URL", agent.URL)
+	t.Setenv("CHEF_AGENT_TOKEN", "fixture")
+	read := func() vendorDocket {
+		var saved vendorDocket
+		require.NoError(t, tx.First(&saved, "id = ?", d.ID).Error)
+		return saved
+	}
+	start := func(saved vendorDocket) docketJob {
+		rev := saved.Revision
+		require.NoError(t, saved.change("run", saved.Plan))
+		require.NoError(t, saved.persist(tx, rev, nil, "run"))
+		return docketJob{saved.ID, saved.Revision}
+	}
+	first := start(d)
+	require.NoError(t, processDocket(t.Context(), first))
+	require.NoError(t, processDocket(t.Context(), first))
+	checkpoint := read()
+	require.Equal(t, 1, checkpoint.Plan.Step)
+	require.NotEmpty(t, checkpoint.Plan.Description)
+	stale := docketJob{d.ID, checkpoint.Revision}
+	require.ErrorContains(t, processDocket(t.Context(), stale), "503")
+	require.Equal(t, checkpoint.Revision, read().Revision)
+	command("pause", d.ID, first.Revision, checkpoint.GrantID, 200)
+	paused := read()
+	require.Equal(t, "paused", paused.State)
+	require.Nil(t, paused.GrantID)
+	resumed := start(paused)
+	require.NoError(t, processDocket(t.Context(), stale))
+	require.NoError(t, processDocket(t.Context(), resumed))
+	require.NoError(t, processDocket(t.Context(), resumed))
+	d = read()
+	require.Equal(t, int32(3), calls.Load())
+	require.Equal(t, "ready", d.State)
+	require.Equal(t, checkpoint.Plan.Description, d.Plan.Description)
+	require.NotEmpty(t, d.Plan.Items[0].Description)
+	var notices int64
+	require.NoError(t, tx.Table("notifications").Count(&notices).Error)
+	require.Equal(t, int64(1), notices)
 	command("finishAndDelegate", uuid.New(), d.Revision, nil, 409)
 	authorized := command("finishAndDelegate", d.ID, d.Revision, nil, 200)
 	require.NotNil(t, authorized.GrantID)
@@ -127,10 +195,6 @@ func TestDocketPostgres(t *testing.T) {
 	active, err = stored.ownerActive(tx)
 	require.NoError(t, err)
 	require.False(t, active)
-	require.NoError(t, tx.Exec("CREATE TABLE notifications (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid, type text, title text, message text, data jsonb, is_read boolean, read_at timestamptz, created_at timestamptz)").Error)
-	require.NoError(t, tx.Migrator().CreateTable(&models.OutboxEvent{}))
-	require.NoError(t, tx.Exec("UPDATE users SET is_active = true WHERE id = ?", owner).Error)
-	require.NoError(t, notifyDocket(tx, stored, "Ready for review"))
 	var event models.OutboxEvent
 	require.NoError(t, tx.First(&event).Error)
 	require.Equal(t, services.SubjectNotificationPush, event.Subject)
