@@ -85,17 +85,13 @@ async function main() {
   };
   await state();
   const selected = selectGroups(groups);
-  const missing = async () => {
-    const assigned = await apple(path+'/betaGroups?limit=200');
-    return selected.filter(g => !assigned.some(a => a.id===g.id));
-  };
-  const pending = await missing();
+  const pending = await missingGroups(selected,build.id,apple);
   console.log('Missing groups',pending.map(g=>g.attributes.name));
   if (process.env.ASSIGN !== 'true') return;
   for (const group of pending) {
     await apple('betaGroups/'+group.id+'/relationships/builds',[{type:'builds',id:build.id}]);
   }
-  if ((await missing()).length) throw Error('Group membership pending');
+  if ((await missingGroups(selected,build.id,apple)).length) throw Error('Group membership pending');
   console.log('Verified internal and external group assignment');
   if (await state() === 'READY_FOR_BETA_SUBMISSION') {
     await apple('betaAppReviewSubmissions',{type:'betaAppReviewSubmissions',relationships:{build:{data:{type:'builds',id:build.id}}}});
@@ -105,4 +101,13 @@ async function main() {
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch(error => { console.error(error.message); process.exitCode=1; });
+}
+
+export async function missingGroups(groups, buildId, apple) {
+  const pending = [];
+  for (const group of groups) {
+    const builds = await apple('betaGroups/'+group.id+'/relationships/builds?limit=200');
+    if (!builds.some(candidate => candidate.id === buildId)) pending.push(group);
+  }
+  return pending;
 }

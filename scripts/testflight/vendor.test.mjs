@@ -22,3 +22,14 @@ test('only named groups regardless of existing link state', () => {
   assert.throws(() => selectGroups([internal,external,linked]));
   assert.throws(() => selectGroups([internal]));
 });
+
+test('membership is verified using the beta group build relationship', async () => {
+  const { missingGroups } = await import('./vendor.mjs');
+  const groups = [{id:'internal'},{id:'beta'}];
+  const missing = await missingGroups(groups, 'b', async path => {
+    if (path === 'betaGroups/internal/relationships/builds?limit=200') return [{id:'b'}];
+    assert.equal(path, 'betaGroups/beta/relationships/builds?limit=200');
+    return [{id:'old'}];
+  });
+  assert.deepEqual(missing,[groups[1]]);
+});
