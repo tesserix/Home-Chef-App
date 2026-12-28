@@ -1,21 +1,26 @@
-name: Fe3dr Vendor TestFlight groups
+name: Fe3dr TestFlight groups
 on:
   pull_request:
     paths: ['.github/workflows/homechef-mobile-build.yml', 'infra/aws/production/mobile.test.mjs', 'scripts/testflight/**', '.github/workflows/vendor-testflight-groups.yml']
   workflow_dispatch:
     inputs:
+      app:
+        description: TestFlight target
+        type: choice
+        options: [vendor, customer]
+        default: vendor
       build:
-        description: Processed iOS vendor build number
+        description: Processed iOS build number
         type: string
         required: true
       assign:
-        description: Assign to internal and Fe3dr Vendor Beta and request beta review if required
+        description: Assign to internal and external groups and request beta review if required
         type: boolean
         default: false
 permissions:
   contents: read
 concurrency:
-  group: vendor-testflight-groups-${{ github.ref }}
+  group: testflight-groups-${{ inputs.app }}-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   groups:
@@ -30,6 +35,7 @@ jobs:
       - if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'tesserix/Home-Chef-App'
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          TESTFLIGHT_APP: ${{ inputs.app }}
           BUILD_NUMBER: ${{ inputs.build }}
           ASSIGN: ${{ inputs.assign }}
         run: node scripts/testflight/vendor.mjs

@@ -33,3 +33,12 @@ test('membership is verified using the beta group build relationship', async () 
   });
   assert.deepEqual(missing,[groups[1]]);
 });
+
+test('customer distribution needs one internal and one external group for that app', () => {
+  const internal = {id:'1',attributes:{isInternalGroup:true,name:'Staff'}};
+  const external = {id:'2',attributes:{isInternalGroup:false,name:'Customer beta'}};
+  assert.deepEqual(selectGroups([external,internal], 'customer'),[internal,external]);
+  assert.throws(() => selectGroups([internal], 'customer'));
+  assert.throws(() => selectGroups([internal,external,external], 'customer'));
+  assert.throws(() => selectGroups([internal,external], 'unknown'));
+});
