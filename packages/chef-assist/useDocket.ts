@@ -50,11 +50,14 @@ export function useDocket(client: Transport, refresh: (() => void) | undefined, 
   useEffect(() => {
     if (!running && !delegated) return;
     let active = true;
+    let checking = false;
     const timer = setInterval(() => {
-      if (lock.current) return;
+      if (lock.current || checking) return;
+      checking = true;
       client.read().then(d => {
         if (active && !lock.current) { receive(d); setError(''); }
-      }).catch(() => { if (active) setError('Connection interrupted. Reconnecting…'); });
+      }).catch(() => { if (active && !lock.current) setError('Connection interrupted. Reconnecting…'); })
+        .finally(() => { checking = false; });
     }, delegated ? 10000 : 3000);
     return () => { active = false; clearInterval(timer); };
   }, [running, delegated, client]);
@@ -91,6 +94,18 @@ export function useDocket(client: Transport, refresh: (() => void) | undefined, 
   const active = running ? step - 1 : slot;
   const item = items[active];
   const names = items.map(i => i.name);
+  const paused = record?.state === 'paused';
+  const task = currentTask(names, step);
+  const total = items.length + 1;
+  const progress = delegated ? Math.round(100 * sent / Math.max(items.length, 1))
+    : review ? 100 : running || paused ? Math.round(100 * step / total) : 0;
+  const status = delegated ? `Menu submissions · ${sent} of ${items.length}`
+    : running || paused ? `${paused ? 'Paused' : 'Writing'} · ${task} · ${step} of ${total} saved (${progress}%)`
+    : review ? 'Review your drafts' : 'Build your menu';
+  const guidance = running ? 'You can close setup. Work continues in the background.'
+    : paused && notes !== record.plan.notes ? 'Your notes changed. Start again from the kitchen story?'
+    : paused ? `Continue with ${task}? Saved steps will be kept. Editing a dish, notes or photos restarts drafting.`
+    : '';
   const change = (action: string, next: unknown[] = items) => client.post(endpoint, {
     action, id: record?.id, grantId: record?.grantId, revision: record?.revision,
     plan: action === "save" || action === "run"
@@ -120,8 +135,7 @@ export function useDocket(client: Transport, refresh: (() => void) | undefined, 
       ? profile.weekdays.filter(n => n !== day) : [...profile.weekdays, day] }),
     record, open, setOpen, busy, error, visible, running, editing, fields, setFields, slot,
     item, items, notes, setNotes, reason, setReason, premium, review, select,
-    task: currentTask(names, step), steps: ['Kitchen story', ...names, 'Review'], step,
-    progress: delegated ? Math.round(100 * sent / items.length) : review ? 100 : running || record?.state === "paused" ? Math.round(100 * (step + 1) / (items.length + 2)) : 0,
+    status, guidance, paused, progress, steps: ['Kitchen story', ...names, 'Review'], step,
     canRun: items.length > 0 && items.every(i => i.photos.length > 0),
     reload: () => perform(async () => { const next = await client.read(); receive(next); select(0, !next.plan.items.length); }),
     save: () => perform(async () => {

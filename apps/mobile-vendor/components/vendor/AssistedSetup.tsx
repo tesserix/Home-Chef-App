@@ -73,6 +73,7 @@ export function AssistedSetup({ currency, refresh, pending = false }: { currency
   }
   return <View style={s.wrap}>
     {button(a.delegated ? "Manage menu permission" : refresh || pending ? "Review setup drafts" : 'Set up with Fe3dr · optional', () => a.setOpen(true))}
+    {!a.open && (a.running || a.paused || a.review || a.delegated) && <Text accessibilityLiveRegion="polite">{a.status}</Text>}
     <Modal visible={a.open} animationType="slide" onRequestClose={() => a.setOpen(false)}>
       <SafeAreaView style={s.page}>
         <View style={s.header}>
@@ -80,14 +81,16 @@ export function AssistedSetup({ currency, refresh, pending = false }: { currency
             <Text style={s.title}>Assisted setup</Text>
             <Pressable accessibilityRole="button" hitSlop={12} onPress={() => a.setOpen(false)}><Text style={s.label}>Close</Text></Pressable>
           </View>
-          <View style={s.track} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: a.progress }}>
+          <View style={s.track} accessibilityRole="progressbar" accessibilityLabel={a.delegated ? "Menu submissions" : "Draft progress"} accessibilityValue={{ min: 0, max: 100, now: a.progress }}>
             <View style={[s.fill, { width: `${a.progress}%` }]} />
           </View>
-          <Text accessibilityLiveRegion="polite">{a.delegated ? "Menu permissions" : a.running ? 'Writing · ' + a.task : a.review ? 'Review your drafts' : record.state === 'paused' ? 'Paused · Edit or resume when ready' : 'Build your menu'}</Text>
+          <Text accessibilityLiveRegion="polite">{a.status}</Text>
           {a.busy && <ActivityIndicator />}
           {!!a.error && <View accessibilityRole="alert"><Text>{a.error}</Text>{button('Reload', a.reload)}</View>}
         </View>
         <ScrollView key={a.running ? a.step : String(a.slot) + String(a.editing) + String(a.confirming)} contentContainerStyle={s.body} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+          {!!a.guidance && <Text>{a.guidance}</Text>}
+          {(a.running || a.delegated) && button('Check status', a.reload)}
           {a.running && button('Pause and edit', () => a.action('pause'))}
           {a.delegated && <>
             <Text style={s.title}>Automatic submission is on</Text>
@@ -151,7 +154,7 @@ export function AssistedSetup({ currency, refresh, pending = false }: { currency
               <Text>What should we highlight?</Text>
               <TextInput accessibilityLabel="Notes for Fe3dr" style={s.input} multiline maxLength={400} value={a.notes} onChangeText={a.setNotes} />
               <Text>{consent}</Text>
-              {button(a.review ? "Rewrite drafts" : record.state === "paused" ? "Authorise and resume" : "Authorise and start", () => a.action('run'), !a.review, !a.canRun)}
+              {button(a.review ? "Rewrite drafts" : a.paused ? (a.notes === record.plan.notes ? "Authorise and resume" : "Authorise and restart") : "Authorise and start", () => a.action('run'), !a.review, !a.canRun)}
             </>}
             {a.review && !refresh && !pending && <>
               <Text>Fills blank kitchen details and applies any opening hours you entered. You can submit dishes yourself from Menu after approval. Finishing locks this draft.</Text>
