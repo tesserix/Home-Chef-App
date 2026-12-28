@@ -16,3 +16,4 @@ jobs:
         run: |
           test ! -e .github/workflows/dev-sleep.yml
           test ! -e .github/workflows/homechef-aws-build.yml
+          test ! -e .github/workflows/homechef-docket-schema.yml
