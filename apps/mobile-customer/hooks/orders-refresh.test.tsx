@@ -117,3 +117,25 @@ it('allows retrying a failed next page without losing the first page', async () 
   await update(() => list().ListFooterComponent.props.onPress());
   expect(ids()).toEqual([...first, 'last']);
 });
+
+it('coalesces repeated pulls and ignores a late response after switching filters', async () => {
+  respond(['old']);
+  await mount();
+  let finish!: () => void;
+  const pending = new Promise<void>(resolve => { finish = resolve; });
+  get.mockImplementationOnce(async () => {
+    await pending;
+    return { data: { data: [] } } as never;
+  });
+  await update(refresh);
+  expect(ids()).toEqual(['old']);
+  await update(refresh);
+  expect(get).toHaveBeenCalledTimes(2);
+  respond(['delivered']);
+  await update(() => filter('Delivered'));
+  expect(ids()).toEqual(['delivered']);
+  await update(finish);
+  expect(ids()).toEqual(['delivered']);
+  await update(() => filter('All'));
+  expect(ids()).toEqual(['old']);
+});
