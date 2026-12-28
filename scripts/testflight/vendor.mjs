@@ -36,13 +36,15 @@ async function appleToken() {
   const {app:{byFullName:project}} = await expo(`query Vendor {
     app { byFullName(fullName:"@tesserix-org/homechef-vendor") {
       id iosAppCredentials { appleAppIdentifier { bundleIdentifier }
-        appleTeam { appleTeamIdentifier } appStoreConnectApiKeyForSubmissions { id } }
+        appleTeam { appleTeamIdentifier } appStoreConnectApiKeyForSubmissions { id appleTeam { appleTeamIdentifier } } }
     } }
   }`);
   if (project.id !== 'e97eea3f-75ca-4666-9174-eba51ee40eab') throw Error('Unexpected Expo project');
-  const {id} = requireOne(project.iosAppCredentials.filter(c =>
-    c.appleAppIdentifier?.bundleIdentifier === bundle && c.appleTeam?.appleTeamIdentifier === '2CRHRRYBPL' &&
-    c.appStoreConnectApiKeyForSubmissions), 'vendor identity').appStoreConnectApiKeyForSubmissions;
+  const matches = project.iosAppCredentials.filter(c =>
+    c.appleAppIdentifier?.bundleIdentifier === bundle && (c.appStoreConnectApiKeyForSubmissions?.appleTeam?.appleTeamIdentifier ?? c.appleTeam?.appleTeamIdentifier) === '2CRHRRYBPL' &&
+    c.appStoreConnectApiKeyForSubmissions);
+  console.log("Project records",project.iosAppCredentials.length,"matching bundle", project.iosAppCredentials.filter(c=>c.appleAppIdentifier?.bundleIdentifier===bundle).length,"matching submission identities",matches.length);
+  const id = requireOne([...new Set(matches.map(c=>c.appStoreConnectApiKeyForSubmissions.id))], "vendor identity");
   const {appStoreConnectApiKey:{byId:key}} = await expo(`query VendorKey($id: ID!) {
     appStoreConnectApiKey { byId(id:$id) { issuerIdentifier keyIdentifier keyP8 } }
   }`,{id});
