@@ -15,7 +15,7 @@ export function selectGroups(groups) {
   return [
     requireOne(groups.filter(g => g.attributes.isInternalGroup && g.attributes.name === "Internal Testing"), 'internal group'),
     requireOne(groups.filter(({attributes:a}) => a.isInternalGroup === false &&
-      a.name === 'Fe3dr Vendor Beta' && !a.publicLinkEnabled), 'private Fe3dr Vendor Beta group')
+      a.name === 'Fe3dr Vendor Beta'), 'Fe3dr Vendor Beta group')
   ];
 }
 
@@ -76,7 +76,7 @@ async function main() {
   const builds = await apple('builds?filter[app]='+app+'&filter[version]='+number);
   const build = selectBuild(builds,number);
   const groups = await apple('apps/'+app+'/betaGroups?limit=200');
-  for (const g of groups) console.log(g.attributes.name,g.attributes.isInternalGroup?'internal':'external');
+  for (const g of groups) console.log(g.attributes.name,g.attributes.isInternalGroup?'internal':'external',g.attributes.publicLinkEnabled===true?'link enabled':'link disabled');
   const path = 'builds/'+build.id;
   const state = async () => {
     const {attributes:a} = await apple(path+'/buildBetaDetail');
