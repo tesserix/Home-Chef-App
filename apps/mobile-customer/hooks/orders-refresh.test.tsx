@@ -23,6 +23,9 @@ jest.mock('../components/orders/OrderCard', () => ({}));
 jest.mock('../components/GuestGate', () => ({}));
 jest.mock('../hooks/useRequireAccount', () => ({ useIsGuest: () => false }));
 jest.mock('../lib/hairline', () => ({ HAIRLINE: 1 }));
+jest.mock('../store/auth-store', () => ({
+  useAuthStore: (select: (state: unknown) => unknown) => select({ user: { id: 'customer' } }),
+}));
 jest.mock('../lib/api', () => ({ api: { get: jest.fn() } }));
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -78,6 +81,10 @@ it('retains history on refresh failure and accepts a real empty response', async
   get.mockRejectedValueOnce(new Error('offline'));
   await update(refresh);
   expect(ids()).toEqual(['old']);
+  expect(screen.root.findByProps({ accessibilityLabel: 'Retry refreshing orders' })).toBeTruthy();
+  get.mockResolvedValueOnce({ data: {} });
+  await update(refresh);
+  expect(ids()).toEqual(['old']);
   respond(['new', 'old']);
   await update(refresh);
   expect(ids()).toEqual(['new', 'old']);
@@ -97,4 +104,16 @@ it('refreshes from page one after loading more and deduplicates overlapping page
   respond(['19', '20'], 2, 22);
   await update(refresh);
   expect(ids()).toEqual(['new', ...first, '20']);
+});
+
+it('allows retrying a failed next page without losing the first page', async () => {
+  const first = Array.from({ length: 20 }, (_, i) => String(i));
+  respond(first, 1, 21);
+  await mount();
+  get.mockRejectedValueOnce(new Error('offline'));
+  await update(() => list().onEndReached());
+  expect(ids()).toEqual(first);
+  respond(['last'], 2, 21);
+  await update(() => list().ListFooterComponent.props.onPress());
+  expect(ids()).toEqual([...first, 'last']);
 });
